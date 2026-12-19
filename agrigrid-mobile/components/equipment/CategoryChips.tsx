@@ -3,7 +3,7 @@ import { ChoiceChip } from "@/components/ui";
 import {
   catalogCategories,
   type EquipmentCategory,
-} from "@/data/seed/catalog";
+} from "@/lib/types/catalog";
 import { useAppStore } from "@/stores/useAppStore";
 
 type CategoryChipsProps = {

@@ -515,6 +515,7 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
   const { orgId, supabase } = await db();
   const kind = input.category === "tractor" ? "tractor" : "harvester";
   const name = input.category === "straw_reaper" ? `${input.name} straw reaper` : input.name;
+<<<<<<< HEAD
   const { data: created, error } = await supabase
     .from("assets")
     .insert({
@@ -541,6 +542,24 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
       is_active: true,
     });
   }
+=======
+  const { error } = await supabase.from("assets").insert({
+    organization_id: orgId,
+    kind,
+    name,
+    category: input.category,
+    registration_no: input.registrationNo,
+    make_model: input.makeModel,
+    year_of_purchase: input.yearOfPurchase,
+    status: input.status,
+    engine_hours: input.engineHours,
+    service_interval_hours: input.serviceIntervalHours,
+    last_service_engine_hours: 0,
+    image_data_url: input.imageDataUrl ?? null,
+    show_on_mobile: true,
+  });
+  if (error) return fail(error.message);
+>>>>>>> 2864e785b8063a0bc0f6a8c1273c194176cbf428
   return saved();
 }
 
@@ -558,6 +577,9 @@ export async function registerToolRecord(input: RegisterToolInput): Promise<Ok> 
     daily_rate_inr: input.dailyRateInr,
     deposit_inr: input.defaultDepositInr,
     image_data_url: input.imageDataUrl ?? null,
+    show_on_mobile: true,
+    mobile_list_rate_inr: input.dailyRateInr,
+    mobile_pricing_unit: "day",
   });
   if (error) {
     if (error.code === "23505") return fail("That SKU is already in use.");

@@ -11,7 +11,7 @@ import {
   StackHeader,
   StatusBadge,
 } from "@/components/ui";
-import { formatUnit } from "@/data/seed/catalog";
+import { formatUnit } from "@/lib/types/catalog";
 import { useCatalogItem } from "@/hooks/useCatalogItem";
 import { useCopy } from "@/hooks/useCopy";
 import { useAppStore } from "@/stores/useAppStore";

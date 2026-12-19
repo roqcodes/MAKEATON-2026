@@ -31,18 +31,20 @@ const statusMap: Record<string, FarmerBooking["status"]> = {
 };
 
 const bookingSelect =
-  "id, booking_no, status, agreed_rate_inr, estimated_quantity, scheduled_start, preferred_date, preferred_time_window, gate_note, notes, service_catalog_item_id, field_id, service_catalog_items(name), fields(label)";
+  "id, booking_no, status, agreed_rate_inr, estimated_quantity, scheduled_start, preferred_date, preferred_time_window, gate_note, notes, service_catalog_item_id, asset_id, field_id, service_catalog_items(name), assets(name), fields(label)";
 
 function mapBookingRow(row: unknown): FarmerBooking {
   const r = row as BookingRow & {
     service_catalog_items?: { name: string } | { name: string }[] | null;
+    assets?: { name: string } | { name: string }[] | null;
     fields?: { label: string } | { label: string }[] | null;
   };
   const serviceName = Array.isArray(r.service_catalog_items)
     ? r.service_catalog_items[0]?.name
     : r.service_catalog_items?.name;
+  const assetName = Array.isArray(r.assets) ? r.assets[0]?.name : r.assets?.name;
   const fieldLabelJoined = Array.isArray(r.fields) ? r.fields[0]?.label : r.fields?.label;
-  const title = serviceName ?? "Booking";
+  const title = assetName ?? serviceName ?? "Booking";
   const fieldLabel = fieldLabelJoined ?? undefined;
   const status = statusMap[r.status] ?? "pending";
   const total =
@@ -113,7 +115,8 @@ export async function fetchLiveBookingById(bookingId: string): Promise<{
 
 export async function requestBookingViaRpc(params: {
   customerId: string;
-  serviceCatalogItemId: string;
+  serviceCatalogItemId?: string;
+  assetId?: string;
   fieldId?: string;
   pricingUnit: string;
   agreedRateInr: number;
@@ -127,9 +130,14 @@ export async function requestBookingViaRpc(params: {
 }): Promise<{ bookingId?: string; error?: string }> {
   if (!useLiveBackend || !supabase) return { error: "Supabase is not configured" };
 
+  if (!params.serviceCatalogItemId && !params.assetId) {
+    return { error: "Select equipment to book" };
+  }
+
   const { data, error } = await supabase.rpc("request_booking", {
     p_customer_id: params.customerId,
-    p_service_catalog_item_id: params.serviceCatalogItemId,
+    p_service_catalog_item_id: params.serviceCatalogItemId ?? null,
+    p_asset_id: params.assetId ?? null,
     p_field_id: params.fieldId ?? null,
     p_pricing_unit: params.pricingUnit,
     p_agreed_rate_inr: params.agreedRateInr,
