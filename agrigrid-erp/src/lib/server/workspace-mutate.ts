@@ -3,6 +3,7 @@
 import { buildHindiBookingConfirmation } from "@/lib/domain/messages/hi";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
+import { uploadImageDataUrl } from "@/lib/server/storage-media";
 import { createClient } from "@/lib/supabase/server";
 import type { AddExpenseInput, DeferredPromiseInput, RecordPaymentInput, SettleDepositInput, UpsertRateCardInput } from "@/lib/validation/finance";
 import type {
@@ -220,13 +221,20 @@ export async function rescheduleForRainRecord(input: RainRescheduleInput): Promi
   return saved();
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function optionalUuid(value?: string | null): string | null {
+  const v = value?.trim();
+  return v && UUID_RE.test(v) ? v : null;
+}
+
 export async function addOperatorRecord(input: CreateOperatorInput): Promise<Ok> {
   const { orgId, supabase } = await db();
   const { error } = await supabase.from("operators").insert({
     organization_id: orgId,
     display_name: input.displayName,
     phone: input.phone,
-    home_village_id: input.homeVillageId,
+    home_village_id: optionalUuid(input.homeVillageId),
     hourly_rate_inr: input.hourlyRateInr,
     skills: input.skills,
     is_active: true,
@@ -515,6 +523,22 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
   const { orgId, supabase } = await db();
   const kind = input.category === "tractor" ? "tractor" : "harvester";
   const name = input.category === "straw_reaper" ? `${input.name} straw reaper` : input.name;
+  let imageUrl = input.imageUrl ?? null;
+  let imageDataUrl: string | null = null;
+  if (!imageUrl && input.imageDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "asset-images",
+      folder: `${orgId}/machines`,
+      fileName: crypto.randomUUID(),
+      value: input.imageDataUrl,
+    });
+    if (uploaded.publicUrl) {
+      imageUrl = uploaded.publicUrl;
+    } else {
+      imageDataUrl = input.imageDataUrl;
+    }
+  }
   const { data: created, error } = await supabase
     .from("assets")
     .insert({
@@ -529,8 +553,8 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
       engine_hours: input.engineHours,
       service_interval_hours: input.serviceIntervalHours,
       last_service_engine_hours: input.engineHours,
-      image_url: input.imageUrl ?? null,
-      image_data_url: input.imageUrl ? null : (input.imageDataUrl ?? null),
+      image_url: imageUrl,
+      image_data_url: imageDataUrl,
       show_on_mobile: true,
     })
     .select("id")
@@ -551,6 +575,22 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
 
 export async function registerToolRecord(input: RegisterToolInput): Promise<Ok> {
   const { orgId, supabase } = await db();
+  let imageUrl = input.imageUrl ?? null;
+  let imageDataUrl: string | null = null;
+  if (!imageUrl && input.imageDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "asset-images",
+      folder: `${orgId}/tools`,
+      fileName: crypto.randomUUID(),
+      value: input.imageDataUrl,
+    });
+    if (uploaded.publicUrl) {
+      imageUrl = uploaded.publicUrl;
+    } else {
+      imageDataUrl = input.imageDataUrl;
+    }
+  }
   const { error } = await supabase.from("assets").insert({
     organization_id: orgId,
     kind: "tool",
@@ -562,8 +602,8 @@ export async function registerToolRecord(input: RegisterToolInput): Promise<Ok> 
     qty_available: input.qtyTotal,
     daily_rate_inr: input.dailyRateInr,
     deposit_inr: input.defaultDepositInr,
-    image_url: input.imageUrl ?? null,
-    image_data_url: input.imageUrl ? null : (input.imageDataUrl ?? null),
+    image_url: imageUrl,
+    image_data_url: imageDataUrl,
     show_on_mobile: true,
     mobile_list_rate_inr: input.dailyRateInr,
     mobile_pricing_unit: "day",
@@ -1016,7 +1056,7 @@ export async function onboardEmployeeRecord(input: CompleteOnboardingInput): Pro
       role: input.role,
       employment_status: "onboarding",
       joining_date: input.joiningDate,
-      avatar_data_url: input.avatarDataUrl ?? null,
+      avatar_data_url: null,
       base_salary_inr: input.baseSalaryInr,
       overtime_rate_inr: input.overtimeRateInr,
       bank_account_last4: input.bankAccountLast4 || null,
@@ -1027,17 +1067,64 @@ export async function onboardEmployeeRecord(input: CompleteOnboardingInput): Pro
     .select("id")
     .single();
   if (error || !data) return fail(error?.message ?? "Could not save the employee.");
+  const employeeId = (data as { id: string }).id;
+  if (input.avatarDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "employee-avatars",
+      folder: `${orgId}/${employeeId}`,
+      fileName: "avatar",
+      value: input.avatarDataUrl,
+    });
+    if (uploaded.path) {
+      await supabase
+        .from("employees")
+        .update({ avatar_storage_path: uploaded.path, avatar_data_url: null })
+        .eq("id", employeeId);
+    } else {
+      await supabase
+        .from("employees")
+        .update({ avatar_data_url: input.avatarDataUrl })
+        .eq("id", employeeId);
+    }
+  }
   if (input.payComponents.length > 0) {
     await supabase.from("employee_pay_components").insert(
       input.payComponents.map((component) => ({
         organization_id: orgId,
-        employee_id: (data as { id: string }).id,
+        employee_id: employeeId,
         kind: component.kind,
         code: component.code,
         label: component.label,
         amount_inr: component.amountInr,
       })),
     );
+  }
+  if (input.role === "operator" || input.roleDetails.kind === "operator") {
+    const details = input.roleDetails.kind === "operator" ? input.roleDetails : null;
+    const skills = details && details.skills.length > 0 ? details.skills : ["seed-drill"];
+    const homeVillageId = optionalUuid(details?.homeVillageId);
+    const hourlyRateInr = input.overtimeRateInr > 0 ? input.overtimeRateInr : 180;
+    const { data: opRow, error: opError } = await supabase
+      .from("operators")
+      .insert({
+        organization_id: orgId,
+        display_name: input.fullName,
+        phone: input.phone,
+        home_village_id: homeVillageId,
+        hourly_rate_inr: hourlyRateInr,
+        skills,
+        is_active: true,
+      })
+      .select("id")
+      .single();
+    if (opError || !opRow) {
+      return fail(opError?.message ?? "Staff saved, but could not add to operators roster.");
+    }
+    await supabase
+      .from("employees")
+      .update({ operator_id: (opRow as { id: string }).id })
+      .eq("id", employeeId);
   }
   return saved();
 }

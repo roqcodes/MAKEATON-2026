@@ -1,6 +1,7 @@
 import type { Customer, Field, Village, FarmerGroup, PricingAgreement } from "@/lib/domain/customers/types";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
+import { uploadImageDataUrl } from "@/lib/server/storage-media";
 import { bighaToAcres } from "@/lib/validation/common";
 import { createClient } from "@/lib/supabase/server";
 
@@ -108,6 +109,22 @@ export async function matchCustomerByPhone(phone: string): Promise<{
 export async function upsertCustomer(input: UpsertCustomerInput): Promise<ServiceResult<Customer>> {
   const org = await getOrgContext();
   const supabase = await createClient();
+  let photoUrl: string | null = null;
+  let photoDataUrl: string | null = null;
+  if (input.photoDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "customer-photos",
+      folder: org.organizationId,
+      fileName: input.id ?? crypto.randomUUID(),
+      value: input.photoDataUrl,
+    });
+    if (uploaded.publicUrl) {
+      photoUrl = uploaded.publicUrl;
+    } else {
+      photoDataUrl = input.photoDataUrl;
+    }
+  }
   const row = {
     organization_id: org.organizationId,
     kind: input.kind,
@@ -118,7 +135,8 @@ export async function upsertCustomer(input: UpsertCustomerInput): Promise<Servic
     farmer_group_id: input.farmerGroupId ?? null,
     language_preference: input.languagePreference,
     notes: input.notes ?? null,
-    photo_data_url: input.photoDataUrl ?? null,
+    ...(photoUrl ? { photo_url: photoUrl, photo_data_url: null } : {}),
+    ...(photoDataUrl ? { photo_data_url: photoDataUrl } : {}),
   };
   if (input.id) {
     const { data, error } = await supabase.from("customers").update(row).eq("id", input.id).select().single();
@@ -264,7 +282,7 @@ function mapCustomerRow(row: Record<string, unknown>): Customer {
     farmerGroupId: (row.farmer_group_id as string) ?? null,
     languagePreference: (row.language_preference as Customer["languagePreference"]) ?? "hi",
     notes: (row.notes as string) ?? null,
-    photoDataUrl: (row.photo_data_url as string) ?? undefined,
+    photoDataUrl: (row.photo_url as string) ?? (row.photo_data_url as string) ?? undefined,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

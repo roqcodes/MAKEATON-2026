@@ -3,30 +3,21 @@
 
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
-import { Award, CalendarOff, UserPlus, Users } from "lucide-react";
+import { Award, CalendarOff, Users } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -37,68 +28,17 @@ import {
 } from "@/components/ui/table";
 import { useOrchestration } from "@/features/orchestration/orchestration-store";
 import { formatInr } from "@/lib/domain/fleet";
-import type { OperatorRecord, OperatorSkill } from "@/lib/domain/orchestration";
-
-const allSkills: OperatorSkill[] = [
-  "seed-drill",
-  "rotavator",
-  "combine-certified",
-  "straw-reaper",
-  "night-shift",
-];
+import type { OperatorRecord } from "@/lib/domain/orchestration";
 
 export default function OperatorsPage() {
-  const { state, addOperator, addOperatorLeave } = useOrchestration();
-  const [addOpen, setAddOpen] = React.useState(false);
+  const { state, addOperatorLeave } = useOrchestration();
   const [leaveTarget, setLeaveTarget] = React.useState<OperatorRecord | null>(null);
-
-  const [displayName, setDisplayName] = React.useState("");
-  const [phone, setPhone] = React.useState("");
-  const [homeVillageId, setHomeVillageId] = React.useState(state.villages[0]?.id ?? "");
-  const [hourlyRateInr, setHourlyRateInr] = React.useState("180");
-  const [skills, setSkills] = React.useState<OperatorSkill[]>(["seed-drill"]);
-
-  React.useEffect(() => {
-    if (state.villages.length === 0) return;
-    if (!state.villages.some((v) => v.id === homeVillageId)) {
-      setHomeVillageId(state.villages[0]!.id);
-    }
-  }, [state.villages, homeVillageId]);
-
-  const resolvedVillageId = state.villages.some((v) => v.id === homeVillageId)
-    ? homeVillageId
-    : (state.villages[0]?.id ?? "");
-  const resolvedVillageName = state.villages.find((v) => v.id === resolvedVillageId)?.name;
 
   const [leaveStart, setLeaveStart] = React.useState("2026-12-22T00:00");
   const [leaveEnd, setLeaveEnd] = React.useState("2026-12-22T23:59");
   const [leaveReason, setLeaveReason] = React.useState("Sick leave");
 
   const getVillageName = (id: string) => state.villages.find((v) => v.id === id)?.name ?? id;
-
-  const toggleSkill = (skill: OperatorSkill) => {
-    setSkills((prev) =>
-      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill],
-    );
-  };
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (skills.length === 0 || !resolvedVillageId) return;
-    const ok = await addOperator({
-      displayName,
-      phone,
-      homeVillageId: resolvedVillageId,
-      hourlyRateInr: Number(hourlyRateInr) || 180,
-      skills,
-    });
-    if (ok) {
-      setDisplayName("");
-      setPhone("");
-      setSkills(["seed-drill"]);
-      setAddOpen(false);
-    }
-  };
 
   const handleLeave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,17 +56,11 @@ export default function OperatorsPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Operators"
-        description="Operator roster, certification skills, unavailability/leave blocks, and upcoming assignment summaries."
+        description="Operator roster synced from Staff onboarding, with certification skills, unavailability blocks, and upcoming assignment summaries."
         crumbs={[
           { label: "Workforce", href: "/operators" },
           { label: "Operators" },
         ]}
-        actions={
-          <Button onClick={() => setAddOpen(true)}>
-            <UserPlus className="mr-1.5 size-4" />
-            Add operator
-          </Button>
-        }
       />
 
       <div className="erp-page-body">
@@ -220,96 +154,6 @@ export default function OperatorsPage() {
             </TableBody>
           </Table></ErpTable>
       </div>
-
-      {/* Add Operator Dialog */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add Operator</DialogTitle>
-            <DialogDescription>Register an operator with certified equipment skills.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleAdd} className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="op-name">Full name</Label>
-              <Input
-                id="op-name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="op-phone">Phone</Label>
-                <Input
-                  id="op-phone"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="op-rate">Rate (INR/hr)</Label>
-                <Input
-                  id="op-rate"
-                  type="number"
-                  min={50}
-                  value={hourlyRateInr}
-                  onChange={(e) => setHourlyRateInr(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="op-village">Home village</Label>
-              <Select
-                value={resolvedVillageId}
-                onValueChange={(v) => v && setHomeVillageId(v)}
-                disabled={state.villages.length === 0}
-              >
-                <SelectTrigger id="op-village" className="w-full">
-                  <SelectValue placeholder="Select village">
-                    {resolvedVillageName}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {state.villages.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {v.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {state.villages.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Add a village first before registering an operator.
-                </p>
-              ) : null}
-            </div>
-            <div className="grid gap-2">
-              <Label>Skills</Label>
-              <div className="grid grid-cols-2 gap-2 rounded-md border p-3">
-                {allSkills.map((skill) => (
-                  <label key={skill} className="flex cursor-pointer items-center gap-2 text-xs">
-                    <Checkbox
-                      checked={skills.includes(skill)}
-                      onCheckedChange={() => toggleSkill(skill)}
-                    />
-                    <span className="capitalize">{skill.replace("-", " ")}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={!resolvedVillageId || skills.length === 0}>
-                Save operator
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* Mark Unavailable Dialog */}
       <Dialog open={!!leaveTarget} onOpenChange={(open) => !open && setLeaveTarget(null)}>

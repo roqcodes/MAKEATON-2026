@@ -819,9 +819,23 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
     };
 
     const payComponents = rows(componentsRes) as Record<string, unknown>[];
-    const employees: EmployeeRecord[] = (rows(employeesRes) as Record<string, unknown>[]).map((row) => {
+    const employeeRows = rows(employeesRes) as Record<string, unknown>[];
+    const avatarPaths = employeeRows
+      .map((row) => row.avatar_storage_path as string | null)
+      .filter((p): p is string => Boolean(p));
+    const signedAvatarMap = new Map<string, string>();
+    if (avatarPaths.length > 0) {
+      const { data: signed } = await supabase.storage
+        .from("employee-avatars")
+        .createSignedUrls(avatarPaths, 3600);
+      for (const item of signed ?? []) {
+        if (item.path && item.signedUrl) signedAvatarMap.set(item.path, item.signedUrl);
+      }
+    }
+    const employees: EmployeeRecord[] = employeeRows.map((row) => {
       const role = String(row.role) as OrgRole;
       const details = row.role_details as RoleDetails | null;
+      const storagePath = row.avatar_storage_path as string | null;
       return {
         id: String(row.id),
         employeeCode: String(row.employee_code),
@@ -831,7 +845,11 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         role,
         employmentStatus: row.employment_status as EmployeeRecord["employmentStatus"],
         joiningDate: String(row.joining_date),
-        avatarDataUrl: (row.avatar_data_url as string) ?? undefined,
+        avatarDataUrl:
+          (storagePath ? signedAvatarMap.get(storagePath) : undefined) ??
+          (row.avatar_url as string) ??
+          (row.avatar_data_url as string) ??
+          undefined,
         baseSalaryPaise: paise(row.base_salary_inr),
         overtimeRatePaise: paise(row.overtime_rate_inr),
         bankAccountLast4: (row.bank_account_last4 as string) ?? undefined,
