@@ -80,7 +80,7 @@ Validate shared secret header; no service role in webhook handler—insert via r
 
 | Function | Purpose |
 |----------|---------|
-| `allocate_booking_resources(...)` | Transactional reservation + conflict check |
+| `allocate_booking_resources(p_booking_id, p_machine_id, p_implement_id, p_operator_id, p_starts_at, p_ends_at, p_travel_buffer_minutes)` | Transactional reservation + compatibility guard + travel buffer + conflict check (`20261219143000_phase02_orchestration.sql`) |
 | `advance_booking_status(...)` | Validated transition + audit |
 | `apply_payment_allocation(...)` | Locked invoice rows |
 
@@ -117,6 +117,16 @@ Invoice DTO includes:
 ```
 
 Configurable per `organization_settings`—not hardcoded globally in clients.
+
+## Planned Intelligence Endpoints (Phase 08 — Deferred)
+
+> **Not implemented.** Documented as future contracts only; `/intelligence` remains disabled in navigation until Phases 01–07 are accepted.
+
+| Method | Path | Behavior |
+|--------|------|----------|
+| POST | `/api/intelligence/intake` | Webhook from voice/STT pipeline; parses Hindi/English text into draft enquiry/service request (never skips human confirm). |
+| POST | `/api/intelligence/suggest-schedule` | Returns candidate slot/machine suggestions respecting fair queue, compatibility, and travel buffer (**read-only, no auto-commit**). |
+| POST | `/api/intelligence/accept-suggestion` | Dispatcher approves a suggestion → invokes Phase 02 `allocate_booking_resources` RPC with `audit_events.actor_type = 'agent'` + approving user ID. |
 
 ## Sync conflict policy (mobile)
 

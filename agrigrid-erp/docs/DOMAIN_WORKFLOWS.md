@@ -26,7 +26,7 @@ End-to-end flows for Dharti Agri Rentals scenario. Each flow references entities
 ## 3. Schedule with travel time & conflicts
 
 1. Dispatcher selects booking, `/schedule` proposes slots.
-2. System adds **travel buffer** from yard or previous village (`villages.travel_minutes_from_yard` + pairwise estimates simplified as hub minutes in Phase 02).
+2. System adds **travel buffer** from yard or previous village (`villages.travel_minutes_from_yard` + `DEFAULT_INTER_JOB_BUFFER_MINUTES = 15` turnaround buffer for cross-village hops in Phase 02).
 3. **Allocate** tractor + seed drill + operator via `resource_reservations`.
 4. If overlap detected → `SCHEDULE_CONFLICT`; user must pick another slot or machine.
 5. **Operator double-booking** blocked same as machines.

@@ -16,16 +16,16 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 | R08 | Phone / walk-in enquiry logging | A | 01 | enquiries, communication_records | §1 | Log interactions | Done |
 | R09 | Hindi booking confirmation message | A | 01, 02 | booking_confirmations | §1 | Template + logged send | Done |
 | R10 | Service request from enquiry | A | 01 | service_requests | §1 | Convert enquiry pipeline | Done |
-| R11 | Bookings lifecycle | B | 02 | bookings, booking_status_history | DOMAIN_WORKFLOWS | Full status machine | Scaffold |
-| R12 | Fair transparent booking queue | B | 02 | bookings.queue_position | §2 | FIFO display + audit on reorder | Scaffold |
-| R13 | Group pricing on booked service | B | 02, 05 | group_pricing_agreements | §2 | Quote reflects group rate | Scaffold |
-| R14 | Resource compatibility (tractor + implement) | B | 02, 04 | machine_implement_compatibility | §3 | Invalid pairs blocked | Scaffold |
-| R15 | Multi-resource single job | B | 02 | resource_reservations | §3 | Multiple reservations per booking | Scaffold |
-| R16 | Travel time between villages | B | 02 | villages.travel_* | §3 | Buffer in schedule | Scaffold |
-| R17 | Machine scheduling conflict prevention | B | 02 | resource_reservations | §3 | Conflict error on overlap | Scaffold |
-| R18 | Operator scheduling conflict prevention | B | 02 | resource_reservations | §3 | Same as machines | Scaffold |
-| R19 | Rain-related rescheduling | B | 02 | work_order_events | §4 | Bulk reschedule + release slots | Scaffold |
-| R20 | Weather / disruption note on schedule | B | 02 | bookings, work_orders | §4 | Visible reason on calendar | Scaffold |
+| R11 | Bookings lifecycle | B | 02 | bookings, booking_status_history | DOMAIN_WORKFLOWS | Full status machine | In progress |
+| R12 | Fair transparent booking queue | B | 02 | bookings.queue_position | §2 | FIFO display + audit on reorder | In progress |
+| R13 | Group pricing on booked service | B | 02, 05 | group_pricing_agreements | §2 | Quote reflects group rate | In progress |
+| R14 | Resource compatibility (tractor + implement) | B | 02, 04 | machine_implement_compatibility | §3 | Invalid pairs blocked | In progress |
+| R15 | Multi-resource single job | B | 02 | resource_reservations | §3 | Multiple reservations per booking | In progress |
+| R16 | Travel time between villages | B | 02 | villages.travel_* | §3 | Buffer in schedule | In progress |
+| R17 | Machine scheduling conflict prevention | B | 02 | resource_reservations | §3 | Conflict error on overlap | In progress |
+| R18 | Operator scheduling conflict prevention | B | 02 | resource_reservations | §3 | Same as machines | In progress |
+| R19 | Rain-related rescheduling | B | 02 | work_order_events | §4 | Bulk reschedule + release slots | In progress |
+| R20 | Weather / disruption note on schedule | B | 02 | bookings, work_orders | §4 | Visible reason on calendar | In progress |
 | R21 | Work orders from bookings | C | 03 | work_orders | §5 | Auto/manual creation on schedule | Scaffold |
 | R22 | Operator assignments | C | 02, 03 | operators, work_orders | §5 | Operator on WO | Scaffold |
 | R23 | Meter readings (hour meter) | C | 03 | meter_readings | §5 | Start/end on WO | Scaffold |
@@ -43,38 +43,38 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 | R35 | Deposits on tool rental | D | 04, 05 | deposits | §7 | Hold deposit amount | In progress |
 | R36 | Damage deductions from deposit | D | 04, 05 | deposit_deductions | §7 | Partial forfeit | In progress |
 | R37 | Overdue tool rentals | D | 04 | tool_rentals.overdue | §7 | Status + alert | In progress |
-| R38 | Refunds of deposit balance | D | 05 | refunds | §7 | After deductions | Scaffold |
+| R38 | Refunds of deposit balance | D | 05 | refunds | §7 | After deductions | In progress |
 | R39 | Engine-hour-based maintenance | D | 04 | maintenance_schedules, meter_readings | §8 | Due when hours exceed interval | In progress |
 | R40 | Maintenance work records | D | 04 | maintenance_work_orders | §8 | Complete service history | In progress |
 | R41 | Breakdown incidents + notifications | D | 04 | breakdown_incidents, notifications | §8 | Mechanic alert | In progress |
 | R42 | Spare parts stock & movements | D | 04 | spare_parts, inventory_movements | §9 | Consume on repair | In progress |
-| R43 | Hourly / per-acre / daily pricing | E | 05 | rate_cards | §10 | Rate card admin | Scaffold |
-| R44 | Invoicing from completed work | E | 05 | invoices, invoice_lines | §10 | Issue from WO | Scaffold |
-| R45 | GST zero-rated on farm hire (scenario) | E | 05 | invoice_lines.tax_rate | §10 | Lines show 0% with snapshot | Scaffold |
-| R46 | Cash and UPI payments | E | 05 | payments | §10 | Method recorded | Scaffold |
-| R47 | Partial payments | E | 05 | payment_allocations | §10 | Partially_paid invoice | Scaffold |
-| R48 | Deferred payment after harvest | E | 05 | deferred_payment_promises | §10 | Promise date + aging | Scaffold |
-| R49 | Consolidated farmer statements / bills | E | 05 | invoices (multi-WO) | §10 | Statement groups by farmer/season | Scaffold |
-| R50 | Operator compensation | E | 05 | operator_time_entries, operator_payouts | §11 | Hours → payout | Scaffold |
-| R51 | Equipment EMI obligations | E | 05 | equipment_loans, loan_installments | §13 | Due installments | Scaffold |
-| R52 | Subsidy tracking | E | 05 | subsidy_claims | §13 | Claim status | Scaffold |
+| R43 | Hourly / per-acre / daily pricing | E | 05 | rate_cards | §10 | Rate card admin | In progress |
+| R44 | Invoicing from completed work | E | 05 | invoices, invoice_lines | §10 | Issue from WO | In progress |
+| R45 | GST zero-rated on farm hire (scenario) | E | 05 | invoice_lines.tax_rate | §10 | Lines show 0% with snapshot | In progress |
+| R46 | Cash and UPI payments | E | 05 | payments | §10 | Method recorded | In progress |
+| R47 | Partial payments | E | 05 | payment_allocations | §10 | Partially_paid invoice | In progress |
+| R48 | Deferred payment after harvest | E | 05 | deferred_payment_promises | §10 | Promise date + aging | In progress |
+| R49 | Consolidated farmer statements / bills | E | 05 | invoices (multi-WO) | §10 | Statement groups by farmer/season | In progress |
+| R50 | Operator compensation | E | 05 | operator_time_entries, operator_payouts | §11 | Hours → payout | In progress |
+| R51 | Equipment EMI obligations | E | 05 | equipment_loans, loan_installments | §13 | Due installments | In progress |
+| R52 | Subsidy tracking | E | 05 | subsidy_claims | §13 | Claim status | In progress |
 | R53 | Machine-level profitability | F | 06 | analytics views | §12 | Revenue − cost per machine | Scaffold |
 | R54 | Village-level receivables | F | 06 | customer_balances by village | §12 | Outstanding by village | Scaffold |
 | R55 | Control tower / management KPIs | F | 06 | operational aggregates | — | Dashboard metrics | Scaffold |
 | R56 | Seasonal reporting (Kharif/Rabi) | F | 06 | — | — | Date filters | Scaffold |
-| R57 | WhatsApp intake (unified pipeline) | A | 07 | enquiries | §1 | Stub webhook → enquiry | Scaffold |
-| R58 | Expo operator mobile sync API | C | 07 | API_CONTRACTS mobile | §5 | Contract + auth | Scaffold |
-| R59 | Offline idempotency (mobile) | C | 07 | — | API sync policy | Duplicate POST safe | Scaffold |
-| R60 | Auth, roles, RLS | All | 07 | organization_members | — | Login + role gates | Scaffold |
-| R61 | Development seed (Dharti fictional) | All | 00, 07 | seed.sql | — | Demo narrative data | Not started |
+| R57 | WhatsApp intake (unified pipeline) | A | 07 | enquiries | §1 | Stub webhook → enquiry | In progress |
+| R58 | Expo operator mobile sync API | C | 07 | API_CONTRACTS mobile | §5 | Contract + auth | In progress |
+| R59 | Offline idempotency (mobile) | C | 07 | — | API sync policy | Duplicate POST safe | In progress |
+| R60 | Auth, roles, RLS | All | 07 | organization_members | — | Login + role gates | In progress |
+| R61 | Development seed (Dharti fictional) | All | 00, 07 | seed.sql | — | Demo narrative data | In progress |
 | R62 | Multichannel AI intake | G | 08 | — | Deferred | — | Deferred |
 | R63 | Schedule AI optimization | G | 08 | — | Deferred | — | Deferred |
 | R64 | Digital twin simulation | G | 09 | simulation_* | Deferred | — | Deferred |
 | R65 | External partner capacity | G | 08+ | external_capacity_providers | Deferred | — | Deferred |
 | R66 | PostGIS / map dispatch | B | 07+ | villages geom | Enhancement | Map optional | Planned |
-| R67 | Real telephony integration | A | 07+ | integrations | Stub only Phase 07 | — | Scaffold |
-| R68 | Auditable operational history | All | 01–07 | audit_events | All transitions | Append-only audit | Scaffold |
-| R69 | Multi-tenant org isolation | All | 07 | RLS | — | Cross-org leak impossible | Scaffold |
+| R67 | Real telephony integration | A | 07+ | integrations | Stub only Phase 07 | — | In progress |
+| R68 | Auditable operational history | All | 01–07 | audit_events | All transitions | Append-only audit | In progress |
+| R69 | Multi-tenant org isolation | All | 07 | RLS | — | Cross-org leak impossible | In progress |
 | R70 | Operations overview dashboard | F | 00 | dev seed | — | Overview page w/ seed metrics | Partial |
 
 ## Mandatory vs enhancement

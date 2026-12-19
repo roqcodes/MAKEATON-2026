@@ -1,12 +1,179 @@
-import { ModulePlaceholder } from "@/components/erp/module-placeholder";
+"use client";
 
-export default function Page() {
+import * as React from "react";
+import { CalendarPlus, CloudRain } from "lucide-react";
+
+import { MetricCard } from "@/components/erp/metric-card";
+import { PageHeader } from "@/components/erp/page-header";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { QueuePositionBadge } from "@/features/bookings/components/queue-position-badge";
+import { useOrchestration } from "@/features/orchestration/orchestration-store";
+import { ConflictAlert } from "@/features/scheduling/components/conflict-alert";
+import { RainRescheduleDialog } from "@/features/scheduling/components/rain-reschedule-dialog";
+import { ResourcePicker } from "@/features/scheduling/components/resource-picker";
+import { ScheduleBoard } from "@/features/scheduling/components/schedule-board";
+import { compareQueueOrder, type BookingRecord } from "@/lib/domain/orchestration";
+
+export default function SchedulePage() {
+  const {
+    state,
+    lastConflict,
+    clearConflict,
+    allocateSchedule,
+    releaseReservations,
+    rescheduleForRain,
+    createWorkOrderDraft,
+  } = useOrchestration();
+
+  const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
+  const [rainOpen, setRainOpen] = React.useState(false);
+  const [allocateTarget, setAllocateTarget] = React.useState<BookingRecord | null>(null);
+
+  const waitingToSchedule = state.bookings
+    .filter((b) => b.status === "queued" || b.status === "confirmed")
+    .sort(compareQueueOrder);
+
+  const toggleSelect = (bookingId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(bookingId) ? prev.filter((id) => id !== bookingId) : [...prev, bookingId],
+    );
+  };
+
   return (
-    <ModulePlaceholder
-      title="Schedule & dispatch"
-      description="Conflict-free allocation and travel-aware calendar"
-      phase="02_RESOURCE_ORCHESTRATION"
-      domain="scheduling"
-    />
+    <div className="flex flex-1 flex-col">
+      <PageHeader
+        title="Schedule & dispatch"
+        description="Conflict-free machine, implement, and operator allocations with village travel buffers, bulk rain rescheduling, and Phase 03 work order handoff."
+        crumbs={[
+          { label: "Operations", href: "/overview" },
+          { label: "Schedule & dispatch" },
+        ]}
+        actions={
+          <Button
+            variant="outline"
+            disabled={selectedIds.length === 0}
+            onClick={() => setRainOpen(true)}
+          >
+            <CloudRain className="mr-1.5 size-4" />
+            Rain reschedule ({selectedIds.length})
+          </Button>
+        }
+      />
+
+      <div className="flex-1 space-y-6 p-4 md:p-6">
+        <ConflictAlert message={lastConflict} onDismiss={clearConflict} />
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <MetricCard
+            label="Active reservations"
+            value={String(state.reservations.length)}
+            hint="Conflict-checked windows"
+          />
+          <MetricCard
+            label="Waiting to allocate"
+            value={String(waitingToSchedule.length)}
+            hint="Queued + confirmed"
+          />
+          <MetricCard
+            label="Available operators"
+            value={String(state.operators.filter((o) => o.isActive).length)}
+            hint={`${state.operatorUnavailability.length} leave block(s)`}
+          />
+        </div>
+
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">Dispatch board</h2>
+          <ScheduleBoard
+            reservations={state.reservations}
+            bookings={state.bookings}
+            machines={state.machines}
+            implementsList={state.implements}
+            operators={state.operators}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+            onReallocate={(booking) => setAllocateTarget(booking)}
+            onRelease={releaseReservations}
+            onCreateWo={createWorkOrderDraft}
+          />
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">
+            Ready to schedule ({waitingToSchedule.length})
+          </h2>
+          <div className="overflow-x-auto rounded-lg border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Queue</TableHead>
+                  <TableHead>Booking</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Service</TableHead>
+                  <TableHead>Village</TableHead>
+                  <TableHead className="text-right">Travel buffer</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {waitingToSchedule.map((b) => (
+                  <TableRow key={b.id}>
+                    <TableCell>
+                      <QueuePositionBadge position={b.queuePosition} />
+                    </TableCell>
+                    <TableCell className="font-mono text-xs font-semibold">{b.bookingNo}</TableCell>
+                    <TableCell className="font-medium">{b.customerName}</TableCell>
+                    <TableCell className="text-sm">{b.serviceName}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {b.villageName} · {b.areaAcres} ac
+                    </TableCell>
+                    <TableCell className="tabular-nums text-right text-xs">
+                      +{b.travelBufferMinutes} min
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" onClick={() => setAllocateTarget(b)}>
+                        <CalendarPlus className="mr-1.5 size-3.5" />
+                        Allocate
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
+      </div>
+
+      <ResourcePicker
+        open={!!allocateTarget}
+        onOpenChange={(open) => !open && setAllocateTarget(null)}
+        booking={allocateTarget}
+        machines={state.machines}
+        implementsList={state.implements}
+        operators={state.operators}
+        villages={state.villages}
+        conflictMessage={lastConflict}
+        onClearConflict={clearConflict}
+        onSubmit={allocateSchedule}
+      />
+
+      <RainRescheduleDialog
+        open={rainOpen}
+        onOpenChange={setRainOpen}
+        selectedBookingIds={selectedIds}
+        onSubmit={(input) => {
+          const ok = rescheduleForRain(input);
+          if (ok) setSelectedIds([]);
+          return ok;
+        }}
+      />
+    </div>
   );
 }

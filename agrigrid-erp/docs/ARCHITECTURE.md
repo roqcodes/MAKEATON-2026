@@ -132,8 +132,28 @@ Defined in code (`src/lib/domain/status.ts`) and enforced in DB (check constrain
 
 ## Intelligence & twin readiness (no implementation)
 
-- Emit **domain events** (`booking.confirmed`, `work_order.completed`, `breakdown.reported`) to `operational_events` table for future Phase 08.
+- Emit **domain events** (`booking.confirmed`, `work_order.completed`, `breakdown.reported`, `payment.recorded`) to `operational_events` for future Phase 08.
 - Simulation runs (Phase 09) use separate `simulation_*` tables or tagged runs—never write to live schedules without explicit accept action.
+
+### Phase 08 — Intelligence Layer (Deferred Architecture Plan)
+
+> **Status: Deferred.** Do not implement or enable `/intelligence` in navigation until Phases 01–07 are accepted and operational.
+
+| Capability | Planned Integration |
+|------------|---------------------|
+| Intake agent | Parse Hindi/English voice or text into draft `enquiries` / `service_requests` via application services (never raw SQL). |
+| Missed-call enrichment | Score callback priority from customer history and seasonal demand. |
+| Dispatch assist | Propose machine/implement/operator slots respecting `queue_position`, compatibility, and village travel buffers. |
+| Rain replan | Propose bulk shifts; dispatcher must explicitly approve before calling `rescheduleForRain`. |
+| Anomaly detection | Flag unusual fuel/acre variance and village receivable spikes. |
+| Seasonal forecast | Demand bands per village/service from historical Kharif/Rabi bookings. |
+| Partner capacity | Recommend external capacity providers when internal queue exceeds threshold days. |
+
+**Safety guardrails (mandatory when implemented):**
+- All agent mutations append to `audit_events` with `actor_type = 'agent'` using a scoped service account.
+- Human-in-the-loop required for booking confirmation, schedule reservation commits, and pricing changes.
+- Prompt-injection sanitization on raw farmer intake text and PII minimization in model context.
+- Hallucinated acreage or ambiguous parsed requests route to a clerk review queue.
 
 ## Technology choices
 
