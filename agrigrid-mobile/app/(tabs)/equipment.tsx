@@ -5,7 +5,7 @@ import { Screen, ScreenHeader, EmptyState, LoadingSkeleton, Banner } from "@/com
 import { EquipmentSearchBar } from "@/components/equipment/EquipmentSearchBar";
 import { CategoryChips } from "@/components/equipment/CategoryChips";
 import { EquipmentFeedCard } from "@/components/equipment/EquipmentFeedCard";
-import { type EquipmentCategory } from "@/data/seed/catalog";
+import { type EquipmentCategory } from "@/lib/types/catalog";
 import { useEquipmentCatalog } from "@/hooks/useEquipmentCatalog";
 import { useCopy } from "@/hooks/useCopy";
 
@@ -38,12 +38,8 @@ export default function EquipmentTabScreen() {
     <Screen scroll refreshing={refreshing} onRefresh={onRefresh}>
       <ScreenHeader icon={Cog} title={copy("rentMachine")} />
 
-      {error ? (
-        <Banner
-          title={items.length > 0 ? "Using offline catalogue" : "Could not load catalogue"}
-          message={error}
-          className="mb-3"
-        />
+      {error && catalog.length > 0 ? (
+        <Banner title="Could not refresh fleet" message={error} className="mb-3" />
       ) : null}
 
       <EquipmentSearchBar value={query} onChangeText={setQuery} />
@@ -54,6 +50,16 @@ export default function EquipmentTabScreen() {
 
       {loading ? (
         <LoadingSkeleton lines={6} />
+      ) : catalog.length === 0 ? (
+        <EmptyState
+          icon={Cog}
+          title="No fleet loaded"
+          description={
+            error ??
+            "Machines from the admin Fleet module appear here after Supabase is configured. Pull down to refresh."
+          }
+          fill
+        />
       ) : items.length === 0 ? (
         <EmptyState icon={Cog} title={copy("noResults")} description={copy("rentMachineSubtitle")} fill />
       ) : (

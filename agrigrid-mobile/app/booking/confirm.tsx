@@ -77,7 +77,7 @@ export default function BookingConfirmScreen() {
     const idempotencyKey = `mobile-${Date.now()}`;
     const live = await requestBookingViaRpc({
       customerId,
-      serviceCatalogItemId: draft.equipmentId!,
+      assetId: draft.equipmentId!,
       fieldId: draft.fieldId,
       pricingUnit: item.unit,
       agreedRateInr: item.priceInr,

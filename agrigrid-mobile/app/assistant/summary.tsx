@@ -42,7 +42,7 @@ export default function AssistantBookingSummaryScreen() {
     const idempotencyKey = `assistant-${voiceDraft.equipmentId}-${voiceDraft.fieldId}-${voiceDraft.preferredDateIso}`;
     const result = await requestBookingViaRpc({
       customerId,
-      serviceCatalogItemId: voiceDraft.equipmentId,
+      assetId: voiceDraft.equipmentId,
       fieldId: voiceDraft.fieldId,
       pricingUnit: voiceDraft.pricingUnit,
       agreedRateInr: voiceDraft.agreedRateInr,
