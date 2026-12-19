@@ -89,17 +89,25 @@
 | `fuel_transactions` | Liters, machine_id, work_order_id, rate snapshot |
 | `straw_reaper_followups` | Link harvest work_order → suggested reaper booking |
 
-### 8. Fleet lifecycle
+### 8. Fleet lifecycle (Phase 04 extended)
 
-| Table | Purpose |
-|-------|---------|
-| `tool_rentals` | Checkout/return; deposit amount held |
-| `tool_condition_reports` | On return; damage codes |
-| `maintenance_schedules` | By engine hours interval |
-| `maintenance_work_orders` | Due, completed service |
-| `breakdown_incidents` | Machine down, notify mechanic |
-| `spare_parts` | SKU, qty on hand |
-| `inventory_movements` | Parts used on maintenance |
+Migration: `supabase/migrations/20261219140000_phase04_fleet_assets.sql` extends Phase 00 core tables (`assets`, `asset_compatibility`, `tool_rentals`, `tool_condition_records`, `maintenance_schedules`, `maintenance_records`, `breakdown_incidents`, `spare_parts`, `inventory_movements`, `deposits`, `notifications`) and adds compatibility views (`machines`, `implements`, `machine_implement_compatibility`, `tools`, `tool_condition_reports`, `maintenance_work_orders`) with RLS enabled.
+
+| Table / View | Purpose |
+|--------------|---------|
+| `assets` (extended) | Core asset table with `category`, `sku`, `qty_total`, `qty_available`, `daily_rate_inr`, `make_model`, `year_of_purchase` |
+| `machines` (view) | Tractors, combines, and straw reapers filtered from `assets` |
+| `implements` (view) | Seed drills and attachments filtered from `assets` |
+| `machine_implement_compatibility` (view) | Alias over `asset_compatibility` (`machine_id`, `implement_id`) |
+| `tools` (view) | Small tools (sprayers, pumps) with SKU, `qty_total`, `qty_available` |
+| `tool_rentals` | Checkout/return; deposit amount held; `overdue` status |
+| `tool_condition_records` / `tool_condition_reports` | Checkout & return inspection with `condition_grade`, `damage_codes text[]` |
+| `maintenance_schedules` | Engine-hour interval + `last_service_engine_hours` snapshot |
+| `maintenance_records` / `maintenance_work_orders` | Completed service history linked to optional `spare_part_id` + `spare_part_qty` |
+| `breakdown_incidents` | Machine down (`severity`, `status`, `reported_by_role`, `resolution_notes`), notifies mechanic |
+| `spare_parts` | SKU, `quantity_on_hand`, `reorder_level` |
+| `inventory_movements` | Parts consumed on maintenance/repairs or restocked |
+| `deposit_deductions` | Damage deduction header queued for Phase 05 finance settlement |
 
 ### 9. Finance
 

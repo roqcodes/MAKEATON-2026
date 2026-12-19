@@ -36,18 +36,18 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 | R28 | Completion evidence (photos) | C | 03 | job_evidence | §5 | Storage upload metadata | Scaffold |
 | R29 | Straw reaper follow-up after harvest | C | 03 | straw_reaper_followups | §6 | Suggested booking from combine WO | Scaffold |
 | R30 | Traceability booking → actual work | C | 03 | bookings, work_orders | §5 | Foreign keys + timeline UI | Scaffold |
-| R31 | Machinery registry (8 tractors, etc.) | D | 04 | machines, implements | — | Fleet counts in seed | Scaffold |
-| R32 | Small tools inventory | D | 04 | tools | §7 | Tool list | Scaffold |
-| R33 | Tool checkout / return | D | 04 | tool_rentals | §7 | Checkout/return flow | Scaffold |
-| R34 | Tool condition assessment | D | 04 | tool_condition_reports | §7 | On return | Scaffold |
-| R35 | Deposits on tool rental | D | 04, 05 | deposits | §7 | Hold deposit amount | Scaffold |
-| R36 | Damage deductions from deposit | D | 04, 05 | deposit_deductions | §7 | Partial forfeit | Scaffold |
-| R37 | Overdue tool rentals | D | 04 | tool_rentals.overdue | §7 | Status + alert | Scaffold |
+| R31 | Machinery registry (8 tractors, etc.) | D | 04 | machines, implements | — | Fleet counts in seed | In progress |
+| R32 | Small tools inventory | D | 04 | tools | §7 | Tool list | In progress |
+| R33 | Tool checkout / return | D | 04 | tool_rentals | §7 | Checkout/return flow | In progress |
+| R34 | Tool condition assessment | D | 04 | tool_condition_reports | §7 | On return | In progress |
+| R35 | Deposits on tool rental | D | 04, 05 | deposits | §7 | Hold deposit amount | In progress |
+| R36 | Damage deductions from deposit | D | 04, 05 | deposit_deductions | §7 | Partial forfeit | In progress |
+| R37 | Overdue tool rentals | D | 04 | tool_rentals.overdue | §7 | Status + alert | In progress |
 | R38 | Refunds of deposit balance | D | 05 | refunds | §7 | After deductions | Scaffold |
-| R39 | Engine-hour-based maintenance | D | 04 | maintenance_schedules, meter_readings | §8 | Due when hours exceed interval | Scaffold |
-| R40 | Maintenance work records | D | 04 | maintenance_work_orders | §8 | Complete service history | Scaffold |
-| R41 | Breakdown incidents + notifications | D | 04 | breakdown_incidents, notifications | §8 | Mechanic alert | Scaffold |
-| R42 | Spare parts stock & movements | D | 04 | spare_parts, inventory_movements | §9 | Consume on repair | Scaffold |
+| R39 | Engine-hour-based maintenance | D | 04 | maintenance_schedules, meter_readings | §8 | Due when hours exceed interval | In progress |
+| R40 | Maintenance work records | D | 04 | maintenance_work_orders | §8 | Complete service history | In progress |
+| R41 | Breakdown incidents + notifications | D | 04 | breakdown_incidents, notifications | §8 | Mechanic alert | In progress |
+| R42 | Spare parts stock & movements | D | 04 | spare_parts, inventory_movements | §9 | Consume on repair | In progress |
 | R43 | Hourly / per-acre / daily pricing | E | 05 | rate_cards | §10 | Rate card admin | Scaffold |
 | R44 | Invoicing from completed work | E | 05 | invoices, invoice_lines | §10 | Issue from WO | Scaffold |
 | R45 | GST zero-rated on farm hire (scenario) | E | 05 | invoice_lines.tax_rate | §10 | Lines show 0% with snapshot | Scaffold |

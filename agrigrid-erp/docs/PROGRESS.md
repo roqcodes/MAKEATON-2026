@@ -29,7 +29,7 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 | 01 | Customers & demand | `/customers`, `/fields`, `/villages`, `/enquiries`, `/admin/services` | Scaffold |
 | 02 | Resource orchestration | `/bookings`, `/schedule`, `/operators` | Scaffold |
 | 03 | Field operations | `/work-orders`, `/active-jobs` | Scaffold |
-| 04 | Fleet & assets | `/fleet/*` | Scaffold |
+| 04 | Fleet & assets | `/fleet/*` | Partial (code complete; run `pnpm test && pnpm typecheck && pnpm build` after installing deps) |
 | 05 | Financial management | `/finance/*`, `/admin/pricing` | Scaffold |
 | 06 | Control tower | `/control-tower`, `/analytics` | Scaffold |
 | 07 | Integration & QA | Auth, settings, tests, mobile contracts | Scaffold |
