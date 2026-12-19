@@ -25,6 +25,31 @@ export const bookingStatuses = [
 
 export type BookingStatus = (typeof bookingStatuses)[number];
 
+export const enquiryStatuses = [
+  "open",
+  "qualified",
+  "converted",
+  "lost",
+  "spam",
+] as const;
+
+export type EnquiryStatus = (typeof enquiryStatuses)[number];
+
+export function enquiryStatusToOperational(status: EnquiryStatus): OperationalStatus {
+  switch (status) {
+    case "open":
+    case "qualified":
+      return "pending";
+    case "converted":
+      return "completed";
+    case "lost":
+    case "spam":
+      return "cancelled";
+    default:
+      return "pending";
+  }
+}
+
 export const assetStatuses = [
   "available",
   "allocated",

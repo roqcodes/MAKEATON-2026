@@ -1,12 +1,14 @@
-import { ModulePlaceholder } from "@/components/erp/module-placeholder";
+import { EnquiriesPage } from "@/features/enquiries/enquiries-page";
+import { fetchEnquiriesAction } from "@/features/enquiries/actions";
 
-export default function Page() {
+export default async function EnquiriesRoute() {
+  const data = await fetchEnquiriesAction();
   return (
-    <ModulePlaceholder
-      title="Enquiries"
-      description="Calls, WhatsApp and missed-call intake"
-      phase="01_CUSTOMERS_AND_DEMAND"
-      domain="customers"
+    <EnquiriesPage
+      enquiries={data.enquiries}
+      customers={data.customers}
+      villages={data.villages}
+      catalog={data.catalog}
     />
   );
 }
