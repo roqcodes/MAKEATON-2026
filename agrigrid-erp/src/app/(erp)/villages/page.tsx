@@ -14,6 +14,12 @@ export default async function VillagesRoute() {
       agreements={data.agreements}
       customers={data.customers}
       catalogNames={catalogNames}
+      catalogItems={catalog.map((c) => ({
+        id: c.id,
+        name: c.name,
+        defaultUnit: c.defaultUnit,
+        defaultRateInr: c.defaultRateInr,
+      }))}
       org={data.org}
     />
   );

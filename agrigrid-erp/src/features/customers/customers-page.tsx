@@ -448,6 +448,9 @@ function CustomerFormDialog({
     setPhotoDataUrl(customer?.photoDataUrl);
   }, [open, customer]);
 
+  const selectedVillageLabel =
+    villageId === "none" ? "—" : villages.find((v) => v.id === villageId)?.name;
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
@@ -457,6 +460,7 @@ function CustomerFormDialog({
         displayName,
         phone,
         villageId: villageId === "none" ? null : villageId,
+        farmerGroupId: customer?.farmerGroupId ?? null,
         languagePreference: language,
         photoDataUrl: photoDataUrl ?? null,
       });
@@ -520,7 +524,7 @@ function CustomerFormDialog({
         <FormField label="Village" icon={MapPin}>
           <Select value={villageId} onValueChange={(v) => v && setVillageId(v)}>
             <SelectTrigger className={erpControlClass}>
-              <SelectValue placeholder="Optional" />
+              <SelectValue placeholder="Optional">{selectedVillageLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">—</SelectItem>

@@ -16,7 +16,11 @@ export type FarmerGroup = {
   id: string;
   organizationId: string;
   name: string;
+  /** Primary village (first of `villageIds`) kept for backward compatibility. */
   villageId: string | null;
+  /** All villages covered by this farmer society. */
+  villageIds: string[];
+  leaderCustomerId: string | null;
   leaderName: string | null;
   agreedDiscountBps: number;
 };

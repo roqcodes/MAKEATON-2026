@@ -3,6 +3,16 @@ import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
 import { uploadImageDataUrl } from "@/lib/server/storage-media";
 import { bighaToAcres } from "@/lib/validation/common";
+import {
+  setFarmerGroupMembersSchema,
+  upsertFarmerGroupSchema,
+  upsertPricingAgreementSchema,
+  upsertVillageSchema,
+  type SetFarmerGroupMembersSchemaInput,
+  type UpsertFarmerGroupSchemaInput,
+  type UpsertPricingAgreementSchemaInput,
+  type UpsertVillageSchemaInput,
+} from "@/lib/validation/villages";
 import { createClient } from "@/lib/supabase/server";
 
 export type CustomerListFilters = {
@@ -54,9 +64,29 @@ export async function listVillages(): Promise<Village[]> {
 export async function listFarmerGroups(): Promise<FarmerGroup[]> {
   const org = await getOrgContext();
   const supabase = await createClient();
-  const { data } = await supabase.from("farmer_groups").select("*").eq("organization_id", org.organizationId);
+  const { data } = await supabase
+    .from("farmer_groups")
+    .select("*")
+    .eq("organization_id", org.organizationId)
+    .order("name");
   if (!data) return [];
-  return (data as Record<string, unknown>[]).map(mapGroupRow);
+
+  const linksByGroup = new Map<string, string[]>();
+  const { data: linkRows, error: linkErr } = await supabase
+    .from("farmer_group_villages")
+    .select("farmer_group_id, village_id")
+    .eq("organization_id", org.organizationId);
+  if (!linkErr && linkRows) {
+    for (const row of linkRows as { farmer_group_id: string; village_id: string }[]) {
+      const existing = linksByGroup.get(row.farmer_group_id) ?? [];
+      if (!existing.includes(row.village_id)) existing.push(row.village_id);
+      linksByGroup.set(row.farmer_group_id, existing);
+    }
+  }
+
+  return (data as Record<string, unknown>[]).map((row) =>
+    mapGroupRow(row, linksByGroup.get(String(row.id))),
+  );
 }
 
 export async function listPricingAgreements(): Promise<PricingAgreement[]> {
@@ -68,6 +98,335 @@ export async function listPricingAgreements(): Promise<PricingAgreement[]> {
     .eq("organization_id", org.organizationId);
   if (!data) return [];
   return (data as Record<string, unknown>[]).map(mapPricingRow);
+}
+
+export async function upsertVillage(input: UpsertVillageSchemaInput): Promise<ServiceResult<Village>> {
+  const parsed = upsertVillageSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid village details" },
+    };
+  }
+  const org = await getOrgContext();
+  const supabase = await createClient();
+  const row = {
+    organization_id: org.organizationId,
+    name: parsed.data.name,
+    district: parsed.data.district,
+    travel_minutes_from_yard: parsed.data.travelMinutesFromYard,
+  };
+  const query = parsed.data.id
+    ? supabase
+        .from("villages")
+        .update(row)
+        .eq("id", parsed.data.id)
+        .eq("organization_id", org.organizationId)
+    : supabase.from("villages").insert(row);
+  const { data, error } = await query.select().single();
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, error: { code: "DUPLICATE", message: "A village with that name already exists." } };
+    }
+    return { ok: false, error: { code: "DB_ERROR", message: error.message } };
+  }
+  return { ok: true, data: mapVillageRow(data as Record<string, unknown>) };
+}
+
+export async function upsertFarmerGroup(
+  input: UpsertFarmerGroupSchemaInput,
+): Promise<ServiceResult<FarmerGroup>> {
+  const parsed = upsertFarmerGroupSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid group details" },
+    };
+  }
+  const org = await getOrgContext();
+  const supabase = await createClient();
+  const villageIds = parsed.data.villageIds;
+
+  // Validate leader is an existing registered farmer belonging to one of the group's villages.
+  const { data: leaderRow, error: leaderErr } = await supabase
+    .from("customers")
+    .select("id, display_name, kind, village_id")
+    .eq("id", parsed.data.leaderCustomerId)
+    .eq("organization_id", org.organizationId)
+    .maybeSingle();
+  if (leaderErr || !leaderRow) {
+    return {
+      ok: false,
+      error: { code: "INVALID_LEADER", message: "Selected leader must be an existing registered farmer." },
+    };
+  }
+  const leader = leaderRow as { id: string; display_name: string; kind: string; village_id: string | null };
+  if (leader.kind !== "farmer") {
+    return {
+      ok: false,
+      error: { code: "INVALID_LEADER", message: "Group leader must be a registered farmer account." },
+    };
+  }
+  if (!leader.village_id || !villageIds.includes(leader.village_id)) {
+    return {
+      ok: false,
+      error: {
+        code: "INELIGIBLE_LEADER",
+        message: "Group leader must belong to one of the villages selected for this group.",
+      },
+    };
+  }
+
+  const baseRow = {
+    organization_id: org.organizationId,
+    name: parsed.data.name,
+    village_id: villageIds[0] ?? null,
+    leader_name: leader.display_name,
+    agreed_discount_bps: Math.round(parsed.data.agreedDiscountPct * 100),
+  };
+
+  let data: Record<string, unknown> | null = null;
+  let error: { message: string; code?: string } | null = null;
+
+  const withLeaderId = { ...baseRow, leader_customer_id: leader.id };
+  const attempt = parsed.data.id
+    ? supabase
+        .from("farmer_groups")
+        .update(withLeaderId)
+        .eq("id", parsed.data.id)
+        .eq("organization_id", org.organizationId)
+    : supabase.from("farmer_groups").insert(withLeaderId);
+  const res = await attempt.select().single();
+  if (res.error && res.error.message.includes("leader_customer_id")) {
+    // Graceful fallback if migration 20261220140000 has not yet been applied.
+    const fallback = parsed.data.id
+      ? supabase
+          .from("farmer_groups")
+          .update(baseRow)
+          .eq("id", parsed.data.id)
+          .eq("organization_id", org.organizationId)
+      : supabase.from("farmer_groups").insert(baseRow);
+    const fbRes = await fallback.select().single();
+    data = fbRes.data as Record<string, unknown> | null;
+    error = fbRes.error;
+  } else {
+    data = res.data as Record<string, unknown> | null;
+    error = res.error;
+  }
+
+  if (error || !data) {
+    return { ok: false, error: { code: "DB_ERROR", message: error?.message ?? "Failed to save farmer group." } };
+  }
+
+  const groupId = String(data.id);
+
+  // Sync multi-village junction table.
+  const { error: deleteErr } = await supabase
+    .from("farmer_group_villages")
+    .delete()
+    .eq("farmer_group_id", groupId)
+    .eq("organization_id", org.organizationId);
+  if (deleteErr) {
+    if (villageIds.length > 1) {
+      return {
+        ok: false,
+        error: {
+          code: "MIGRATION_REQUIRED",
+          message:
+            "Saving multiple villages requires applying migration 20261220140000_farmer_group_villages.sql in Supabase.",
+        },
+      };
+    }
+  } else if (villageIds.length > 0) {
+    const { error: insertErr } = await supabase.from("farmer_group_villages").insert(
+      villageIds.map((villageId) => ({
+        organization_id: org.organizationId,
+        farmer_group_id: groupId,
+        village_id: villageId,
+      })),
+    );
+    if (insertErr) {
+      return { ok: false, error: { code: "DB_ERROR", message: insertErr.message } };
+    }
+  }
+
+  // Ensure leader is linked to their group.
+  await supabase
+    .from("customers")
+    .update({ farmer_group_id: groupId })
+    .eq("id", leader.id)
+    .eq("organization_id", org.organizationId);
+
+  // Automatically unlink existing members whose village is no longer covered by this group.
+  const { data: currentMembers } = await supabase
+    .from("customers")
+    .select("id, village_id")
+    .eq("organization_id", org.organizationId)
+    .eq("farmer_group_id", groupId);
+  if (currentMembers) {
+    const ineligibleIds = (currentMembers as { id: string; village_id: string | null }[])
+      .filter((m) => m.id !== leader.id && (!m.village_id || !villageIds.includes(m.village_id)))
+      .map((m) => m.id);
+    if (ineligibleIds.length > 0) {
+      await supabase
+        .from("customers")
+        .update({ farmer_group_id: null })
+        .in("id", ineligibleIds)
+        .eq("organization_id", org.organizationId);
+    }
+  }
+
+  return {
+    ok: true,
+    data: mapGroupRow({ ...data, leader_customer_id: leader.id }, villageIds),
+  };
+}
+
+export async function setFarmerGroupMembers(
+  input: SetFarmerGroupMembersSchemaInput,
+): Promise<ServiceResult<{ farmerGroupId: string; memberCount: number }>> {
+  const parsed = setFarmerGroupMembersSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid member list" },
+    };
+  }
+  const org = await getOrgContext();
+  const supabase = await createClient();
+
+  const groups = await listFarmerGroups();
+  const group = groups.find((g) => g.id === parsed.data.farmerGroupId);
+  if (!group) {
+    return { ok: false, error: { code: "NOT_FOUND", message: "Farmer group not found." } };
+  }
+  const allowedVillages = new Set(group.villageIds.length > 0 ? group.villageIds : group.villageId ? [group.villageId] : []);
+  if (allowedVillages.size === 0) {
+    return {
+      ok: false,
+      error: { code: "NO_VILLAGES", message: "Assign at least one village to this group before allocating farmers." },
+    };
+  }
+
+  const targetIds = new Set(parsed.data.customerIds);
+  if (group.leaderCustomerId) targetIds.add(group.leaderCustomerId);
+
+  const { data: orgCustomers, error: custErr } = await supabase
+    .from("customers")
+    .select("id, display_name, kind, village_id, farmer_group_id")
+    .eq("organization_id", org.organizationId);
+  if (custErr || !orgCustomers) {
+    return { ok: false, error: { code: "DB_ERROR", message: custErr?.message ?? "Failed to load farmers." } };
+  }
+
+  const all = orgCustomers as {
+    id: string;
+    display_name: string;
+    kind: string;
+    village_id: string | null;
+    farmer_group_id: string | null;
+  }[];
+  const byId = new Map(all.map((c) => [c.id, c]));
+
+  for (const cid of targetIds) {
+    const farmer = byId.get(cid);
+    if (!farmer) {
+      return { ok: false, error: { code: "NOT_FOUND", message: "One of the selected farmers does not exist." } };
+    }
+    if (farmer.kind !== "farmer") {
+      return {
+        ok: false,
+        error: { code: "INELIGIBLE", message: `${farmer.display_name} is not registered as a farmer.` },
+      };
+    }
+    if (!farmer.village_id || !allowedVillages.has(farmer.village_id)) {
+      return {
+        ok: false,
+        error: {
+          code: "INELIGIBLE_VILLAGE",
+          message: `${farmer.display_name} does not belong to any village covered by ${group.name}.`,
+        },
+      };
+    }
+  }
+
+  const toRemove = all
+    .filter((c) => c.farmer_group_id === group.id && !targetIds.has(c.id))
+    .map((c) => c.id);
+  const toAdd = Array.from(targetIds);
+
+  if (toRemove.length > 0) {
+    const { error: remErr } = await supabase
+      .from("customers")
+      .update({ farmer_group_id: null })
+      .in("id", toRemove)
+      .eq("organization_id", org.organizationId);
+    if (remErr) {
+      return { ok: false, error: { code: "DB_ERROR", message: remErr.message } };
+    }
+  }
+
+  if (toAdd.length > 0) {
+    const { error: addErr } = await supabase
+      .from("customers")
+      .update({ farmer_group_id: group.id })
+      .in("id", toAdd)
+      .eq("organization_id", org.organizationId);
+    if (addErr) {
+      return { ok: false, error: { code: "DB_ERROR", message: addErr.message } };
+    }
+  }
+
+  return { ok: true, data: { farmerGroupId: group.id, memberCount: toAdd.length } };
+}
+
+export async function upsertPricingAgreement(
+  input: UpsertPricingAgreementSchemaInput,
+): Promise<ServiceResult<PricingAgreement>> {
+  const parsed = upsertPricingAgreementSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid pricing agreement" },
+    };
+  }
+  const org = await getOrgContext();
+  const supabase = await createClient();
+  const row = {
+    organization_id: org.organizationId,
+    farmer_group_id: parsed.data.farmerGroupId,
+    service_catalog_item_id: parsed.data.serviceCatalogItemId,
+    unit: parsed.data.unit,
+    rate_inr: parsed.data.rateInr,
+    valid_from: parsed.data.validFrom,
+    valid_to: parsed.data.validTo,
+  };
+  const query = parsed.data.id
+    ? supabase
+        .from("pricing_agreements")
+        .update(row)
+        .eq("id", parsed.data.id)
+        .eq("organization_id", org.organizationId)
+    : supabase.from("pricing_agreements").insert(row);
+  const { data, error } = await query.select().single();
+  if (error) {
+    return { ok: false, error: { code: "DB_ERROR", message: error.message } };
+  }
+  return { ok: true, data: mapPricingRow(data as Record<string, unknown>) };
+}
+
+export async function deletePricingAgreement(id: string): Promise<ServiceResult<{ id: string }>> {
+  const org = await getOrgContext();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pricing_agreements")
+    .delete()
+    .eq("id", id)
+    .eq("organization_id", org.organizationId);
+  if (error) {
+    return { ok: false, error: { code: "DB_ERROR", message: error.message } };
+  }
+  return { ok: true, data: { id } };
 }
 
 export async function listCustomers(filters: CustomerListFilters = {}): Promise<Customer[]> {
@@ -245,12 +604,18 @@ function mapVillageRow(row: Record<string, unknown>): Village {
   };
 }
 
-function mapGroupRow(row: Record<string, unknown>): FarmerGroup {
+function mapGroupRow(row: Record<string, unknown>, linkedVillageIds?: string[]): FarmerGroup {
+  const legacyVillageId = (row.village_id as string) ?? null;
+  const merged = new Set<string>(linkedVillageIds ?? []);
+  if (legacyVillageId && merged.size === 0) merged.add(legacyVillageId);
+  const villageIds = Array.from(merged);
   return {
     id: String(row.id),
     organizationId: String(row.organization_id),
     name: String(row.name),
-    villageId: (row.village_id as string) ?? null,
+    villageId: legacyVillageId ?? villageIds[0] ?? null,
+    villageIds,
+    leaderCustomerId: (row.leader_customer_id as string) ?? null,
     leaderName: (row.leader_name as string) ?? null,
     agreedDiscountBps: Number(row.agreed_discount_bps ?? 0),
   };
