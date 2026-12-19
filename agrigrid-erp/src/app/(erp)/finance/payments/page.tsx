@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import { CalendarClock, HandCoins } from "lucide-react";
 
@@ -102,7 +104,7 @@ export default function PaymentsPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
+      <div className="erp-page-body space-y-6">
         <Tabs defaultValue="payments" className="space-y-4">
           <TabsList>
             <TabsTrigger value="payments">Payments ({state.payments.length})</TabsTrigger>
@@ -112,7 +114,7 @@ export default function PaymentsPage() {
           </TabsList>
 
           <TabsContent value="payments">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -144,12 +146,11 @@ export default function PaymentsPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
 
           <TabsContent value="deferred">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -179,8 +180,7 @@ export default function PaymentsPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
         </Tabs>
       </div>

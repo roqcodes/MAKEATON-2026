@@ -5,6 +5,7 @@ import { Settings2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { EntityDrawer } from "@/components/erp/entity-drawer";
+import { ErpTable } from "@/components/erp/erp-table";
 import { PageHeader } from "@/components/erp/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,9 +63,8 @@ export function ServicesAdminPage({ catalog: initial, groups, agreements }: Serv
           </Button>
         }
       />
-      <div className="flex flex-col gap-4 p-4 md:p-6">
-        <Card>
-          <CardContent className="p-0">
+      <div className="erp-page-body gap-4">
+        <ErpTable>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -110,8 +110,7 @@ export function ServicesAdminPage({ catalog: initial, groups, agreements }: Serv
                 ))}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
+        </ErpTable>
 
         <Card>
           <CardContent className="space-y-2 p-4">

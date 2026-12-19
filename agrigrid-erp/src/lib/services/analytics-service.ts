@@ -38,6 +38,83 @@ export type FleetUtilizationRow = {
   utilizationPct: number;
 };
 
+export type WeeklyTrendPoint = {
+  weekKey: string;
+  label: string;
+  bookings: number;
+  revenuePaise: Paise;
+  fuelSpendPaise: Paise;
+};
+
+/** Monday-based ISO week start (YYYY-MM-DD, UTC). */
+function weekStartMonday(isoDate: string): string {
+  const d = new Date(`${isoDate.slice(0, 10)}T12:00:00.000Z`);
+  const utcDay = d.getUTCDay();
+  const shift = utcDay === 0 ? -6 : 1 - utcDay;
+  d.setUTCDate(d.getUTCDate() + shift);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatWeekLabel(weekKey: string): string {
+  const d = new Date(`${weekKey}T12:00:00.000Z`);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/**
+ * Rolling weekly buckets for control-tower charts (bookings created, revenue issued, fuel spend).
+ */
+export function getWeeklyTrends(
+  orchestration: OrchestrationState,
+  finance: FinanceState,
+  season = "Kharif 2026",
+  weekCount = 8,
+  anchorIso = "2026-12-19",
+): WeeklyTrendPoint[] {
+  const anchorWeek = weekStartMonday(anchorIso);
+  const anchorMs = new Date(`${anchorWeek}T12:00:00.000Z`).getTime();
+  const buckets = new Map<string, WeeklyTrendPoint>();
+
+  for (let i = weekCount - 1; i >= 0; i -= 1) {
+    const weekMs = anchorMs - i * 7 * 86_400_000;
+    const weekKey = new Date(weekMs).toISOString().slice(0, 10);
+    buckets.set(weekKey, {
+      weekKey,
+      label: formatWeekLabel(weekKey),
+      bookings: 0,
+      revenuePaise: 0,
+      fuelSpendPaise: 0,
+    });
+  }
+
+  const seasonBookings =
+    season === "all"
+      ? orchestration.bookings
+      : orchestration.bookings.filter((b) => b.season === season);
+
+  for (const b of seasonBookings) {
+    const key = weekStartMonday(b.createdAt);
+    const row = buckets.get(key);
+    if (row) row.bookings += 1;
+  }
+
+  for (const inv of finance.invoices) {
+    if (!["issued", "partially_paid", "paid"].includes(inv.status)) continue;
+    if (season !== "all" && inv.season !== season) continue;
+    const key = weekStartMonday(inv.issueDate);
+    const row = buckets.get(key);
+    if (row) row.revenuePaise += inv.totalPaise;
+  }
+
+  for (const exp of finance.expenses) {
+    if (exp.category !== "fuel") continue;
+    const key = weekStartMonday(exp.incurredAt);
+    const row = buckets.get(key);
+    if (row) row.fuelSpendPaise += exp.amountPaise;
+  }
+
+  return Array.from(buckets.values());
+}
+
 export function getVillageReceivables(
   finance: FinanceState,
   nowIso = "2026-12-19",
@@ -215,6 +292,14 @@ export function getControlTowerMetrics(
     (sum, v) => sum + v.totalOutstandingPaise,
     0,
   );
+  const overdueReceivablesPaise = villageReceivables.reduce(
+    (sum, v) => sum + v.overdue30Paise + v.overdue60PlusPaise,
+    0,
+  );
+
+  const breakdownMachines = orchestration.machines.filter((m) => m.status === "breakdown");
+
+  const weeklyTrends = getWeeklyTrends(orchestration, finance, season);
 
   const totalRevenuePaise = finance.invoices
     .filter((i) => ["issued", "partially_paid", "paid"].includes(i.status))
@@ -230,10 +315,13 @@ export function getControlTowerMetrics(
     queueDepth,
     fleetUtilizationPct,
     openBreakdowns,
+    breakdownMachines,
     maintenanceDueMachines,
     villageReceivables,
     totalReceivablesPaise,
+    overdueReceivablesPaise,
     totalRevenuePaise,
     totalFuelSpendPaise,
+    weeklyTrends,
   };
 }

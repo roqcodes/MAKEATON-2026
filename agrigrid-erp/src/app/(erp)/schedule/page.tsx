@@ -1,10 +1,12 @@
 "use client";
 
-import * as React from "react";
-import { CalendarPlus, CloudRain } from "lucide-react";
 
-import { MetricCard } from "@/components/erp/metric-card";
+import { ErpTable } from "@/components/erp/erp-table";
+import * as React from "react";
+import { CalendarClock, CalendarPlus, CloudRain, Hourglass, UserCheck } from "lucide-react";
+
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -68,26 +70,14 @@ export default function SchedulePage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
+      <div className="erp-page-body space-y-6">
         <ConflictAlert message={lastConflict} onDismiss={clearConflict} />
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            label="Active reservations"
-            value={String(state.reservations.length)}
-            hint="Conflict-checked windows"
-          />
-          <MetricCard
-            label="Waiting to allocate"
-            value={String(waitingToSchedule.length)}
-            hint="Queued + confirmed"
-          />
-          <MetricCard
-            label="Available operators"
-            value={String(state.operators.filter((o) => o.isActive).length)}
-            hint={`${state.operatorUnavailability.length} leave block(s)`}
-          />
-        </div>
+        <StatStrip>
+          <Stat compact icon={CalendarClock} label="Active reservations" value={String(state.reservations.length)} />
+          <Stat compact icon={Hourglass} tone="info" label="Waiting to allocate" value={String(waitingToSchedule.length)} />
+          <Stat compact icon={UserCheck} tone="success" label="Available operators" value={String(state.operators.filter((o) => o.isActive).length)} />
+        </StatStrip>
 
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Dispatch board</h2>
@@ -109,7 +99,7 @@ export default function SchedulePage() {
           <h2 className="text-base font-semibold">
             Ready to schedule ({waitingToSchedule.length})
           </h2>
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <ErpTable>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -146,8 +136,7 @@ export default function SchedulePage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
-          </div>
+            </Table></ErpTable>
         </section>
       </div>
 

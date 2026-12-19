@@ -58,7 +58,12 @@ export default function ActiveJobsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button size="sm" variant="outline" render={<a href={`tel:${wo.customerPhone}`} />}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={<a href={`tel:${wo.customerPhone}`} />}
+                    >
                       <Phone className="mr-1 size-3.5" />
                       Call
                     </Button>

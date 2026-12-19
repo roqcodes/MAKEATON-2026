@@ -18,32 +18,44 @@ const flatNav = erpNavigation.flatMap((g) =>
   g.items.map((item) => ({ ...item, group: g.label })),
 );
 
-export function CommandPalette() {
-  const [open, setOpen] = useState(false);
+type CommandPaletteProps = {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
+export function CommandPalette({ open: controlledOpen, onOpenChange }: CommandPaletteProps = {}) {
   const router = useRouter();
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = isControlled ? (onOpenChange ?? (() => {})) : setInternalOpen;
 
   const onSelect = useCallback(
     (href: string) => {
       setOpen(false);
       router.push(href);
     },
-    [router],
+    [router, setOpen],
   );
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setOpen((o) => !o);
+        if (isControlled) {
+          onOpenChange?.(!controlledOpen);
+        } else {
+          setInternalOpen((o) => !o);
+        }
       }
     };
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
-  }, []);
+  }, [controlledOpen, isControlled, onOpenChange]);
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Navigate AgriGrid">
-      <CommandInput placeholder="Jump to module..." />
+      <CommandInput placeholder="Jump to module…" />
       <CommandList>
         <CommandEmpty>No modules found.</CommandEmpty>
         {erpNavigation.map((group, idx) => (
@@ -76,5 +88,4 @@ export function CommandPalette() {
   );
 }
 
-// Re-export flat list for tests
 export const commandNavItems = flatNav;

@@ -1,15 +1,30 @@
+"use client";
+
+import * as React from "react";
+
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { NavMenuSheet } from "@/components/layout/nav-menu-sheet";
 
 export function ErpShell({ children }: { children: React.ReactNode }) {
+  const [menuOpen, setMenuOpen] = React.useState(false);
+
   return (
-    <SidebarProvider defaultOpen>
-      <AppSidebar />
-      <SidebarInset className="bg-canvas">
-        <AppHeader />
-        <div className="flex flex-1 flex-col">{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+    <div className="flex h-svh max-h-svh flex-col overflow-hidden bg-background">
+      <div className="flex min-h-0 flex-1 bg-background md:gap-px">
+        <AppSidebar />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+          <AppHeader />
+          <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background">
+            <div className="flex min-h-full min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:min-h-0 md:pb-0">
+              {children}
+            </div>
+          </main>
+        </div>
+      </div>
+      <MobileBottomNav onOpenMenu={() => setMenuOpen(true)} />
+      <NavMenuSheet open={menuOpen} onOpenChange={setMenuOpen} />
+    </div>
   );
 }

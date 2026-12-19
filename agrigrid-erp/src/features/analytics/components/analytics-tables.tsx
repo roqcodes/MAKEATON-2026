@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpTable } from "@/components/erp/erp-table";
 import {
   Table,
   TableBody,
@@ -9,11 +10,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatPaise } from "@/lib/domain/finance";
+import type { Machine } from "@/lib/domain/fleet";
 import type { MachinePnlRow, VillageReceivableRow } from "@/lib/services/analytics-service";
 
 export function VillageReceivablesTable({ rows }: { rows: VillageReceivableRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <ErpTable>
       <Table>
         <TableHeader>
           <TableRow>
@@ -46,13 +48,82 @@ export function VillageReceivablesTable({ rows }: { rows: VillageReceivableRow[]
           ))}
         </TableBody>
       </Table>
-    </div>
+    </ErpTable>
+  );
+}
+
+export function TopVillagesReceivablesTable({
+  rows,
+  limit = 5,
+  onSelectVillage,
+}: {
+  rows: VillageReceivableRow[];
+  limit?: number;
+  onSelectVillage?: (villageName: string) => void;
+}) {
+  const top = rows.slice(0, limit);
+  if (top.length === 0) {
+    return <p className="text-xs text-muted-foreground">No outstanding receivables.</p>;
+  }
+  return (
+    <ErpTable>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Village</TableHead>
+            <TableHead className="text-right">Outstanding</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {top.map((r) => (
+            <TableRow
+              key={r.villageName}
+              className={onSelectVillage ? "cursor-pointer" : undefined}
+              onClick={() => onSelectVillage?.(r.villageName)}
+            >
+              <TableCell className="font-medium">{r.villageName}</TableCell>
+              <TableCell className="tabular-nums text-right text-sm font-semibold">
+                {formatPaise(r.totalOutstandingPaise)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </ErpTable>
+  );
+}
+
+export function MaintenanceDueTable({ machines }: { machines: Machine[] }) {
+  if (machines.length === 0) {
+    return <p className="text-xs text-muted-foreground">No machines due for service.</p>;
+  }
+  return (
+    <ErpTable>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Machine</TableHead>
+            <TableHead className="text-right">Engine hrs</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {machines.map((m) => (
+            <TableRow key={m.id}>
+              <TableCell className="font-medium">{m.name}</TableCell>
+              <TableCell className="tabular-nums text-right text-sm text-warning-foreground">
+                {m.engineHours.toLocaleString("en-IN")}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </ErpTable>
   );
 }
 
 export function MachinePnlTable({ rows }: { rows: MachinePnlRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <ErpTable>
       <Table>
         <TableHeader>
           <TableRow>
@@ -93,6 +164,6 @@ export function MachinePnlTable({ rows }: { rows: MachinePnlRow[] }) {
           ))}
         </TableBody>
       </Table>
-    </div>
+    </ErpTable>
   );
 }

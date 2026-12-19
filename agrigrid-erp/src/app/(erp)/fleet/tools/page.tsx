@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -15,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
+import { StatStrip } from "@/components/erp/stat";
 import { useFleet } from "@/features/fleet/fleet-store";
 import { formatInr } from "@/lib/domain/fleet";
 
@@ -35,31 +38,21 @@ export default function ToolsPage() {
           { label: "Small tools" },
         ]}
         actions={
-          <Button render={<Link href="/fleet/tool-rentals" />}>
+          <Button nativeButton={false} render={<Link href="/fleet/tool-rentals" />}>
             Go to tool rentals
             <ArrowRight className="ml-1.5 size-4" />
           </Button>
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FleetStatusCard label="Total tool units" count={totalUnits} subtitle={`${state.tools.length} SKUs`} />
-          <FleetStatusCard
-            label="Available now"
-            count={availableUnits}
-            subtitle="Ready for checkout"
-            tone="success"
-          />
-          <FleetStatusCard
-            label="Currently rented out"
-            count={rentedUnits}
-            subtitle="Tracked under tool rentals"
-            tone={rentedUnits > 0 ? "warning" : "default"}
-          />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <FleetStatusCard label="Total tool units" count={totalUnits} />
+          <FleetStatusCard label="Available now" count={availableUnits} tone="success" />
+          <FleetStatusCard label="Currently rented out" count={rentedUnits} tone={rentedUnits > 0 ? "warning" : "default"} />
+        </StatStrip>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -123,8 +116,7 @@ export default function ToolsPage() {
                 );
               })}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
     </div>
   );

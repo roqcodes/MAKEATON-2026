@@ -12,6 +12,7 @@ import {
   Gauge,
   Hammer,
   HandCoins,
+  IdCard,
   Layers,
   MapPin,
   MessageSquare,
@@ -33,19 +34,19 @@ export type NavItem = {
 
 export type NavGroup = {
   label: string;
+  icon: LucideIcon;
   items: NavItem[];
 };
 
 export const erpNavigation: NavGroup[] = [
   {
     label: "Overview",
-    items: [
-      { title: "Operations overview", href: "/overview", icon: Gauge },
-      { title: "Control tower", href: "/control-tower", icon: BarChart3 },
-    ],
+    icon: Gauge,
+    items: [{ title: "Operations overview", href: "/overview", icon: Gauge }],
   },
   {
     label: "Customers & demand",
+    icon: Users,
     items: [
       { title: "Farmers & customers", href: "/customers", icon: Users },
       { title: "Fields", href: "/fields", icon: Layers },
@@ -56,6 +57,7 @@ export const erpNavigation: NavGroup[] = [
   },
   {
     label: "Operations",
+    icon: ClipboardList,
     items: [
       { title: "Schedule & dispatch", href: "/schedule", icon: CalendarDays },
       { title: "Work orders", href: "/work-orders", icon: ClipboardList },
@@ -65,6 +67,7 @@ export const erpNavigation: NavGroup[] = [
   },
   {
     label: "Fleet & assets",
+    icon: Tractor,
     items: [
       { title: "Machinery & implements", href: "/fleet/machinery", icon: Tractor },
       { title: "Small tools", href: "/fleet/tools", icon: Hammer },
@@ -76,6 +79,7 @@ export const erpNavigation: NavGroup[] = [
   },
   {
     label: "Finance",
+    icon: HandCoins,
     items: [
       { title: "Invoices", href: "/finance/invoices", icon: FileText },
       { title: "Payments & receivables", href: "/finance/payments", icon: HandCoins },
@@ -91,6 +95,7 @@ export const erpNavigation: NavGroup[] = [
   },
   {
     label: "Intelligence",
+    icon: BarChart3,
     items: [
       { title: "Operational analytics", href: "/analytics", icon: BarChart3 },
       {
@@ -111,8 +116,10 @@ export const erpNavigation: NavGroup[] = [
   },
   {
     label: "Administration",
+    icon: Settings,
     items: [
-      { title: "Users & permissions", href: "/admin/users", icon: Users },
+      { title: "People", href: "/admin/people", icon: Users },
+      { title: "Payroll", href: "/admin/payroll", icon: IdCard },
       { title: "Service catalogue", href: "/admin/services", icon: ClipboardList },
       { title: "Pricing", href: "/admin/pricing", icon: HandCoins },
       { title: "Organization settings", href: "/admin/settings", icon: Settings },

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import { Plus } from "lucide-react";
 
@@ -76,8 +78,8 @@ export default function PricingAdminPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="overflow-x-auto rounded-lg border bg-card">
+      <div className="erp-page-body space-y-6">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -113,8 +115,7 @@ export default function PricingAdminPage() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>

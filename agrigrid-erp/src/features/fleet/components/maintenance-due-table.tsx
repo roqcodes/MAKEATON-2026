@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import { AlertTriangle, CheckCircle2, Wrench } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +47,7 @@ export function MaintenanceDueTable({
     .sort((a, b) => Number(b.calc.isDue) - Number(a.calc.isDue) || b.calc.progressPct - a.calc.progressPct);
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <ErpTable>
       <Table>
         <TableHeader>
           <TableRow>
@@ -129,6 +131,6 @@ export function MaintenanceDueTable({
           ))}
         </TableBody>
       </Table>
-    </div>
+    </ErpTable>
   );
 }

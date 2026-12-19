@@ -1,7 +1,10 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
+import { Activity } from "lucide-react";
+
+import { Stat, type StatTone } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { AssetStatus } from "@/lib/domain/status";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +45,14 @@ type FleetStatusCardProps = {
   count: number;
   subtitle?: string;
   tone?: "default" | "success" | "warning" | "danger";
+  icon?: LucideIcon;
+};
+
+const toneMap: Record<NonNullable<FleetStatusCardProps["tone"]>, StatTone> = {
+  default: "default",
+  success: "success",
+  warning: "warning",
+  danger: "danger",
 };
 
 export function FleetStatusCard({
@@ -49,27 +60,19 @@ export function FleetStatusCard({
   count,
   subtitle,
   tone = "default",
+  icon = Activity,
 }: FleetStatusCardProps) {
-  const accent =
-    tone === "success"
-      ? "text-success"
-      : tone === "warning"
-        ? "text-warning-foreground"
-        : tone === "danger"
-          ? "text-destructive"
-          : "text-foreground";
-
   return (
-    <Card className="border-border/80 shadow-sm">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        <span className={cn("tabular-nums text-2xl font-semibold tracking-tight", accent)}>
-          {count}
-        </span>
-        {subtitle ? <span className="text-xs text-muted-foreground">{subtitle}</span> : null}
-      </CardContent>
-    </Card>
+    <div className="min-w-0">
+      <Stat
+        compact
+        icon={icon}
+        tone={toneMap[tone]}
+        label={label}
+        value={String(count)}
+        className="h-full w-full"
+      />
+      {subtitle ? <p className="mt-1.5 px-1 text-xs text-muted-foreground">{subtitle}</p> : null}
+    </div>
   );
 }

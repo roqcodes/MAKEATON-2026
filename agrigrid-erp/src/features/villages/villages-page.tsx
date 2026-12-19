@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { MapPin, Users } from "lucide-react";
 
+import { ErpTable } from "@/components/erp/erp-table";
 import { PageHeader } from "@/components/erp/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,7 +54,7 @@ export function VillagesPage({
         description={`${villages.length} villages near Indore with travel minutes from yard. Farmer groups carry seasonal pricing for Phase 02 quotes.`}
         crumbs={[{ label: "Customers & demand", href: "/villages" }, { label: "Villages & groups" }]}
       />
-      <div className="p-4 md:p-6">
+      <div className="erp-page-body">
         <Tabs defaultValue="villages">
           <TabsList>
             <TabsTrigger value="villages">Villages</TabsTrigger>
@@ -68,6 +69,7 @@ export function VillagesPage({
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
+                <ErpTable flush className="rounded-none border-0 shadow-none">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -88,6 +90,7 @@ export function VillagesPage({
                     ))}
                   </TableBody>
                 </Table>
+                </ErpTable>
               </CardContent>
             </Card>
           </TabsContent>

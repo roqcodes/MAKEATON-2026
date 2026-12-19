@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
@@ -29,7 +31,7 @@ export default function FinancingPage() {
         crumbs={[{ label: "Finance" }, { label: "Financing & subsidies" }]}
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
+      <div className="erp-page-body space-y-6">
         <Tabs defaultValue="emi" className="space-y-4">
           <TabsList>
             <TabsTrigger value="emi">Equipment EMI ({state.loans.length})</TabsTrigger>
@@ -107,7 +109,7 @@ export default function FinancingPage() {
           </TabsContent>
 
           <TabsContent value="subsidies">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -142,8 +144,7 @@ export default function FinancingPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
         </Tabs>
       </div>

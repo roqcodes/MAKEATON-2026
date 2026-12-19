@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
+import { Combine, Cog, Tractor } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   MachinePnlTable,
@@ -18,6 +20,13 @@ import {
   getMachinePnl,
   getVillageReceivables,
 } from "@/lib/services/analytics-service";
+
+function utilizationIcon(category: string): LucideIcon {
+  const key = category.toLowerCase();
+  if (key.includes("tractor")) return Tractor;
+  if (key.includes("harvest") || key.includes("combine")) return Combine;
+  return Cog;
+}
 
 export default function AnalyticsPage() {
   const { state: finance } = useFinance();
@@ -43,13 +52,13 @@ export default function AnalyticsPage() {
           { label: "Operational analytics" },
         ]}
         actions={
-          <Button variant="outline" render={<Link href="/finance/operators" />}>
+          <Button variant="outline" nativeButton={false} render={<Link href="/finance/operators" />}>
             Operator payouts
           </Button>
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
+      <div className="erp-page-body space-y-6">
         <Tabs defaultValue="pnl" className="space-y-4">
           <TabsList>
             <TabsTrigger value="pnl">Machine profitability ({pnl.length})</TabsTrigger>
@@ -70,29 +79,31 @@ export default function AnalyticsPage() {
           </TabsContent>
 
           <TabsContent value="utilization">
-            <div className="grid gap-4 sm:grid-cols-3">
-              {utilization.map((u) => (
-                <Card key={u.category} className="border-border/80 shadow-sm">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium capitalize text-muted-foreground">
-                      {u.category}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <div className="tabular-nums text-2xl font-semibold">{u.utilizationPct}%</div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <StatStrip className="flex-col sm:flex-row sm:flex-wrap">
+              {utilization.map((u) => {
+                const Icon = utilizationIcon(u.category);
+                return (
+                  <div key={u.category} className="min-w-[200px] flex-1 space-y-2">
+                    <Stat
+                      compact
+                      icon={Icon}
+                      tone="success"
+                      label={u.category}
+                      value={`${u.utilizationPct}%`}
+                    />
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted px-1">
                       <div
-                        className="h-full bg-primary transition-all"
+                        className="h-full rounded-full bg-primary transition-all"
                         style={{ width: `${u.utilizationPct}%` }}
                       />
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="px-1 text-xs text-muted-foreground">
                       {u.activeUnits} of {u.totalUnits} units allocated / in service
                     </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                  </div>
+                );
+              })}
+            </StatStrip>
           </TabsContent>
         </Tabs>
       </div>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seasonal Package — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col">
+    <!-- Contextual Header -->
+    <header class="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
+      <button type="button" aria-label="Go back" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant">
+        <span class="material-symbols-outlined text-headline-md">arrow_back</span>
+      </button>
+      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Seasonal package</span>
+      <div class="w-11"></div>
+    </header>
+
+    <main class="px-5 pt-1 pb-28 flex flex-col gap-6">
+      <!-- Package Hero Card -->
+      <section class="rounded-xl bg-light-primary text-light-on-primary p-5 flex flex-col gap-3">
+        <span class="self-start px-3.5 py-1 rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-md tabular-nums" data-design-text-token="label-md">Save ₹2,150</span>
+        <h1 class="font-headline text-display-lg-mobile text-light-on-primary" data-design-text-token="display-lg-mobile">
+          Soybean Season Bundle
+        </h1>
+        <p class="font-body text-body-lg text-light-primary-container" data-design-text-token="body-lg">
+          All 3 machines for Bicholi Plot (4.5 Acres). Change dates anytime.
+        </p>
+      </section>
+
+      <!-- Straightforward Bundle Summary -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-5 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">What is included</h2>
+
+        <div class="flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">1. Rotavator</span>
+              <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Jun · Soil prep</span>
+            </div>
+            <span class="font-body text-body-lg text-light-on-surface-variant tabular-nums" data-design-text-token="body-lg">₹3,825</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">2. Seed Drill</span>
+              <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Jun · Sowing</span>
+            </div>
+            <span class="font-body text-body-lg text-light-on-surface-variant tabular-nums" data-design-text-token="body-lg">₹5,400</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-light-outline-variant">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">3. Combine Harvester</span>
+              <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Oct · Harvesting</span>
+            </div>
+            <span class="font-body text-body-lg text-light-on-surface-variant tabular-nums" data-design-text-token="body-lg">₹9,450</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Bundle total</span>
+              <span class="font-body text-body-md text-light-on-surface-variant line-through tabular-nums" data-design-text-token="body-md">₹18,675</span>
+            </div>
+            <span class="font-headline text-headline-lg text-light-primary tabular-nums" data-design-text-token="headline-lg">₹16,525</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Progressive Disclosure for Village Group Option -->
+      <details class="rounded-xl bg-light-surface-container-low p-4 group">
+        <summary class="flex items-center justify-between cursor-pointer list-none font-title text-title-md text-light-on-surface">
+          <span>Village group discount option</span>
+          <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant transition-transform group-open:rotate-180">expand_more</span>
+        </summary>
+        <label class="pt-3 mt-3 border-t border-light-outline-variant flex items-center justify-between gap-3 cursor-pointer">
+          <span class="font-body text-body-md text-light-on-surface-variant">Join Bicholi village group for extra collective savings</span>
+          <input type="checkbox" checked class="w-6 h-6 rounded text-light-primary border-light-outline focus:ring-light-primary shrink-0">
+        </label>
+      </details>
+
+      <!-- Single Primary Action -->
+      <button type="button" class="w-full inline-flex items-center justify-center min-h-14 px-6 py-4 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+        <span data-design-text-token="label-lg">Book season bundle</span>
+      </button>
+    </main>
+
+    <!-- Shared 5-Position Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-2 pt-2 pb-3 z-40">
+      <div class="grid grid-cols-5 items-end">
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">agriculture</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Equipment</span>
+        </a>
+        <div class="flex flex-col items-center justify-center">
+          <button type="button" aria-label="Open AI Voice Assistant" class="w-14 h-14 -mt-6 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface shadow-lg flex items-center justify-center transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-headline-lg">graphic_eq</span>
+          </button>
+          <span class="font-label text-label-sm text-light-primary mt-1" data-design-text-token="label-sm">Ask AI</span>
+        </div>
+        <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-1 text-light-primary">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;">grass</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">My Farm</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">receipt_long</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Bookings</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+</body>
+</html>

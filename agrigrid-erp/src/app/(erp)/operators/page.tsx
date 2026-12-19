@@ -1,10 +1,12 @@
 "use client";
 
-import * as React from "react";
-import { CalendarOff, UserPlus } from "lucide-react";
 
-import { MetricCard } from "@/components/erp/metric-card";
+import { ErpTable } from "@/components/erp/erp-table";
+import * as React from "react";
+import { Award, CalendarOff, UserPlus, Users } from "lucide-react";
+
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -115,28 +117,20 @@ export default function OperatorsPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            label="Active operators"
-            value={String(state.operators.length)}
-            hint="Certified fleet staff"
-          />
-          <MetricCard
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <Stat compact icon={Users} label="Active operators" value={String(state.operators.length)} />
+          <Stat
+            compact
+            icon={Award}
+            tone="success"
             label="Combine-certified"
-            value={String(
-              state.operators.filter((o) => o.skills.includes("combine-certified")).length,
-            )}
-            hint="Harvester qualified"
+            value={String(state.operators.filter((o) => o.skills.includes("combine-certified")).length)}
           />
-          <MetricCard
-            label="Leave blocks"
-            value={String(state.operatorUnavailability.length)}
-            hint="Enforced on schedule allocate"
-          />
-        </div>
+          <Stat compact icon={CalendarOff} tone="warning" label="On leave" value={String(state.operatorUnavailability.length)} />
+        </StatStrip>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -212,8 +206,7 @@ export default function OperatorsPage() {
                 );
               })}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
 
       {/* Add Operator Dialog */}

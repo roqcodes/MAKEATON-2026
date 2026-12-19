@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 
 import { PageHeader } from "@/components/erp/page-header";
@@ -31,6 +33,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { StatStrip } from "@/components/erp/stat";
 import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
 import { MaintenanceDueTable } from "@/features/fleet/components/maintenance-due-table";
 import { useFleet } from "@/features/fleet/fleet-store";
@@ -88,25 +91,12 @@ export default function MaintenancePage() {
         ]}
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FleetStatusCard
-            label="Active schedules"
-            count={state.maintenanceSchedules.length}
-            subtitle="Interval tracked by engine hours"
-          />
-          <FleetStatusCard
-            label="Services due now"
-            count={dueCount}
-            subtitle="current − last_service ≥ interval"
-            tone={dueCount > 0 ? "danger" : "success"}
-          />
-          <FleetStatusCard
-            label="Completed WOs"
-            count={state.maintenanceWorkOrders.length}
-            subtitle="Service history records"
-          />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <FleetStatusCard label="Active schedules" count={state.maintenanceSchedules.length} />
+          <FleetStatusCard label="Services due now" count={dueCount} tone={dueCount > 0 ? "danger" : "success"} />
+          <FleetStatusCard label="Completed services" count={state.maintenanceWorkOrders.length} />
+        </StatStrip>
 
         <Tabs defaultValue="due" className="space-y-4">
           <TabsList>
@@ -125,7 +115,7 @@ export default function MaintenancePage() {
           </TabsContent>
 
           <TabsContent value="history">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -171,8 +161,7 @@ export default function MaintenancePage() {
                     );
                   })}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
         </Tabs>
       </div>

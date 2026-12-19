@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Farm — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col">
+    <!-- Top Header -->
+    <header class="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+      <div class="flex flex-col">
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">My Farm</h1>
+        <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">2 fields · 8.2 Acres</span>
+      </div>
+      <button type="button" class="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+        <span class="material-symbols-outlined text-title-md">add</span>
+        <span data-design-text-token="label-md">Add field</span>
+      </button>
+    </header>
+
+    <main class="px-5 pt-2 pb-28 flex flex-col gap-6">
+      <!-- Field Card 1: Bicholi Hapasi Plot -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <img src="../../images/field_soybean_indore.jpg" alt="Bicholi Plot green soybean field" class="w-full h-44 object-cover">
+
+        <div class="p-5 flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Bicholi Plot</h2>
+              <span class="font-body text-body-lg text-light-on-surface-variant tabular-nums" data-design-text-token="body-lg">Soybean · 4.5 Acres (7.2 Bigha)</span>
+            </div>
+          </div>
+
+          <p class="font-label text-label-md text-light-primary" data-design-text-token="label-md">
+            Next step: Seed Drill in 4 days
+          </p>
+
+          <div class="flex items-center justify-between gap-3">
+            <button type="button" class="flex-1 min-h-12 px-5 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+              <span data-design-text-token="label-lg">Book Seed Drill</span>
+            </button>
+            <a href="#" class="inline-flex items-center gap-1 px-3 py-3 font-label text-label-md text-light-primary whitespace-nowrap" data-design-text-token="label-md">
+              <span>Timeline</span>
+              <span class="material-symbols-outlined text-title-md">chevron_right</span>
+            </a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Field Card 2: Sanwer Road Field -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <img src="../../images/field_wheat_indore.jpg" alt="Sanwer Road wheat plot" class="w-full h-44 object-cover">
+
+        <div class="p-5 flex flex-col gap-4">
+          <div class="flex flex-col gap-0.5">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Sanwer Road Field</h2>
+            <span class="font-body text-body-lg text-light-on-surface-variant tabular-nums" data-design-text-token="body-lg">Wheat · 6 Bigha (3.7 Acres)</span>
+          </div>
+
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Next step: Deep ploughing in Oct
+          </p>
+        </div>
+      </article>
+    </main>
+
+    <!-- Shared 5-Position Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-2 pt-2 pb-3 z-40">
+      <div class="grid grid-cols-5 items-end">
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">agriculture</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Equipment</span>
+        </a>
+        <div class="flex flex-col items-center justify-center">
+          <button type="button" aria-label="Open AI Voice Assistant" class="w-14 h-14 -mt-6 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface shadow-lg flex items-center justify-center transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-headline-lg">graphic_eq</span>
+          </button>
+          <span class="font-label text-label-sm text-light-primary mt-1" data-design-text-token="label-sm">Ask AI</span>
+        </div>
+        <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-1 text-light-primary">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;">grass</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">My Farm</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">receipt_long</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Bookings</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+</body>
+</html>

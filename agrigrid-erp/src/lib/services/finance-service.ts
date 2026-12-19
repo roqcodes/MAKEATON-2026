@@ -330,6 +330,37 @@ export function approveTimeEntry(
   };
 }
 
+export function markTimeEntriesPaid(
+  state: FinanceState,
+  entryIds: string[],
+): ServiceResult<FinanceState> {
+  if (entryIds.length === 0) {
+    return { ok: true, data: state };
+  }
+  const idSet = new Set(entryIds);
+  const missing = entryIds.filter(
+    (id) => !state.timeEntries.some((t) => t.id === id && t.status === "approved"),
+  );
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      error: {
+        code: "INVALID_ENTRIES",
+        message: "Some time entries are missing or not approved.",
+      },
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      ...state,
+      timeEntries: state.timeEntries.map((t) =>
+        idSet.has(t.id) ? { ...t, status: "paid" } : t,
+      ),
+    },
+  };
+}
+
 export function createOperatorPayout(
   state: FinanceState,
   operatorName: string,

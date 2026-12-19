@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equipment Discovery — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col">
+    <!-- Top Header & Search -->
+    <header class="px-5 pt-5 pb-3 flex flex-col gap-4">
+      <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Rent a machine</h1>
+
+      <!-- Search Bar with Voice Trigger -->
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1 flex items-center">
+          <span class="material-symbols-outlined absolute left-4 text-light-on-surface-variant pointer-events-none" aria-hidden="true">search</span>
+          <input
+            type="search"
+            placeholder="Search tractor, drill, harvester..."
+            aria-label="Search farm machines"
+            class="w-full min-h-13 pl-12 pr-4 py-3 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-outline font-body text-body-lg focus:border-light-primary focus:ring-1 focus:ring-light-primary"
+          >
+        </div>
+        <button type="button" aria-label="Search by voice" class="inline-flex items-center justify-center w-13 h-13 rounded-full bg-light-primary text-light-on-primary shrink-0 transition-transform duration-state-change active:scale-95">
+          <span class="material-symbols-outlined text-headline-md">mic</span>
+        </button>
+      </div>
+
+      <!-- Equipment Categories -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Equipment categories">
+        <button type="button" role="tab" aria-selected="true" class="shrink-0 whitespace-nowrap inline-flex items-center min-h-11 px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+          <span data-design-text-token="label-md">All</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 whitespace-nowrap inline-flex items-center min-h-11 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Tractor</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 whitespace-nowrap inline-flex items-center min-h-11 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Seed Drill</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 whitespace-nowrap inline-flex items-center min-h-11 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Harvester</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 whitespace-nowrap inline-flex items-center min-h-11 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Sprayer</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Equipment Feed (Photo, Name, Purpose, Price, Book Action) -->
+    <main class="px-5 pt-2 pb-28 flex flex-col gap-5">
+      <!-- Equipment Card 1: Tractor & Rotavator -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <img src="../../images/equip_tractor_rotavator.jpg" alt="Tractor with Rotavator tilling soil" class="w-full h-48 object-cover">
+        <div class="p-5 flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Tractor + Rotavator</h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">
+              Prepares soil before sowing · Driver included
+            </p>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">₹850 <span class="font-body text-body-md text-light-on-surface-variant">/ hr</span></span>
+            <button type="button" class="inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+              <span data-design-text-token="label-lg">Book</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Equipment Card 2: Zero-Till Seed Drill -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <img src="../../images/equip_seed_drill.jpg" alt="Seed Drill sowing soybean rows" class="w-full h-48 object-cover">
+        <div class="p-5 flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Seed Drill</h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">
+              Sows soybean &amp; wheat in even rows · Driver included
+            </p>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">₹1,200 <span class="font-body text-body-md text-light-on-surface-variant">/ acre</span></span>
+            <button type="button" class="inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+              <span data-design-text-token="label-lg">Book</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Equipment Card 3: Combine Harvester -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <img src="../../images/equip_combine_harvester.jpg" alt="Combine harvester harvesting field" class="w-full h-48 object-cover">
+        <div class="p-5 flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Combine Harvester</h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">
+              Cuts &amp; cleans wheat and soybean · Crew included
+            </p>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">₹2,100 <span class="font-body text-body-md text-light-on-surface-variant">/ acre</span></span>
+            <button type="button" class="inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+              <span data-design-text-token="label-lg">Book</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Equipment Card 4: Battery Sprayer -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <img src="../../images/equip_battery_sprayer.jpg" alt="Battery-powered agricultural sprayer" class="w-full h-48 object-cover">
+        <div class="p-5 flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Battery Sprayer</h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">
+              Protects crops from pests · Full-day battery
+            </p>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">₹320 <span class="font-body text-body-md text-light-on-surface-variant">/ day</span></span>
+            <button type="button" class="inline-flex items-center justify-center min-h-12 px-6 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+              <span data-design-text-token="label-lg">Book</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <!-- Shared 5-Position Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-2 pt-2 pb-3 z-40">
+      <div class="grid grid-cols-5 items-end">
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+        <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-1 text-light-primary">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;">agriculture</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Equipment</span>
+        </a>
+        <div class="flex flex-col items-center justify-center">
+          <button type="button" aria-label="Open AI Voice Assistant" class="w-14 h-14 -mt-6 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface shadow-lg flex items-center justify-center transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-headline-lg">graphic_eq</span>
+          </button>
+          <span class="font-label text-label-sm text-light-primary mt-1" data-design-text-token="label-sm">Ask AI</span>
+        </div>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">grass</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">My Farm</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">receipt_long</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Bookings</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+</body>
+</html>

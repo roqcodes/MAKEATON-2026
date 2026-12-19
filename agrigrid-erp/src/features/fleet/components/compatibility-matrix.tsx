@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import { AlertTriangle, Check, Lock } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -45,7 +47,7 @@ export function CompatibilityMatrix({
         </AlertDescription>
       </Alert>
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <ErpTable>
         <Table>
           <TableHeader>
             <TableRow>
@@ -117,8 +119,7 @@ export function CompatibilityMatrix({
               );
             })}
           </TableBody>
-        </Table>
-      </div>
+        </Table></ErpTable>
     </div>
   );
 }

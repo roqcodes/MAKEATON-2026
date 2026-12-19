@@ -1,0 +1,171 @@
+import { seedIds } from "@/data/seed/ids";
+import { getCatalogItemByCode } from "@/data/seed/catalog";
+import type { AppLanguage } from "@/constants/i18n";
+import type { FarmerProfile } from "@/stores/useAppStore";
+import type { FarmField } from "@/stores/useFarmStore";
+
+export type AssistantPhase =
+  | "ready"
+  | "listening"
+  | "processing"
+  | "speaking"
+  | "prepared"
+  | "clarifying"
+  | "offline"
+  | "error";
+
+export type VoiceBookingDraft = {
+  equipmentName: string;
+  equipmentId: string;
+  fieldLabel: string;
+  fieldId: string;
+  fieldAcres: number;
+  dateLabel: string;
+  timeLabel: string;
+  estimatedTotalInr: number;
+};
+
+type AgentContext = {
+  language: AppLanguage;
+  profile: FarmerProfile | null;
+  fields: FarmField[];
+};
+
+type AgentResult = {
+  phase: AssistantPhase;
+  primary: string;
+  secondary: string;
+  badge: string;
+  bookingDraft?: VoiceBookingDraft;
+};
+
+const copy = {
+  ready: {
+    en: {
+      badge: "Ready — Tap mic or speak",
+      primary: "How can I help with your farm today?",
+      secondary: 'Try: "Book a rotavator for Bicholi plot tomorrow morning."',
+    },
+    hi: {
+      badge: "तैयार — माइक दबाएँ",
+      primary: "आज खेत के लिए क्या मदद चाहिए?",
+      secondary: 'बोलें: "बिचोली प्लॉट के लिए कल सुबह रोटावेटर बुक करो।"',
+    },
+    ml: {
+      badge: "തയ്യാർ — മൈക്ക് അമർത്തുക",
+      primary: "ഇന്ന് കൃഷിക്ക് എന്ത് സഹായം വേണം?",
+      secondary: 'പറയുക: "നാളെ രാവിലെ ബിച്ചോളി പ്ലോട്ടിന് റോട്ടവേറ്റർ ബുക്ക് ചെയ്യുക."',
+    },
+  },
+  listening: {
+    en: { badge: "Listening…", primary: "", secondary: "Speak naturally in Hindi, Malayalam, or English." },
+    hi: { badge: "सुन रहा हूँ…", primary: "", secondary: "हिंदी, मलयालम या अंग्रेज़ी में बोलें।" },
+    ml: { badge: "കേൾക്കുന്നു…", primary: "", secondary: "മലയാളം, ഹിന്ദി അല്ലെങ്കിൽ ഇംഗ്ലീഷിൽ സംസാരിക്കുക." },
+  },
+  processing: {
+    en: {
+      badge: "Checking Indore Hub…",
+      primary: "Understanding your request…",
+      secondary: "Matching machines with your fields.",
+    },
+    hi: {
+      badge: "इंदौर हब जाँच…",
+      primary: "अनुरोध समझ रहे हैं…",
+      secondary: "खेतों के साथ मशीन मिलान।",
+    },
+    ml: {
+      badge: "ഇൻഡോർ ഹബ് പരിശോധിക്കുന്നു…",
+      primary: "അഭ്യർത്ഥന മനസ്സിലാക്കുന്നു…",
+      secondary: "വയലുകൾക്ക് യന്ത്രം പൊരുത്തപ്പെടുത്തുന്നു.",
+    },
+  },
+};
+
+export function runDemoVoiceFlow(
+  ctx: AgentContext,
+  userPhrase?: string,
+): AgentResult {
+  const field =
+    ctx.fields.find((f) => f.label.toLowerCase().includes("bicholi")) ??
+    ctx.fields[0];
+
+  const phrase =
+    userPhrase ??
+    (ctx.language === "hi"
+      ? "परसों सुबह बिचोली प्लॉट के लिए सीड ड्रिल चाहिए।"
+      : ctx.language === "ml"
+        ? "24 ജൂൺ രാവിലെ ബിച്ചോളി പ്ലോട്ടിന് സീഡ് ഡ്രിൽ വേണം."
+        : "Seed drill for Bicholi plot morning of 24 June.");
+
+  if (!field) {
+    return {
+      phase: "clarifying",
+      badge: ctx.language === "hi" ? "खेत चुनें" : ctx.language === "ml" ? "വയൽ തിരഞ്ഞെടുക്കുക" : "Which field?",
+      primary: ctx.language === "hi" ? "कौन सा खेत?" : ctx.language === "ml" ? "ഏത് വയൽ?" : "Which plot is this for?",
+      secondary:
+        ctx.language === "hi"
+          ? "पहले मेरे खेत में खेत जोड़ें।"
+          : ctx.language === "ml"
+            ? "ആദ്യം എന്റെ കൃഷിയിടത്തിൽ വയൽ ചേർക്കുക."
+            : "Add a field under My Farm first.",
+    };
+  }
+
+  const seedDrill = getCatalogItemByCode("SEED_DRILL");
+  const bookingDraft: VoiceBookingDraft = {
+    equipmentId: seedDrill?.id ?? seedIds.catalog.seedDrill,
+    equipmentName: seedDrill?.name ?? "Seed Drill",
+    fieldId: field.id,
+    fieldLabel: `${field.label} · ${field.areaAcres} Acres`,
+    fieldAcres: field.areaAcres,
+    dateLabel: "24 Jun",
+    timeLabel: "7:00 AM",
+    estimatedTotalInr: Math.round((seedDrill?.priceInr ?? 900) * field.areaAcres * 0.92),
+  };
+
+  if (ctx.language === "ml") {
+    return {
+      phase: "prepared",
+      badge: "ബുക്കിംഗ് തയ്യാർ",
+      primary: `“${phrase}”`,
+      secondary: `${field.label} (${field.areaAcres} ഏക്കർ) · 24 ജൂൺ രാവിലെ · ഏകദേശം ₹${bookingDraft.estimatedTotalInr.toLocaleString("en-IN")}`,
+      bookingDraft,
+    };
+  }
+
+  if (ctx.language === "hi") {
+    return {
+      phase: "prepared",
+      badge: "बुकिंग तैयार",
+      primary: `“${phrase}”`,
+      secondary: `बिचोली प्लॉट (${field.areaAcres} एकड़) · 24 जून सुबह · अनुमान ₹${bookingDraft.estimatedTotalInr.toLocaleString("en-IN")}`,
+      bookingDraft,
+    };
+  }
+
+  return {
+    phase: "prepared",
+    badge: "Booking request prepared",
+    primary: `"${phrase}"`,
+    secondary: `Zero-Till Seed Drill for ${field.label} (${field.areaAcres} Acres) on 24 June morning · Est. ₹${bookingDraft.estimatedTotalInr.toLocaleString("en-IN")}`,
+    bookingDraft,
+  };
+}
+
+export function getStaticPhase(
+  phase: AssistantPhase,
+  lang: AppLanguage,
+): Pick<AgentResult, "phase" | "badge" | "primary" | "secondary"> {
+  if (phase === "ready") return { phase, ...copy.ready[lang] };
+  if (phase === "listening") {
+    const c = copy.listening[lang];
+    return { phase, ...c, primary: c.primary || (lang === "hi" ? "…" : "…") };
+  }
+  if (phase === "processing") return { phase, ...copy.processing[lang] };
+  return {
+    phase,
+    badge: phase,
+    primary: "",
+    secondary: "",
+  };
+}

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import { AlertTriangle, ArrowUpDown, CheckCircle2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +23,7 @@ type PartsStockTableProps = {
 
 export function PartsStockTable({ parts, onAdjust }: PartsStockTableProps) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <ErpTable>
       <Table>
         <TableHeader>
           <TableRow>
@@ -76,6 +78,6 @@ export function PartsStockTable({ parts, onAdjust }: PartsStockTableProps) {
           })}
         </TableBody>
       </Table>
-    </div>
+    </ErpTable>
   );
 }

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Voice Assistant — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+    @keyframes ringExpand {
+      0% { transform: scale(0.92); opacity: 0.5; }
+      100% { transform: scale(1.32); opacity: 0; }
+    }
+    .orb-animate { animation: orbPulse 2.4s ease-in-out infinite; }
+    .ring-animate { animation: ringExpand 2.2s ease-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .orb-animate, .ring-animate { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-dark-surface flex flex-col justify-between pb-6">
+    <!-- Top Controls & Language Indicator -->
+    <header class="px-5 pt-5 pb-3 flex items-center justify-between gap-2">
+      <button type="button" aria-label="Close voice assistant" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant">
+        <span class="material-symbols-outlined text-headline-md">close</span>
+      </button>
+
+      <button type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant">
+        <span class="material-symbols-outlined text-title-md text-dark-primary">translate</span>
+        <span class="font-label text-label-md" data-design-text-token="label-md">हिन्दी · English</span>
+      </button>
+
+      <button type="button" aria-label="Call human support" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant">
+        <span class="material-symbols-outlined text-title-md text-dark-primary">support_agent</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Help</span>
+      </button>
+    </header>
+
+    <!-- Centerpiece: Animated Organic Voice Orb & Minimal Transcript -->
+    <main class="px-6 flex-1 flex flex-col items-center justify-center gap-8 text-center">
+      <!-- State Label -->
+      <div id="state-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-dark-primary-container text-dark-on-primary-container">
+        <span id="state-icon" class="material-symbols-outlined text-title-md">graphic_eq</span>
+        <span id="state-text" class="font-label text-label-md" data-design-text-token="label-md">Listening in Hindi...</span>
+      </div>
+
+      <!-- Organic Voice Orb -->
+      <div class="relative w-52 h-52 flex items-center justify-center">
+        <div id="orb-ring-1" class="absolute inset-0 rounded-full border-2 border-dark-primary ring-animate"></div>
+        <div id="orb-ring-2" class="absolute inset-4 rounded-full bg-dark-primary-container opacity-40 orb-animate"></div>
+        <div id="orb-core" class="relative w-36 h-36 rounded-full bg-dark-primary flex items-center justify-center shadow-xl orb-animate">
+          <span id="orb-glyph" class="material-symbols-outlined text-display-lg text-dark-on-primary">graphic_eq</span>
+        </div>
+      </div>
+
+      <!-- Minimal Conversational Transcript -->
+      <div class="flex flex-col gap-3 max-w-xs">
+        <p id="transcript-primary" class="font-headline text-headline-md text-dark-on-surface text-balance" data-design-text-token="headline-md">
+          “Parso subah Bicholi plot ke liye seed drill chahiye.”
+        </p>
+        <p id="transcript-secondary" class="font-body text-body-lg text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+          Got it — Zero-Till Seed Drill for Bicholi Hapasi Plot (4.5 Acres) on 24 June morning.
+        </p>
+      </div>
+    </main>
+
+    <!-- Bottom Controls: Large Mic, Text Fallback, Cancel -->
+    <footer class="px-5 pt-4 flex flex-col items-center gap-5">
+      <div class="w-full flex items-center justify-between gap-4">
+        <button type="button" aria-label="Type instead of speaking" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant">
+          <span class="material-symbols-outlined text-headline-md">keyboard</span>
+        </button>
+
+        <!-- Large Primary Microphone Interaction -->
+        <button type="button" aria-label="Tap microphone to speak or pause" class="w-20 h-20 rounded-full bg-dark-primary text-dark-on-primary flex items-center justify-center shadow-xl transition-transform duration-state-change active:scale-95">
+          <span class="material-symbols-outlined text-display-lg" style="font-variation-settings: 'FILL' 1;">mic</span>
+        </button>
+
+        <button type="button" aria-label="Cancel voice request" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant">
+          <span class="material-symbols-outlined text-headline-md">close</span>
+        </button>
+      </div>
+
+      <p class="font-body text-body-md text-dark-on-surface-variant text-center" data-design-text-token="body-md">
+        Tap mic to pause · Speak naturally in Hindi, Marathi, or English
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    const states = {
+      listening: {
+        badge: 'Listening in Hindi...',
+        icon: 'graphic_eq',
+        glyph: 'graphic_eq',
+        coreClass: 'relative w-36 h-36 rounded-full bg-dark-primary flex items-center justify-center shadow-xl orb-animate',
+        p1: '“Parso subah Bicholi plot ke liye seed drill chahiye.”',
+        p2: 'Listening for any additional details...'
+      },
+      ready: {
+        badge: 'Ready — Tap mic or speak',
+        icon: 'mic',
+        glyph: 'mic',
+        coreClass: 'relative w-36 h-36 rounded-full bg-dark-secondary flex items-center justify-center shadow-xl',
+        p1: 'How can I help with your farm today?',
+        p2: 'Try: “Book a rotavator for 4 acres tomorrow morning.”'
+      },
+      processing: {
+        badge: 'Checking Indore Hub...',
+        icon: 'schedule',
+        glyph: 'hourglass_top',
+        coreClass: 'relative w-36 h-36 rounded-full bg-dark-tertiary flex items-center justify-center shadow-xl orb-animate',
+        p1: 'Understanding your request...',
+        p2: 'Matching Zero-Till Seed Drill with Bicholi Hapasi Plot.'
+      },
+      speaking: {
+        badge: 'AgriGrid Speaking',
+        icon: 'volume_up',
+        glyph: 'volume_up',
+        coreClass: 'relative w-36 h-36 rounded-full bg-dark-primary flex items-center justify-center shadow-xl orb-animate',
+        p1: '“Bicholi plot ke liye 24 June subah 7 baje seed drill request taiyar hai.”',
+        p2: 'Estimated charge is ₹5,400 for 4.5 Acres.'
+      },
+      clarifying: {
+        badge: 'Waiting for clarification',
+        icon: 'help',
+        glyph: 'question_mark',
+        coreClass: 'relative w-36 h-36 rounded-full bg-dark-tertiary flex items-center justify-center shadow-xl',
+        p1: 'Which plot is this for?',
+        p2: 'Say “Bicholi Hapasi Plot” or “Sanwer Road Field”.'
+      },
+      offline: {
+        badge: 'Connection weak',
+        icon: 'wifi_off',
+        glyph: 'wifi_off',
+        coreClass: 'relative w-36 h-36 rounded-full bg-error flex items-center justify-center shadow-xl',
+        p1: 'Unable to reach voice service right now.',
+        p2: 'Tap Help above to call Indore Hub or type your request.'
+      },
+      prepared: {
+        badge: 'Booking request prepared',
+        icon: 'check_circle',
+        glyph: 'check_circle',
+        coreClass: 'relative w-36 h-36 rounded-full bg-dark-primary flex items-center justify-center shadow-xl',
+        p1: 'Your booking summary is ready to review.',
+        p2: 'Swipe to submit request to Indore Central Hub.'
+      }
+    };
+
+    function setVoiceState(key, btn) {
+      const s = states[key];
+      document.getElementById('state-text').textContent = s.badge;
+      document.getElementById('state-icon').textContent = s.icon;
+      document.getElementById('orb-glyph').textContent = s.glyph;
+      document.getElementById('orb-core').className = s.coreClass;
+      document.getElementById('transcript-primary').textContent = s.p1;
+      document.getElementById('transcript-secondary').textContent = s.p2;
+
+      document.querySelectorAll('.state-pill').forEach(el => {
+        el.setAttribute('aria-selected', 'false');
+        el.className = 'state-pill shrink-0 px-3 py-1.5 rounded-full bg-dark-surface-container text-dark-on-surface-variant font-label text-label-sm';
+      });
+      btn.setAttribute('aria-selected', 'true');
+      btn.className = 'state-pill shrink-0 px-3 py-1.5 rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm';
+    }
+  </script>
+</body>
+</html>

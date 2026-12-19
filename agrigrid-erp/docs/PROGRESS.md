@@ -1,6 +1,6 @@
 # AgriGrid — Implementation Progress
 
-_Last updated: Phase 00 foundation complete (verified build, typecheck, smoke tests)._
+_Last updated: Production UX architecture refactor (shell, archetypes, StatStrip/ErpTable propagation)._
 
 Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred**
 
@@ -10,9 +10,10 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 |-------------|--------|-------|
 | Next.js 15 App Router + TypeScript strict | Done | `npm run dev` / `npm run build` |
 | Tailwind 4 + shadcn/ui + Motion + Recharts deps | Done | See `package.json` |
-| Design tokens (AgriGrid palette) | Done | `src/app/globals.css`, `site.ts` |
-| ERP shell (sidebar, header, command palette hook) | Done | `src/components/layout/*` |
-| Shared ERP components (header, metrics, status, placeholder, empty) | Partial | Phase 01 added FilterBar, EntityDrawer, BighaAcreField, ActivityTimeline, TableSkeleton |
+| Design tokens (AgriGrid palette) | Done | White canvas + forest/harvest tokens in `globals.css`; see `docs/DESIGN_SYSTEM.md` |
+| ERP shell (icon rail, header, command palette, mobile nav) | Done | `src/components/layout/*`; MapLibre on control tower (`maplibre-gl`) |
+| Shared ERP components (header, metrics, status, placeholder, empty) | Done | `PageBody`, `Workspace`, `StatStrip`, `ErpTable`, `FilterBar`, `FormField`; see `docs/UX_ARCHITECTURE.md` |
+| Production UX shell & route archetypes | Done | Full-bleed shell, `docs/UX_AUDIT.md`, reference screens (tower, machinery, customers template) |
 | Component showcase route | Done | `/dev/design-system` |
 | Supabase client + middleware scaffolding | Done | `src/lib/supabase/*`; optional `.env.local` |
 | SQL migrations + seed | Done | `supabase/migrations/20251219120000_agrigrid_core.sql`, `seed.sql` |

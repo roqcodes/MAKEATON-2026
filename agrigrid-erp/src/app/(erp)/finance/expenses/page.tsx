@@ -1,10 +1,12 @@
 "use client";
 
-import * as React from "react";
-import { Plus } from "lucide-react";
 
-import { MetricCard } from "@/components/erp/metric-card";
+import { ErpTable } from "@/components/erp/erp-table";
+import * as React from "react";
+import { Fuel, Plus, Receipt, Wrench } from "lucide-react";
+
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,14 +85,14 @@ export default function ExpensesPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard label="Fuel spend" value={formatPaise(fuelTotal)} hint={`${totalLiters} L logged`} />
-          <MetricCard label="Non-fuel opex" value={formatPaise(nonFuelTotal)} hint="Repairs, spares, transport" />
-          <MetricCard label="Total expenses" value={formatPaise(fuelTotal + nonFuelTotal)} hint="Feeds machine P&L (Phase 06)" />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <Stat compact icon={Fuel} tone="warning" label="Fuel spend" value={formatPaise(fuelTotal)} />
+          <Stat compact icon={Wrench} label="Maintenance & opex" value={formatPaise(nonFuelTotal)} />
+          <Stat compact icon={Receipt} tone="danger" label="Total expenses" value={formatPaise(fuelTotal + nonFuelTotal)} />
+        </StatStrip>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -116,8 +118,7 @@ export default function ExpensesPage() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>

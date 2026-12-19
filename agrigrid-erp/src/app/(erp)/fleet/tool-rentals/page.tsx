@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import { ClockAlert, PackagePlus, Undo2 } from "lucide-react";
 
@@ -15,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConditionReportForm } from "@/features/fleet/components/condition-report-form";
+import { StatStrip } from "@/components/erp/stat";
 import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
 import { ToolCheckoutWizard } from "@/features/fleet/components/tool-checkout-wizard";
 import { useFleet } from "@/features/fleet/fleet-store";
@@ -71,28 +74,14 @@ export default function ToolRentalsPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FleetStatusCard
-            label="Active checkouts"
-            count={activeCount}
-            subtitle="Within due date"
-          />
-          <FleetStatusCard
-            label="Overdue rentals"
-            count={overdueCount}
-            subtitle="Notification triggered"
-            tone={overdueCount > 0 ? "danger" : "success"}
-          />
-          <FleetStatusCard
-            label="Deposits held (INR)"
-            count={heldDepositTotal}
-            subtitle="Pending settlement in Phase 05"
-            tone="warning"
-          />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <FleetStatusCard label="Active checkouts" count={activeCount} />
+          <FleetStatusCard label="Overdue rentals" count={overdueCount} tone={overdueCount > 0 ? "danger" : "success"} />
+          <FleetStatusCard label="Deposits held (INR)" count={heldDepositTotal} tone="warning" />
+        </StatStrip>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -159,8 +148,7 @@ export default function ToolRentalsPage() {
                 );
               })}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
 
       <ToolCheckoutWizard

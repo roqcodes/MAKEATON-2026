@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import { ClipboardPlus, CloudRain, Route, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +64,7 @@ export function ScheduleBoard({
   );
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <ErpTable>
       <Table>
         <TableHeader>
           <TableRow>
@@ -182,6 +184,6 @@ export function ScheduleBoard({
           )}
         </TableBody>
       </Table>
-    </div>
+    </ErpTable>
   );
 }

@@ -1,30 +1,36 @@
 "use client";
 
-import { MetricCard } from "@/components/erp/metric-card";
-import { PageHeader } from "@/components/erp/page-header";
+import { Activity, IndianRupee, Layers3 } from "lucide-react";
+
+import { ErpTable } from "@/components/erp/erp-table";
+import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
+import { erpControlClass, FormField } from "@/components/erp/form-field";
+import { PageBody, PageHeader } from "@/components/erp/page-header";
+import { SearchField } from "@/components/erp/search-field";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { StatusBadge } from "@/components/erp/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { operationalStatuses } from "@/lib/domain/status";
 
 export default function DesignSystemPage() {
   return (
-    <>
-      <PageHeader
-        title="Design system showcase"
-        description="Development-only reference for shared AgriGrid ERP components. Feature pages must reuse these primitives."
-        crumbs={[
-          { label: "Development", href: "/dev/design-system" },
-          { label: "Design system" },
-        ]}
-      />
-      <div className="flex flex-col gap-8 p-4 md:p-6">
+    <div className="flex flex-1 flex-col">
+      <PageHeader title="Design system showcase" />
+      <PageBody>
         <Tabs defaultValue="foundation">
           <TabsList>
             <TabsTrigger value="foundation">Foundation</TabsTrigger>
@@ -35,7 +41,7 @@ export default function DesignSystemPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Buttons & badges</CardTitle>
-                <CardDescription>Forest primary #164E3C on canvas #F6F7F4</CardDescription>
+                <CardDescription>Emerald well behind white surfaces</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap items-center gap-2">
                 <Button>Primary</Button>
@@ -47,28 +53,46 @@ export default function DesignSystemPage() {
                 <Badge variant="outline">Outline</Badge>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Form controls</CardTitle>
-              </CardHeader>
-              <CardContent className="grid max-w-md gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="demo">Field label</Label>
-                  <Input id="demo" placeholder="Operator name" />
-                </div>
-              </CardContent>
-            </Card>
           </TabsContent>
           <TabsContent value="erp" className="flex flex-col gap-4 pt-4">
-            <div className="grid gap-4 md:grid-cols-3">
-              <MetricCard label="Fleet utilization" value="78%" hint="Season to date" />
-              <MetricCard
-                label="Receivables"
-                value="₹4.2L"
-                trend={{ label: "↓ 12% vs last week", positive: true }}
-              />
-              <MetricCard label="Queue depth" value="6" hint="Seed drill — Kharif window" />
-            </div>
+            <StatStrip>
+              <Stat compact icon={Activity} tone="success" label="Fleet utilization" value="78%" />
+              <Stat compact icon={IndianRupee} tone="warning" label="Receivables" value="₹4.2L" />
+              <Stat compact icon={Layers3} tone="info" label="Queue depth" value="6" />
+            </StatStrip>
+            <FilterBar>
+              <FilterField label="Search">
+                <SearchField placeholder="Customer or village" />
+              </FilterField>
+              <FilterActions>
+                <Button size="sm" variant="outline">
+                  Reset
+                </Button>
+              </FilterActions>
+            </FilterBar>
+            <FormField label="Operator name">
+              <Input className={erpControlClass} placeholder="Ramesh Patel" />
+            </FormField>
+            <ErpTable>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Field</TableHead>
+                    <TableHead className="text-right">Acres</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>West plot</TableCell>
+                    <TableCell className="text-right tabular-nums">5.0</TableCell>
+                    <TableCell>
+                      <StatusBadge status="scheduled" />
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </ErpTable>
             <Card>
               <CardHeader>
                 <CardTitle>Operational statuses</CardTitle>
@@ -91,7 +115,7 @@ export default function DesignSystemPage() {
             </div>
           </TabsContent>
         </Tabs>
-      </div>
-    </>
+      </PageBody>
+    </div>
   );
 }

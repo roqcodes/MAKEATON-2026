@@ -1,161 +1,266 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import * as React from "react";
-import { AlertTriangle, Wrench } from "lucide-react";
-
-import { MetricCard } from "@/components/erp/metric-card";
-import { PageHeader } from "@/components/erp/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Activity,
+  AlertTriangle,
+  CalendarCheck,
+  IndianRupee,
+  Layers3,
+} from "lucide-react";
+
+import { FilterRail, FilterSection } from "@/components/erp/filter-rail";
+import { PageHeader } from "@/components/erp/page-header";
+import { ResourceTimeline } from "@/components/erp/resource-timeline";
+import { SplitLayout } from "@/components/erp/split-layout";
+import { Stat, StatStrip } from "@/components/erp/stat";
+import { Workspace, WorkspaceBody } from "@/components/erp/workspace";
 import { VillageReceivablesTable } from "@/features/analytics/components/analytics-tables";
-import { ChartCard } from "@/features/analytics/components/analytics-widgets";
+import {
+  BreakdownAlertList,
+  ControlTowerWeeklyCharts,
+  QueueDepthWidget,
+  SeasonSelect,
+  TopVillagesList,
+} from "@/features/analytics/components/analytics-widgets";
 import { useFinance } from "@/features/finance/finance-store";
 import { useOrchestration } from "@/features/orchestration/orchestration-store";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { VILLAGE_COORDINATES } from "@/lib/geo/village-coordinates";
 import { formatPaise } from "@/lib/domain/finance";
 import { getControlTowerMetrics } from "@/lib/services/analytics-service";
+import { cn } from "@/lib/utils";
+
+const MapPanel = dynamic(
+  () => import("@/components/erp/map-panel").then((m) => m.MapPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full min-h-[200px] items-center justify-center bg-muted/30">
+        <div className="size-8 animate-pulse rounded-full bg-muted" aria-hidden />
+      </div>
+    ),
+  },
+);
 
 export default function ControlTowerPage() {
   const { state: orchestration } = useOrchestration();
   const { state: finance } = useFinance();
   const [season, setSeason] = React.useState("Kharif 2026");
+  const [selectedVillage, setSelectedVillage] = React.useState<string | null>(null);
+  const [showReceivables, setShowReceivables] = React.useState(false);
 
   const metrics = React.useMemo(
     () => getControlTowerMetrics(orchestration, finance, season),
     [orchestration, finance, season],
   );
 
+  React.useEffect(() => {
+    if (selectedVillage) return;
+    const first = metrics.villageReceivables[0]?.villageName;
+    if (first) setSelectedVillage(first);
+  }, [metrics.villageReceivables, selectedVillage]);
+
+  const maxReceivable = Math.max(
+    ...metrics.villageReceivables.map((v) => v.totalOutstandingPaise),
+    1,
+  );
+
+  const mapMarkers = React.useMemo(
+    () =>
+      metrics.villageReceivables.map((v) => {
+        const coords = VILLAGE_COORDINATES[v.villageName] ?? { lng: 75.85, lat: 22.7 };
+        return {
+          id: v.villageName,
+          lng: coords.lng,
+          lat: coords.lat,
+          label: v.villageName,
+          emphasis: v.totalOutstandingPaise / maxReceivable,
+        };
+      }),
+    [metrics.villageReceivables, maxReceivable],
+  );
+
+  const selectedRow = metrics.villageReceivables.find((v) => v.villageName === selectedVillage);
+
+  const leftPane = (
+    <FilterRail title="Queues & trends">
+      {metrics.openBreakdowns > 0 ? (
+        <FilterSection label="Fleet alerts">
+          <BreakdownAlertList
+            machines={metrics.breakdownMachines}
+            count={metrics.openBreakdowns}
+          />
+        </FilterSection>
+      ) : null}
+      <FilterSection label="Service queue">
+        <QueueDepthWidget rows={metrics.queueDepth} />
+      </FilterSection>
+      <FilterSection label="Receivables">
+        <TopVillagesList
+          rows={metrics.villageReceivables}
+          onSelectVillage={setSelectedVillage}
+        />
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="mt-1 h-auto px-0 text-xs"
+          onClick={() => setShowReceivables(true)}
+        >
+          Village ledger
+        </Button>
+      </FilterSection>
+      <FilterSection label="Weekly trends">
+        <ControlTowerWeeklyCharts trends={metrics.weeklyTrends} compact />
+      </FilterSection>
+    </FilterRail>
+  );
+
+  const rightPane = (
+    <FilterRail
+      title="Village detail"
+      footer={
+        <Button variant="outline" size="sm" className="w-full" nativeButton={false} render={<Link href="/analytics" />}>
+          Machine profitability
+        </Button>
+      }
+    >
+      {selectedRow ? (
+        <div className="space-y-4">
+          <div>
+            <h3 className="font-display text-base font-semibold tracking-tight">{selectedRow.villageName}</h3>
+            <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">
+              {formatPaise(selectedRow.totalOutstandingPaise)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">Total outstanding</p>
+          </div>
+          <dl className="grid grid-cols-2 gap-2 rounded-xl border border-border/60 bg-background p-3 text-sm">
+            <DetailStat label="Current" value={formatPaise(selectedRow.currentPaise)} />
+            <DetailStat
+              label="30d overdue"
+              value={formatPaise(selectedRow.overdue30Paise)}
+              className="text-warning-foreground"
+            />
+            <DetailStat
+              label="60d+ overdue"
+              value={formatPaise(selectedRow.overdue60PlusPaise)}
+              className="text-destructive"
+            />
+            <DetailStat label="Deferred" value={formatPaise(selectedRow.harvestDeferredPaise)} />
+          </dl>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Select a village on the map or in the list.</p>
+      )}
+
+      <FilterSection label="Maintenance due">
+        {metrics.maintenanceDueMachines.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No machines due for service.</p>
+        ) : (
+          <ResourceTimeline
+            items={metrics.maintenanceDueMachines.map((m) => ({
+              id: m.id,
+              title: m.name,
+              meta: `${m.engineHours} hrs`,
+              tone: "warning" as const,
+            }))}
+          />
+        )}
+      </FilterSection>
+
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        Revenue at invoice issue. Deferred balances use promise date.
+      </p>
+    </FilterRail>
+  );
+
   return (
-    <div className="flex flex-1 flex-col">
+    <Workspace>
       <PageHeader
         title="Control tower"
-        description="Management morning snapshot aggregated read-only from Phases 02–05 transactional stores."
-        crumbs={[{ label: "Overview", href: "/overview" }, { label: "Control tower" }]}
-        actions={
-          <Select value={season} onValueChange={(v) => v && setSeason(v)}>
-            <SelectTrigger className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Kharif 2026">Kharif 2026</SelectItem>
-              <SelectItem value="Rabi 2026">Rabi 2026</SelectItem>
-              <SelectItem value="all">All seasons</SelectItem>
-            </SelectContent>
-          </Select>
+        meta={
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground/80">Season</span>
+            <SeasonSelect value={season} onValueChange={setSeason} className="w-[11.5rem]" />
+          </div>
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <MetricCard
-            label="Active bookings"
-            value={String(metrics.activeBookings)}
-            hint={season === "all" ? "All seasons" : season}
-          />
-          <MetricCard
-            label="Queue depth"
-            value={String(metrics.totalQueued)}
-            hint="Waiting in FIFO queue"
-          />
-          <MetricCard
-            label="Fleet utilization"
-            value={`${metrics.fleetUtilizationPct}%`}
-            hint="Allocated / in-service"
-          />
-          <MetricCard
-            label="Receivables"
-            value={formatPaise(metrics.totalReceivablesPaise)}
-            hint="Outstanding across villages"
-          />
-          <MetricCard
-            label="Open breakdowns"
-            value={String(metrics.openBreakdowns)}
-            hint="Locked from dispatch"
-          />
+      <WorkspaceBody>
+        <div className="shrink-0 border-b border-border/60 bg-background px-4 py-3 md:px-6">
+          <StatStrip scroll className="w-full">
+            <Stat compact icon={CalendarCheck} label="Active bookings" value={String(metrics.activeBookings)} />
+            <Stat compact icon={Layers3} tone="info" label="Queued" value={String(metrics.totalQueued)} />
+            <Stat compact icon={Activity} tone="success" label="Utilization" value={`${metrics.fleetUtilizationPct}%`} />
+            <Stat compact icon={IndianRupee} tone="warning" label="Overdue" value={formatPaise(metrics.overdueReceivablesPaise)} />
+            <Stat
+              compact
+              icon={AlertTriangle}
+              tone="danger"
+              label="Breakdowns"
+              value={String(metrics.openBreakdowns)}
+              className={cn(metrics.openBreakdowns > 0 && "ring-1 ring-destructive/30")}
+            />
+          </StatStrip>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <ChartCard
-            title="Queue depth by service"
-            description="Live count from Phase 02 bookings"
-            isDemo={false}
-          >
-            {metrics.queueDepth.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No queued bookings for {season}.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {metrics.queueDepth.map((q) => (
-                  <div key={q.serviceCode} className="flex items-center justify-between text-sm">
-                    <span>{q.serviceName}</span>
-                    <Badge variant="outline" className="tabular-nums font-semibold">
-                      {q.queuedCount} queued
-                    </Badge>
-                  </div>
-                ))}
+        <SplitLayout
+          className="min-h-0 flex-1"
+          leftLabel="Queues"
+          rightLabel="Detail"
+          left={leftPane}
+          right={rightPane}
+          center={
+            <div className="flex h-full min-h-0 flex-1 flex-col bg-background p-3 md:p-4">
+              <div className="relative min-h-[220px] flex-1 overflow-hidden rounded-xl border border-border/60 bg-canvas shadow-soft">
+                <MapPanel
+                  markers={mapMarkers}
+                  selectedId={selectedVillage}
+                  onMarkerSelect={setSelectedVillage}
+                  className="absolute inset-0 size-full"
+                />
               </div>
-            )}
-          </ChartCard>
-
-          <ChartCard
-            title="Revenue vs fuel spend"
-            description="Issued invoices at 0% GST farm hire"
-            isDemo={false}
-          >
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Issued revenue</span>
-                <span className="tabular-nums font-semibold text-success">
-                  {formatPaise(metrics.totalRevenuePaise)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Fuel spend</span>
-                <span className="tabular-nums font-semibold text-destructive">
-                  {formatPaise(metrics.totalFuelSpendPaise)}
-                </span>
-              </div>
-              <p className="pt-1 text-[11px] text-muted-foreground">
-                Note: Revenue recognized at invoice issue date; deferred harvest promises tracked separately in aging.
-              </p>
             </div>
-          </ChartCard>
+          }
+        />
+      </WorkspaceBody>
 
-          <Card className="border-border/80 shadow-sm">
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Wrench className="size-4 text-warning-foreground" />
-                Maintenance due ({metrics.maintenanceDueMachines.length})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {metrics.maintenanceDueMachines.length === 0 ? (
-                <p className="text-xs text-success">All machines within service interval.</p>
-              ) : (
-                metrics.maintenanceDueMachines.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <AlertTriangle className="size-3.5 text-warning-foreground" />
-                      {m.name}
-                    </span>
-                    <span className="tabular-nums text-muted-foreground">{m.engineHours} hrs</span>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </div>
+      <Dialog open={showReceivables} onOpenChange={setShowReceivables}>
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-hidden p-0">
+          <DialogHeader className="border-b border-border/60 px-6 py-4">
+            <DialogTitle className="font-display">Village receivables</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-auto p-4 md:p-6">
+            <VillageReceivablesTable rows={metrics.villageReceivables} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Workspace>
+  );
+}
 
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">Top villages by outstanding receivables</h2>
-          <VillageReceivablesTable rows={metrics.villageReceivables} />
-        </section>
-      </div>
+function DetailStat({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
+  return (
+    <div>
+      <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className={cn("tabular-nums font-medium", className)}>{value}</dd>
     </div>
   );
 }

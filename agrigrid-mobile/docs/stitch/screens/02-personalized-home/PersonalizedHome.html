@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personalized Home — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col">
+    <!-- Top App Header -->
+    <header class="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+      <div class="flex flex-col">
+        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Bicholi Hapasi · Indore</span>
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">
+          Namaste, Rajesh
+        </h1>
+      </div>
+      <button type="button" aria-label="Profile and settings" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-primary-container text-light-on-primary-container font-headline text-title-md shrink-0">
+        RP
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-5 pt-2 pb-28 flex flex-col gap-7">
+      <!-- Primary Voice Assistant Entry -->
+      <section class="rounded-xl bg-light-primary text-light-on-primary p-5 flex flex-col gap-4">
+        <div class="flex items-center gap-4">
+          <button type="button" aria-label="Tap to speak in Hindi or English" class="w-14 h-14 rounded-full bg-light-surface-container-lowest text-light-primary flex items-center justify-center shrink-0 transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-headline-lg" style="font-variation-settings: 'FILL' 1;">mic</span>
+          </button>
+          <div class="flex flex-col gap-0.5">
+            <h2 class="font-headline text-headline-md text-light-on-primary" data-design-text-token="headline-md">
+              Speak to book a machine
+            </h2>
+            <p class="font-body text-body-md text-light-primary-container" data-design-text-token="body-md">
+              Tap &amp; say: “Kal subah rotavator chahiye”
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Next Step on Your Farm (Single Primary Action) -->
+      <section aria-labelledby="upcoming-op-title" class="flex flex-col gap-3">
+        <h2 id="upcoming-op-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+          Next for your farm
+        </h2>
+
+        <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Soybean · 4.5 Acres</span>
+            <span class="px-3 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">In 4 days</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+              Seed Drill Sowing
+            </h3>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">
+              ₹1,200 / acre · Ready to book for 23 Jun
+            </p>
+          </div>
+          <button type="button" class="w-full inline-flex items-center justify-center min-h-14 px-6 py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95">
+            <span data-design-text-token="label-lg">Book Seed Drill</span>
+          </button>
+        </article>
+      </section>
+
+      <!-- Active Booking Status -->
+      <section aria-labelledby="active-booking-title" class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 id="active-booking-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+            Your booking
+          </h2>
+          <a href="#" class="font-label text-label-md text-light-primary" data-design-text-token="label-md">See all (2)</a>
+        </div>
+
+        <!-- COMPONENT: card-interactive -->
+        <a
+          href="#"
+          data-component-id="card-interactive"
+          data-component-type="card"
+          data-component-variant="interactive"
+          class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-5 flex items-center justify-between gap-3 transition-transform duration-state-change active:scale-98 hover:border-light-primary"
+        >
+          <div class="flex flex-col gap-1.5">
+            <span class="self-start px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Confirmed · Tomorrow 7 AM</span>
+            <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Tractor + Rotavator</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Driver: Ramesh Yadav</p>
+          </div>
+          <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant shrink-0">chevron_right</span>
+        </a>
+      </section>
+
+      <!-- Quick Equipment Discovery -->
+      <section aria-labelledby="quick-equip-title" class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 id="quick-equip-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+            Popular machines
+          </h2>
+          <a href="#" class="font-label text-label-md text-light-primary" data-design-text-token="label-md">See all</a>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <a href="#" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+            <img src="../../images/equip_tractor_rotavator.jpg" alt="Tractor and rotavator" class="w-full h-28 object-cover">
+            <div class="p-3.5 flex flex-col gap-1">
+              <span class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Rotavator</span>
+              <span class="font-body text-body-lg text-light-primary tabular-nums" data-design-text-token="body-lg">₹850 / hr</span>
+            </div>
+          </a>
+
+          <a href="#" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+            <img src="../../images/equip_battery_sprayer.jpg" alt="Battery sprayer in field" class="w-full h-28 object-cover">
+            <div class="p-3.5 flex flex-col gap-1">
+              <span class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Sprayer</span>
+              <span class="font-body text-body-lg text-light-primary tabular-nums" data-design-text-token="body-lg">₹320 / day</span>
+            </div>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Shared 5-Position Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-2 pt-2 pb-3 z-40">
+      <div class="grid grid-cols-5 items-end">
+        <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-1 text-light-primary">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">agriculture</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Equipment</span>
+        </a>
+        <div class="flex flex-col items-center justify-center">
+          <button type="button" aria-label="Open AI Voice Assistant" class="w-14 h-14 -mt-6 rounded-full bg-light-primary text-light-on-primary border-4 border-light-surface shadow-lg flex items-center justify-center transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-headline-lg">graphic_eq</span>
+          </button>
+          <span class="font-label text-label-sm text-light-primary mt-1" data-design-text-token="label-sm">Ask AI</span>
+        </div>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">grass</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">My Farm</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-1 py-1 text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined text-headline-md">receipt_long</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Bookings</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+</body>
+</html>

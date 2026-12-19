@@ -7,6 +7,7 @@ import {
   getMachinePnl,
   getQueueDepth,
   getVillageReceivables,
+  getWeeklyTrends,
 } from "@/lib/services/analytics-service";
 
 describe("Phase 06 — Control Tower & Analytics", () => {
@@ -44,5 +45,18 @@ describe("Phase 06 — Control Tower & Analytics", () => {
     const metrics = getControlTowerMetrics(orchestration, finance, "Kharif 2026");
     expect(metrics.totalQueued).toBe(3);
     expect(metrics.openBreakdowns).toBe(1);
+    expect(metrics.weeklyTrends.length).toBe(8);
+  });
+
+  it("fills weekly trends with issued revenue and fuel from seed data", () => {
+    const finance = createInitialFinanceState();
+    const orchestration = createInitialOrchestrationState();
+    const trends = getWeeklyTrends(orchestration, finance, "Kharif 2026");
+
+    const totalRevenue = trends.reduce((sum, t) => sum + t.revenuePaise, 0);
+    const totalFuel = trends.reduce((sum, t) => sum + t.fuelSpendPaise, 0);
+    expect(totalRevenue).toBeGreaterThan(0);
+    expect(totalFuel).toBeGreaterThan(0);
+    expect(trends.some((t) => t.bookings > 0)).toBe(true);
   });
 });

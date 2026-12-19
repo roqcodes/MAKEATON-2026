@@ -1,20 +1,21 @@
 "use client";
 
 import { useCallback, useMemo, useState, useTransition } from "react";
-import { Plus, UserRound } from "lucide-react";
+import { Languages, MapPin, Phone, Plus, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActivityTimeline } from "@/components/erp/activity-timeline";
 import { EmptyState } from "@/components/erp/empty-state";
 import { EntityDrawer } from "@/components/erp/entity-drawer";
-import { FilterBar, FilterField } from "@/components/erp/filter-bar";
-import { PageHeader } from "@/components/erp/page-header";
+import { ErpTable, tableCellTruncate } from "@/components/erp/erp-table";
+import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
+import { erpControlClass, FormField } from "@/components/erp/form-field";
+import { PageBody, PageHeader } from "@/components/erp/page-header";
+import { SearchField } from "@/components/erp/search-field";
 import { PhoneInput } from "@/components/erp/phone-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -127,19 +128,20 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
           </Button>
         }
       />
-      <div className="flex flex-col gap-4 p-4 md:p-6">
+      <PageBody>
         <FilterBar>
-          <FilterField label="Search" className="sm:min-w-[14rem]">
-            <Input
+          <FilterField label="Search" className="sm:min-w-[14rem] sm:max-w-md">
+            <SearchField
               placeholder="Name or phone"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onBlur={refreshList}
+              onClear={() => setSearch("")}
             />
           </FilterField>
           <FilterField label="Village">
             <Select value={villageFilter} onValueChange={(v) => v && setVillageFilter(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue placeholder="All villages" />
               </SelectTrigger>
               <SelectContent>
@@ -154,7 +156,7 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
           </FilterField>
           <FilterField label="Type">
             <Select value={kindFilter} onValueChange={(v) => v && setKindFilter(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -166,7 +168,7 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
           </FilterField>
           <FilterField label="Balance (read-only)">
             <Select value={balanceFilter} onValueChange={(v) => v && setBalanceFilter(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -176,13 +178,14 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
               </SelectContent>
             </Select>
           </FilterField>
-          <Button variant="outline" size="sm" onClick={refreshList} disabled={pending}>
-            Apply filters
-          </Button>
+          <FilterActions>
+            <Button variant="outline" size="sm" onClick={refreshList} disabled={pending}>
+              Apply filters
+            </Button>
+          </FilterActions>
         </FilterBar>
 
-        <Card>
-          <CardContent className="p-0">
+        <ErpTable flush={filtered.length === 0}>
             {filtered.length === 0 ? (
               <EmptyState
                 icon={UserRound}
@@ -209,9 +212,22 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
                       className="cursor-pointer"
                       onClick={() => openDetail(c.id)}
                     >
-                      <TableCell className="font-medium">{c.displayName}</TableCell>
-                      <TableCell className="tabular-nums">{c.phone ?? "—"}</TableCell>
-                      <TableCell>{c.villageId ? villageMap.get(c.villageId) : "—"}</TableCell>
+                      <TableCell className="font-medium">
+                        <span className={tableCellTruncate} title={c.displayName}>
+                          {c.displayName}
+                        </span>
+                      </TableCell>
+                      <TableCell className="tabular-nums whitespace-nowrap">
+                        {c.phone ?? "—"}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={tableCellTruncate}
+                          title={c.villageId ? villageMap.get(c.villageId) : undefined}
+                        >
+                          {c.villageId ? villageMap.get(c.villageId) : "—"}
+                        </span>
+                      </TableCell>
                       <TableCell className="capitalize">{c.kind}</TableCell>
                       <TableCell className="uppercase">{c.languagePreference}</TableCell>
                       <TableCell className="text-right">
@@ -228,9 +244,8 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
                 </TableBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
-      </div>
+        </ErpTable>
+      </PageBody>
 
       <EntityDrawer
         open={drawerOpen}
@@ -455,10 +470,9 @@ function CustomerFormDialog({
       }
     >
       <form id="customer-form" className="flex flex-col gap-4" onSubmit={submit}>
-        <div className="flex flex-col gap-1.5">
-          <Label>Type</Label>
+        <FormField label="Type" icon={Users} required>
           <Select value={kind} onValueChange={(v) => v && setKind(v as Customer["kind"])}>
-            <SelectTrigger>
+            <SelectTrigger className={erpControlClass}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -466,19 +480,28 @@ function CustomerFormDialog({
               <SelectItem value="commercial">Commercial</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="c-name">Display name</Label>
-          <Input id="c-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="c-phone">Phone</Label>
-          <PhoneInput id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Village</Label>
+        </FormField>
+        <FormField label="Display name" htmlFor="c-name" icon={UserRound} required>
+          <Input
+            id="c-name"
+            className={erpControlClass}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            required
+          />
+        </FormField>
+        <FormField label="Phone" htmlFor="c-phone" icon={Phone} required>
+          <PhoneInput
+            id="c-phone"
+            className={erpControlClass}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            required
+          />
+        </FormField>
+        <FormField label="Village" icon={MapPin}>
           <Select value={villageId} onValueChange={(v) => v && setVillageId(v)}>
-            <SelectTrigger>
+            <SelectTrigger className={erpControlClass}>
               <SelectValue placeholder="Optional" />
             </SelectTrigger>
             <SelectContent>
@@ -490,14 +513,13 @@ function CustomerFormDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Preferred language</Label>
+        </FormField>
+        <FormField label="Preferred language" icon={Languages}>
           <Select
             value={language}
             onValueChange={(v) => v && setLanguage(v as Customer["languagePreference"])}
           >
-            <SelectTrigger>
+            <SelectTrigger className={erpControlClass}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -505,7 +527,7 @@ function CustomerFormDialog({
               <SelectItem value="en">English</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </FormField>
       </form>
     </EntityDrawer>
   );

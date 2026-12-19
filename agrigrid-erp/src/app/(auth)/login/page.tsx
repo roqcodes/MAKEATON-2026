@@ -44,14 +44,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-svh flex-col bg-canvas">
+    <div className="flex min-h-svh flex-col bg-background">
       <PageHeader
         title="Sign in"
         description="Authenticate with Supabase Auth. Until credentials are configured, continue in demo mode."
         crumbs={[{ label: "Auth" }, { label: "Sign in" }]}
       />
       <div className="flex flex-1 items-start justify-center p-6">
-        <Card className="w-full max-w-md">
+        <Card className="w-full max-w-md border border-border/60 bg-card shadow-soft">
           <CardHeader>
             <CardTitle>Organization access</CardTitle>
           </CardHeader>
@@ -105,7 +105,7 @@ export default function LoginPage() {
                 {submitting ? "Signing in..." : "Sign in"}
               </Button>
             </form>
-            <Button variant="outline" render={<Link href="/overview" />}>
+            <Button variant="outline" nativeButton={false} render={<Link href="/overview" />}>
               Continue to demo ERP
             </Button>
           </CardContent>

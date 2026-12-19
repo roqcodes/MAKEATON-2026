@@ -1,18 +1,18 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Layers, Plus } from "lucide-react";
+import { Layers, MapPin, Plus, Sprout, Tag, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { BighaAcreField } from "@/components/erp/bigha-acre-field";
 import { EmptyState } from "@/components/erp/empty-state";
 import { EntityDrawer } from "@/components/erp/entity-drawer";
-import { FilterBar, FilterField } from "@/components/erp/filter-bar";
-import { PageHeader } from "@/components/erp/page-header";
+import { ErpTable } from "@/components/erp/erp-table";
+import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
+import { erpControlClass, FormField } from "@/components/erp/form-field";
+import { PageBody, PageHeader } from "@/components/erp/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -130,11 +130,11 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
           </Button>
         }
       />
-      <div className="flex flex-col gap-4 p-4 md:p-6">
+      <PageBody className="gap-4">
         <FilterBar>
           <FilterField label="Customer">
             <Select value={customerFilter} onValueChange={(v) => v && setCustomerFilter(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue placeholder="All" />
               </SelectTrigger>
               <SelectContent>
@@ -149,7 +149,7 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
           </FilterField>
           <FilterField label="Village">
             <Select value={villageFilter} onValueChange={(v) => v && setVillageFilter(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -162,13 +162,14 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
               </SelectContent>
             </Select>
           </FilterField>
-          <Button variant="outline" size="sm" onClick={refresh} disabled={pending}>
-            Apply
-          </Button>
+          <FilterActions>
+            <Button variant="outline" size="sm" onClick={refresh} disabled={pending}>
+              Apply
+            </Button>
+          </FilterActions>
         </FilterBar>
 
-        <Card>
-          <CardContent className="p-0">
+        <ErpTable flush={filtered.length === 0}>
             {filtered.length === 0 ? (
               <EmptyState
                 icon={Layers}
@@ -206,9 +207,8 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
                 </TableBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
-      </div>
+        </ErpTable>
+      </PageBody>
 
       <EntityDrawer
         open={formOpen}
@@ -221,10 +221,9 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
         }
       >
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label>Customer</Label>
+          <FormField label="Customer" icon={UserRound} required>
             <Select value={formCustomerId} onValueChange={(v) => v && setFormCustomerId(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -235,15 +234,18 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Field name</Label>
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="North plot" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Village</Label>
+          </FormField>
+          <FormField label="Field name" icon={Tag}>
+            <Input
+              className={erpControlClass}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="North plot"
+            />
+          </FormField>
+          <FormField label="Village" icon={MapPin}>
             <Select value={formVillageId} onValueChange={(v) => v && setFormVillageId(v)}>
-              <SelectTrigger>
+              <SelectTrigger className={erpControlClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -255,7 +257,7 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </FormField>
           <BighaAcreField
             factor={org.bighaToAcreFactor}
             factorLabel={org.bighaDistrictLabel ?? undefined}
@@ -265,10 +267,9 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
               setAcres(a);
             }}
           />
-          <div className="flex flex-col gap-1.5">
-            <Label>Crop / season note</Label>
-            <Input value={crop} onChange={(e) => setCrop(e.target.value)} />
-          </div>
+          <FormField label="Crop / season note" icon={Sprout}>
+            <Input className={erpControlClass} value={crop} onChange={(e) => setCrop(e.target.value)} />
+          </FormField>
         </div>
       </EntityDrawer>
     </>

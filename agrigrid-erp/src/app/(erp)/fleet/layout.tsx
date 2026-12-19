@@ -1,5 +1,7 @@
-import { FleetProvider } from "@/features/fleet/fleet-store";
+import type { ReactNode } from "react";
 
-export default function FleetLayout({ children }: { children: React.ReactNode }) {
-  return <FleetProvider>{children}</FleetProvider>;
+import { FleetLayoutShell } from "./fleet-layout-shell";
+
+export default function FleetLayout({ children }: { children: ReactNode }) {
+  return <FleetLayoutShell>{children}</FleetLayoutShell>;
 }

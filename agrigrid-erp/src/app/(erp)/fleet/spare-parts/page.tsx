@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 
 import { PageHeader } from "@/components/erp/page-header";
@@ -24,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatStrip } from "@/components/erp/stat";
 import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
 import { PartsStockTable } from "@/features/fleet/components/parts-stock-table";
 import { useFleet } from "@/features/fleet/fleet-store";
@@ -73,21 +76,12 @@ export default function SparePartsPage() {
         ]}
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FleetStatusCard label="Total SKUs" count={state.spareParts.length} subtitle="Filters, oil, belts, tines" />
-          <FleetStatusCard
-            label="Low-stock alerts"
-            count={lowCount}
-            subtitle="At or below reorder threshold"
-            tone={lowCount > 0 ? "warning" : "success"}
-          />
-          <FleetStatusCard
-            label="Movements logged"
-            count={state.inventoryMovements.length}
-            subtitle="Restocks & maintenance issues"
-          />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <FleetStatusCard label="Total SKUs" count={state.spareParts.length} />
+          <FleetStatusCard label="Low-stock alerts" count={lowCount} tone={lowCount > 0 ? "warning" : "success"} />
+          <FleetStatusCard label="Movements logged" count={state.inventoryMovements.length} />
+        </StatStrip>
 
         <Tabs defaultValue="stock" className="space-y-4">
           <TabsList>
@@ -110,7 +104,7 @@ export default function SparePartsPage() {
           </TabsContent>
 
           <TabsContent value="movements">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -151,8 +145,7 @@ export default function SparePartsPage() {
                     );
                   })}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
         </Tabs>
       </div>

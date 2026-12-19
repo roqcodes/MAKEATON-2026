@@ -1,3 +1,6 @@
+"use client";
+
+import { CalendarCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/erp/empty-state";
@@ -22,7 +25,12 @@ export default function DevComponentsPage() {
       />
       <div className="flex-1 space-y-6 p-6">
         <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard label="Active bookings" value="24" hint="Kharif 2026" trend={{ label: "+12%", positive: true }} />
+          <MetricCard
+            icon={CalendarCheck}
+            label="Active bookings"
+            value="24"
+            trend={{ label: "+12%", positive: true }}
+          />
           <FleetStatusCard label="Tractors" count={8} subtitle="Dharti fleet spec" tone="success" />
           <FleetStatusCard label="Down" count={1} subtitle="Mechanic alerted" tone="danger" />
         </div>

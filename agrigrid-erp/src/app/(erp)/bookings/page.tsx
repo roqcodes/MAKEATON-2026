@@ -1,16 +1,20 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import {
   ArrowUpDown,
+  CalendarCheck,
+  CalendarDays,
   CheckCircle2,
   ListOrdered,
   MessageSquareText,
   Plus,
 } from "lucide-react";
 
-import { MetricCard } from "@/components/erp/metric-card";
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -143,21 +147,13 @@ export default function BookingsPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Total bookings" value={String(state.bookings.length)} hint="Kharif 2026" />
-          <MetricCard
-            label="Seed drill queue"
-            value={String(queuedSeedDrills.length)}
-            hint="Transparent FIFO ordering"
-          />
-          <MetricCard
-            label="Confirmed (unscheduled)"
-            value={String(confirmedCount)}
-            hint="Ready to enqueue or allocate"
-          />
-          <MetricCard label="Scheduled" value={String(scheduledCount)} hint="On dispatch board" />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip className="erp-scroll-x flex-nowrap sm:flex-wrap">
+          <Stat compact icon={CalendarCheck} label="Total bookings" value={String(state.bookings.length)} />
+          <Stat compact icon={ListOrdered} tone="info" label="Seed drill queue" value={String(queuedSeedDrills.length)} />
+          <Stat compact icon={CheckCircle2} tone="success" label="Confirmed" value={String(confirmedCount)} />
+          <Stat compact icon={CalendarDays} label="Scheduled" value={String(scheduledCount)} />
+        </StatStrip>
 
         <Tabs defaultValue="queue" className="space-y-4">
           <TabsList>
@@ -171,7 +167,7 @@ export default function BookingsPage() {
           </TabsList>
 
           <TabsContent value="queue">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -236,12 +232,11 @@ export default function BookingsPage() {
                     ))
                   )}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
 
           <TabsContent value="all">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -325,12 +320,11 @@ export default function BookingsPage() {
                     );
                   })}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
 
           <TabsContent value="audit">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -358,8 +352,7 @@ export default function BookingsPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
         </Tabs>
       </div>

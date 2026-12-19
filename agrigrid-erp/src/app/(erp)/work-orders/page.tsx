@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import Link from "next/link";
 import {
@@ -13,7 +15,7 @@ import {
   Wheat,
 } from "lucide-react";
 
-import { MetricCard } from "@/components/erp/metric-card";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { PageHeader } from "@/components/erp/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -101,29 +103,25 @@ export default function WorkOrdersPage() {
         ]}
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label="Work orders"
-            value={String(state.workOrders.length)}
-            hint="Kharif 2026"
-          />
-          <MetricCard
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <Stat compact icon={Play} label="Work orders" value={String(state.workOrders.length)} />
+          <Stat
+            compact
+            icon={AlertTriangle}
+            tone="danger"
             label="Disputed acreage"
             value={String(disputedCount)}
-            hint="Blocks billing until resolved"
           />
-          <MetricCard
-            label="Diesel logged"
-            value={`${totalFuelLiters} L`}
-            hint="Linked to machine + WO"
-          />
-          <MetricCard
+          <Stat compact icon={Fuel} tone="warning" label="Diesel logged" value={`${totalFuelLiters} L`} />
+          <Stat
+            compact
+            icon={Wheat}
+            tone="info"
             label="Reaper follow-ups"
             value={String(state.followUps.filter((f) => f.status === "suggested").length)}
-            hint="Suggested after combine jobs"
           />
-        </div>
+        </StatStrip>
 
         <Tabs defaultValue="orders" className="space-y-4">
           <TabsList>
@@ -135,7 +133,7 @@ export default function WorkOrdersPage() {
           </TabsList>
 
           <TabsContent value="orders">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -201,12 +199,11 @@ export default function WorkOrdersPage() {
                     );
                   })}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
 
           <TabsContent value="fuel">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -234,8 +231,7 @@ export default function WorkOrdersPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
 
           <TabsContent value="followups">
@@ -356,7 +352,12 @@ export default function WorkOrdersPage() {
                     </>
                   ) : null}
                   {isWorkOrderBillingReady(activeWo) ? (
-                    <Button size="sm" variant="outline" render={<Link href="/finance/invoices" />}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={<Link href="/finance/invoices" />}
+                    >
                       Create invoice (Phase 05)
                     </Button>
                   ) : null}

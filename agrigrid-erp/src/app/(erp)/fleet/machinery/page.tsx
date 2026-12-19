@@ -1,15 +1,20 @@
 "use client";
 
+import Image from "next/image";
 import * as React from "react";
-import { Gauge, Plus } from "lucide-react";
+import { Gauge, Grid3X3, List, Plus } from "lucide-react";
 
+import { AssetCard } from "@/components/erp/asset-card";
+import { FilterRail, FilterSection } from "@/components/erp/filter-rail";
 import { PageHeader } from "@/components/erp/page-header";
-import { Badge } from "@/components/ui/badge";
+import { SearchField } from "@/components/erp/search-field";
+import { SearchSelect } from "@/components/erp/search-select";
+import { SplitLayout } from "@/components/erp/split-layout";
+import { Workspace } from "@/components/erp/workspace";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -35,20 +40,33 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CompatibilityMatrix } from "@/features/fleet/components/compatibility-matrix";
 import {
   AssetStatusBadge,
-  FleetStatusCard,
 } from "@/features/fleet/components/fleet-status-card";
 import { useFleet } from "@/features/fleet/fleet-store";
-import { calculateMaintenanceDue, type Machine } from "@/lib/domain/fleet";
-import { machineCategories, type MachineCategory } from "@/lib/domain/status";
+import { calculateMaintenanceDue, type Implement, type Machine } from "@/lib/domain/fleet";
+import { machineryImageUrlForId } from "@/lib/media/asset-imagery";
+import { machineCategories, type AssetStatus, type MachineCategory } from "@/lib/domain/status";
 import { registerMachineSchema } from "@/lib/validation/fleet";
+import { cn } from "@/lib/utils";
+
+const STATUS_OPTIONS: { value: AssetStatus; label: string }[] = [
+  { value: "available", label: "Available" },
+  { value: "allocated", label: "Allocated" },
+  { value: "in_service", label: "In service" },
+  { value: "maintenance", label: "Maintenance" },
+  { value: "breakdown", label: "Down" },
+];
 
 export default function MachineryPage() {
   const { state, registerMachine, updateHourMeterSnapshot, toggleCompatibility } = useFleet();
   const [registerOpen, setRegisterOpen] = React.useState(false);
   const [meterTarget, setMeterTarget] = React.useState<Machine | null>(null);
   const [meterValue, setMeterValue] = React.useState("");
+  const [view, setView] = React.useState<"grid" | "table">("grid");
+  const [query, setQuery] = React.useState("");
+  const [categoryFilter, setCategoryFilter] = React.useState<MachineCategory | "all">("all");
+  const [statusFilter, setStatusFilter] = React.useState<AssetStatus | "all">("all");
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
-  // Register form state
   const [name, setName] = React.useState("");
   const [category, setCategory] = React.useState<MachineCategory>("tractor");
   const [registrationNo, setRegistrationNo] = React.useState("");
@@ -58,11 +76,25 @@ export default function MachineryPage() {
   const [serviceIntervalHours, setServiceIntervalHours] = React.useState("250");
   const [formError, setFormError] = React.useState<string | null>(null);
 
-  const tractors = state.machines.filter((m) => m.category === "tractor").length;
-  const combines = state.machines.filter((m) => m.category === "combine").length;
-  const reapers = state.machines.filter((m) => m.category === "straw_reaper").length;
-  const seedDrills = state.implements.filter((i) => i.category === "seed_drill").length;
-  const downCount = state.machines.filter((m) => m.status === "breakdown").length;
+  const filteredMachines = React.useMemo(() => {
+    return state.machines.filter((m) => {
+      if (categoryFilter !== "all" && m.category !== categoryFilter) return false;
+      if (statusFilter !== "all" && m.status !== statusFilter) return false;
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.registrationNo.toLowerCase().includes(q) ||
+        m.makeModel.toLowerCase().includes(q)
+      );
+    });
+  }, [state.machines, categoryFilter, statusFilter, query]);
+
+  const selected = state.machines.find((m) => m.id === selectedId) ?? filteredMachines[0] ?? null;
+
+  React.useEffect(() => {
+    if (!selectedId && filteredMachines[0]) setSelectedId(filteredMachines[0].id);
+  }, [filteredMachines, selectedId]);
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,282 +130,191 @@ export default function MachineryPage() {
     if (ok) setMeterTarget(null);
   };
 
+  const leftPane = (
+    <FilterRail title="Fleet">
+      <FilterSection label="Search">
+        <SearchField
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onClear={() => setQuery("")}
+          placeholder="Name or registration…"
+        />
+      </FilterSection>
+      <FilterSection label="Category">
+        <SearchSelect
+          value={categoryFilter}
+          onValueChange={(v) => setCategoryFilter(v as MachineCategory | "all")}
+          options={[
+            { value: "all", label: "All categories" },
+            ...machineCategories.map((c) => ({
+              value: c,
+              label: c.replace("_", " "),
+            })),
+          ]}
+        />
+      </FilterSection>
+      <FilterSection label="Status">
+        <SearchSelect
+          value={statusFilter}
+          onValueChange={(v) => setStatusFilter(v as AssetStatus | "all")}
+          options={[{ value: "all", label: "Any status" }, ...STATUS_OPTIONS]}
+        />
+      </FilterSection>
+    </FilterRail>
+  );
+
+  const detailPane = selected ? (
+    <MachineDetail
+      machine={selected}
+      onUpdateMeter={() => {
+        setMeterTarget(selected);
+        setMeterValue(String(selected.engineHours));
+      }}
+    />
+  ) : (
+    <p className="p-4 text-sm text-muted-foreground">Select a machine.</p>
+  );
+
   return (
-    <div className="flex flex-1 flex-col">
+    <Workspace>
       <PageHeader
-        title="Machinery & implements"
-        description="Register machines, track latest hour-meter snapshots, manage implements, and enforce the tractor–implement compatibility matrix."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Fleet & assets" },
-          { label: "Machinery & implements" },
-        ]}
+        title="Machinery"
         actions={
-          <Button onClick={() => setRegisterOpen(true)}>
-            <Plus className="mr-1.5 size-4" />
-            Register machine
+          <Button variant="harvest" onClick={() => setRegisterOpen(true)}>
+            <Plus className="size-4" />
+            Register
           </Button>
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <FleetStatusCard label="Tractors" count={tractors} subtitle="Dharti spec: 8" />
-          <FleetStatusCard label="Seed drills" count={seedDrills} subtitle="Dharti spec: 5" />
-          <FleetStatusCard label="Combines" count={combines} subtitle="Dharti spec: 2" />
-          <FleetStatusCard label="Straw reapers" count={reapers} subtitle="Dharti spec: 2" />
-          <FleetStatusCard
-            label="Down / breakdown"
-            count={downCount}
-            subtitle="Locked from bookings"
-            tone={downCount > 0 ? "danger" : "success"}
-          />
+      <Tabs defaultValue="machines" className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2 md:px-6">
+          <TabsList className="h-9 rounded-xl border border-border/60 bg-canvas p-1 shadow-soft">
+            <TabsTrigger value="machines" className="rounded-lg text-xs sm:text-sm">
+              Machines ({state.machines.length})
+            </TabsTrigger>
+            <TabsTrigger value="implements" className="rounded-lg text-xs sm:text-sm">
+              Implements ({state.implements.length})
+            </TabsTrigger>
+            <TabsTrigger value="compatibility" className="rounded-lg text-xs sm:text-sm">
+              Matrix
+            </TabsTrigger>
+          </TabsList>
+          <div className="hidden items-center gap-1 sm:flex">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant={view === "grid" ? "secondary" : "ghost"}
+              aria-label="Grid view"
+              onClick={() => setView("grid")}
+            >
+              <Grid3X3 className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant={view === "table" ? "secondary" : "ghost"}
+              aria-label="Table view"
+              onClick={() => setView("table")}
+            >
+              <List className="size-4" />
+            </Button>
+          </div>
         </div>
 
-        <Tabs defaultValue="machines" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="machines">Machines ({state.machines.length})</TabsTrigger>
-            <TabsTrigger value="implements">Implements ({state.implements.length})</TabsTrigger>
-            <TabsTrigger value="compatibility">Compatibility matrix</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="machines">
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Machine</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Reg no</TableHead>
-                    <TableHead>Make / Model</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Hour meter</TableHead>
-                    <TableHead>Service status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {state.machines.map((m) => {
+        <TabsContent value="machines" className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+          <SplitLayout
+            left={leftPane}
+            center={
+            <div className="h-full min-h-0 overflow-y-auto bg-background p-4 md:p-5">
+              {view === "grid" ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {filteredMachines.map((m) => {
                     const due = calculateMaintenanceDue(
                       m.engineHours,
                       m.lastServiceEngineHours,
                       m.serviceIntervalHours,
                     );
                     return (
-                      <TableRow key={m.id}>
-                        <TableCell className="font-medium">{m.name}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="capitalize">
-                            {m.category.replace("_", " ")}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{m.registrationNo}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {m.makeModel} ({m.yearOfPurchase})
-                        </TableCell>
-                        <TableCell>
-                          <AssetStatusBadge status={m.status} />
-                        </TableCell>
-                        <TableCell className="tabular-nums text-right font-semibold">
-                          {m.engineHours} hrs
-                        </TableCell>
-                        <TableCell>
-                          {due.isDue ? (
-                            <Badge
-                              variant="outline"
-                              className="border-destructive/30 bg-destructive/10 text-destructive"
-                            >
-                              Due (+{due.overdueBy} h)
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              Next in {due.hoursRemaining} h
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setMeterTarget(m);
-                              setMeterValue(String(m.engineHours));
-                            }}
-                          >
-                            <Gauge className="mr-1.5 size-3.5" />
-                            Update meter
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                      <AssetCard
+                        key={m.id}
+                        id={m.id}
+                        name={m.name}
+                        subtitle={`${m.makeModel} · ${m.registrationNo}`}
+                        imageSrc={machineryImageUrlForId(m.category, m.id)}
+                        status={m.status}
+                        metricLabel={due.isDue ? "Service" : "Hours"}
+                        metricValue={due.isDue ? `+${due.overdueBy}h` : `${m.engineHours}h`}
+                        selected={selected?.id === m.id}
+                        onSelect={() => setSelectedId(m.id)}
+                      />
                     );
                   })}
-                </TableBody>
-              </Table>
+                </div>
+              ) : (
+                <MachinesTable
+                  machines={filteredMachines}
+                  selectedId={selected?.id}
+                  onSelect={setSelectedId}
+                  onMeter={(m) => {
+                    setMeterTarget(m);
+                    setMeterValue(String(m.engineHours));
+                  }}
+                />
+              )}
             </div>
-          </TabsContent>
+            }
+            right={detailPane}
+            leftLabel="Filters"
+            rightLabel="Machine"
+            className="min-h-[min(72vh,720px)]"
+          />
+        </TabsContent>
 
-          <TabsContent value="implements">
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Implement</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Code / Reg</TableHead>
-                    <TableHead>Make / Model</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {state.implements.map((imp) => (
-                    <TableRow key={imp.id}>
-                      <TableCell className="font-medium">{imp.name}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="capitalize">
-                          {imp.category.replace("_", " ")}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{imp.registrationNo}</TableCell>
-                      <TableCell className="text-muted-foreground">{imp.makeModel}</TableCell>
-                      <TableCell>
-                        <AssetStatusBadge status={imp.status} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </TabsContent>
+        <TabsContent value="implements" className="mt-0 flex-1 overflow-auto p-4 md:p-6">
+          <ImplementsTable implementsList={state.implements} />
+        </TabsContent>
 
-          <TabsContent value="compatibility">
-            <CompatibilityMatrix
-              machines={state.machines}
-              implementsList={state.implements}
-              matrix={state.compatibility}
-              onToggle={toggleCompatibility}
-            />
-          </TabsContent>
-        </Tabs>
-      </div>
+        <TabsContent value="compatibility" className="mt-0 flex-1 overflow-auto p-4 md:p-6">
+          <CompatibilityMatrix
+            machines={state.machines}
+            implementsList={state.implements}
+            matrix={state.compatibility}
+            onToggle={toggleCompatibility}
+          />
+        </TabsContent>
+      </Tabs>
 
-      {/* Register Machine Dialog */}
-      <Dialog open={registerOpen} onOpenChange={setRegisterOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Register Machine</DialogTitle>
-            <DialogDescription>
-              Add a tractor, combine harvester, or straw reaper to the Dharti fleet registry.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleRegister} className="grid gap-4 py-2">
-            {formError ? (
-              <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                {formError}
-              </p>
-            ) : null}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-name">Machine name</Label>
-                <Input
-                  id="m-name"
-                  placeholder="e.g. Tractor T-09"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-cat">Category</Label>
-                <Select
-                  value={category}
-                  onValueChange={(v) => v && setCategory(v as MachineCategory)}
-                >
-                  <SelectTrigger id="m-cat">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {machineCategories.map((c) => (
-                      <SelectItem key={c} value={c} className="capitalize">
-                        {c.replace("_", " ")}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-reg">Registration no</Label>
-                <Input
-                  id="m-reg"
-                  placeholder="MP-09-TR-1009"
-                  value={registrationNo}
-                  onChange={(e) => setRegistrationNo(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-model">Make / model</Label>
-                <Input
-                  id="m-model"
-                  placeholder="Mahindra 575 DI"
-                  value={makeModel}
-                  onChange={(e) => setMakeModel(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-year">Year</Label>
-                <Input
-                  id="m-year"
-                  type="number"
-                  value={yearOfPurchase}
-                  onChange={(e) => setYearOfPurchase(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-hrs">Current hrs</Label>
-                <Input
-                  id="m-hrs"
-                  type="number"
-                  min={0}
-                  value={engineHours}
-                  onChange={(e) => setEngineHours(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="m-int">Service interval</Label>
-                <Input
-                  id="m-int"
-                  type="number"
-                  min={10}
-                  value={serviceIntervalHours}
-                  onChange={(e) => setServiceIntervalHours(e.target.value)}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setRegisterOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">Save machine</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <RegisterDialog
+        open={registerOpen}
+        onOpenChange={setRegisterOpen}
+        name={name}
+        setName={setName}
+        category={category}
+        setCategory={setCategory}
+        registrationNo={registrationNo}
+        setRegistrationNo={setRegistrationNo}
+        makeModel={makeModel}
+        setMakeModel={setMakeModel}
+        yearOfPurchase={yearOfPurchase}
+        setYearOfPurchase={setYearOfPurchase}
+        engineHours={engineHours}
+        setEngineHours={setEngineHours}
+        serviceIntervalHours={serviceIntervalHours}
+        setServiceIntervalHours={setServiceIntervalHours}
+        formError={formError}
+        onSubmit={handleRegister}
+      />
 
-      {/* Update Hour Meter Snapshot Dialog */}
       <Dialog open={!!meterTarget} onOpenChange={(open) => !open && setMeterTarget(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Update Hour Meter Snapshot</DialogTitle>
-            <DialogDescription>
-              {meterTarget?.name} — current reading: {meterTarget?.engineHours} hrs. Aligns with
-              Phase 03 `meter_readings`.
-            </DialogDescription>
+            <DialogTitle>Hour meter</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleMeterSave} className="grid gap-4 py-2">
+            <p className="text-sm text-muted-foreground">{meterTarget?.name}</p>
             <div className="grid gap-1.5">
-              <Label htmlFor="meter-val">Latest engine hours</Label>
+              <Label htmlFor="meter-val">Engine hours</Label>
               <Input
                 id="meter-val"
                 type="number"
@@ -381,17 +322,339 @@ export default function MachineryPage() {
                 step="0.5"
                 value={meterValue}
                 onChange={(e) => setMeterValue(e.target.value)}
+                className="rounded-xl"
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setMeterTarget(null)}>
                 Cancel
               </Button>
-              <Button type="submit">Update snapshot</Button>
+              <Button type="submit" variant="harvest">
+                Save
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+    </Workspace>
+  );
+}
+
+function MachineDetail({
+  machine,
+  onUpdateMeter,
+}: {
+  machine: Machine;
+  onUpdateMeter: () => void;
+}) {
+  const due = calculateMaintenanceDue(
+    machine.engineHours,
+    machine.lastServiceEngineHours,
+    machine.serviceIntervalHours,
+  );
+  const progress = Math.min(
+    100,
+    Math.round(
+      ((machine.engineHours - machine.lastServiceEngineHours) / machine.serviceIntervalHours) * 100,
+    ),
+  );
+
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-background">
+        <Image
+          src={machineryImageUrlForId(machine.category, machine.id)}
+          alt=""
+          fill
+          className="object-cover"
+          sizes="400px"
+        />
+      </div>
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <div>
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold tracking-tight">{machine.name}</h2>
+            <AssetStatusBadge status={machine.status} />
+          </div>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">{machine.registrationNo}</p>
+          <p className="text-sm text-muted-foreground">
+            {machine.makeModel} · {machine.yearOfPurchase}
+          </p>
+        </div>
+        <div>
+          <div className="mb-1 flex justify-between text-xs">
+            <span className="text-muted-foreground">Service interval</span>
+            <span className="tabular-nums font-medium">
+              {due.isDue ? `Due +${due.overdueBy}h` : `${due.hoursRemaining}h left`}
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn(
+                "h-full rounded-full transition-all",
+                due.isDue ? "bg-destructive" : "bg-primary",
+              )}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="rounded-xl border border-border/60 bg-canvas px-3 py-2 shadow-soft">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Hours</p>
+            <p className="tabular-nums text-lg font-semibold">{machine.engineHours}</p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-canvas px-3 py-2 shadow-soft">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Category</p>
+            <p className="capitalize font-medium">{machine.category.replace("_", " ")}</p>
+          </div>
+        </div>
+        <Button type="button" variant="outline" className="mt-auto w-full rounded-xl" onClick={onUpdateMeter}>
+          <Gauge className="size-4" />
+          Update meter
+        </Button>
+      </div>
     </div>
+  );
+}
+
+function MachinesTable({
+  machines,
+  selectedId,
+  onSelect,
+  onMeter,
+}: {
+  machines: Machine[];
+  selectedId?: string;
+  onSelect: (id: string) => void;
+  onMeter: (m: Machine) => void;
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Machine</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Hours</TableHead>
+          <TableHead className="text-right">Action</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {machines.map((m) => {
+          const due = calculateMaintenanceDue(
+            m.engineHours,
+            m.lastServiceEngineHours,
+            m.serviceIntervalHours,
+          );
+          return (
+            <TableRow
+              key={m.id}
+              data-state={selectedId === m.id ? "selected" : undefined}
+              className="cursor-pointer"
+              onClick={() => onSelect(m.id)}
+            >
+              <TableCell>
+                <p className="font-medium">{m.name}</p>
+                <p className="font-mono text-[11px] text-muted-foreground">{m.registrationNo}</p>
+              </TableCell>
+              <TableCell>
+                <AssetStatusBadge status={m.status} />
+              </TableCell>
+              <TableCell className="tabular-nums text-right">
+                {m.engineHours}
+                {due.isDue ? (
+                  <span className="ml-1 text-xs text-destructive">due</span>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMeter(m);
+                  }}
+                >
+                  Meter
+                </Button>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
+function ImplementsTable({
+  implementsList,
+}: {
+  implementsList: Implement[];
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Implement</TableHead>
+          <TableHead>Category</TableHead>
+          <TableHead>Reg</TableHead>
+          <TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {implementsList.map((imp) => (
+          <TableRow key={imp.id}>
+            <TableCell className="font-medium">{imp.name}</TableCell>
+            <TableCell className="capitalize text-muted-foreground">
+              {imp.category.replace("_", " ")}
+            </TableCell>
+            <TableCell className="font-mono text-xs">{imp.registrationNo}</TableCell>
+            <TableCell>
+              <AssetStatusBadge status={imp.status} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function RegisterDialog({
+  open,
+  onOpenChange,
+  onSubmit,
+  formError,
+  name,
+  setName,
+  category,
+  setCategory,
+  registrationNo,
+  setRegistrationNo,
+  makeModel,
+  setMakeModel,
+  yearOfPurchase,
+  setYearOfPurchase,
+  engineHours,
+  setEngineHours,
+  serviceIntervalHours,
+  setServiceIntervalHours,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  formError: string | null;
+  name: string;
+  setName: (v: string) => void;
+  category: MachineCategory;
+  setCategory: (v: MachineCategory) => void;
+  registrationNo: string;
+  setRegistrationNo: (v: string) => void;
+  makeModel: string;
+  setMakeModel: (v: string) => void;
+  yearOfPurchase: string;
+  setYearOfPurchase: (v: string) => void;
+  engineHours: string;
+  setEngineHours: (v: string) => void;
+  serviceIntervalHours: string;
+  setServiceIntervalHours: (v: string) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Register machine</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={onSubmit} className="grid gap-4 py-2">
+          {formError ? (
+            <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {formError}
+            </p>
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-name">Name</Label>
+              <Input id="m-name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-xl" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-cat">Category</Label>
+              <Select value={category} onValueChange={(v) => v && setCategory(v as MachineCategory)}>
+                <SelectTrigger id="m-cat" className="rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {machineCategories.map((c) => (
+                    <SelectItem key={c} value={c} className="capitalize">
+                      {c.replace("_", " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-reg">Registration</Label>
+              <Input
+                id="m-reg"
+                value={registrationNo}
+                onChange={(e) => setRegistrationNo(e.target.value)}
+                className="rounded-xl font-mono text-sm"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-model">Make / model</Label>
+              <Input
+                id="m-model"
+                value={makeModel}
+                onChange={(e) => setMakeModel(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-year">Year</Label>
+              <Input
+                id="m-year"
+                type="number"
+                value={yearOfPurchase}
+                onChange={(e) => setYearOfPurchase(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-hrs">Hours</Label>
+              <Input
+                id="m-hrs"
+                type="number"
+                min={0}
+                value={engineHours}
+                onChange={(e) => setEngineHours(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-int">Interval</Label>
+              <Input
+                id="m-int"
+                type="number"
+                min={10}
+                value={serviceIntervalHours}
+                onChange={(e) => setServiceIntervalHours(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="harvest">
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -10,6 +10,7 @@ import {
   advanceSubsidyStatus as advanceSubsidyStatusSvc,
   approveTimeEntry as approveTimeEntrySvc,
   createOperatorPayout as createOperatorPayoutSvc,
+  markTimeEntriesPaid as markTimeEntriesPaidSvc,
   issueInvoice as issueInvoiceSvc,
   recordDeferredPromise as recordDeferredPromiseSvc,
   recordLoanPayment as recordLoanPaymentSvc,
@@ -27,6 +28,8 @@ import type {
 
 type FinanceContextValue = {
   state: FinanceState;
+  /** Replace in-memory finance state (payroll closure, tests). */
+  syncFinanceState: (next: FinanceState) => void;
   issueInvoice: (invoiceId: string, managerOverride?: boolean) => boolean;
   recordPayment: (input: RecordPaymentInput) => boolean;
   recordDeferredPromise: (input: DeferredPromiseInput) => boolean;
@@ -34,6 +37,7 @@ type FinanceContextValue = {
   upsertRateCard: (input: UpsertRateCardInput) => boolean;
   addExpense: (input: AddExpenseInput) => boolean;
   approveTimeEntry: (entryId: string) => boolean;
+  markTimeEntriesPaidBatch: (entryIds: string[]) => boolean;
   createOperatorPayout: (operatorName: string) => boolean;
   recordLoanPayment: (loanId: string, installmentId: string) => boolean;
   advanceSubsidyStatus: (subsidyId: string) => boolean;
@@ -65,6 +69,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const value = React.useMemo<FinanceContextValue>(
     () => ({
       state,
+      syncFinanceState: setState,
       issueInvoice: (id, override) =>
         apply(issueInvoiceSvc(state, id, override), ({ invoiceNo }) => {
           toast.success(`Issued ${invoiceNo} (0% GST tax snapshot locked).`);
@@ -105,6 +110,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         apply(approveTimeEntrySvc(state, id), () => {
           toast.success("Time entry approved.");
         }),
+      markTimeEntriesPaidBatch: (entryIds) => {
+        const res = markTimeEntriesPaidSvc(state, entryIds);
+        if (!res.ok) {
+          toast.error(res.error.message);
+          return false;
+        }
+        setState(res.data);
+        return true;
+      },
       createOperatorPayout: (name) =>
         apply(createOperatorPayoutSvc(state, name), ({ batchRef, amountPaise }) => {
           toast.success(`Payout ${batchRef} created for ${formatPaise(amountPaise)}.`);

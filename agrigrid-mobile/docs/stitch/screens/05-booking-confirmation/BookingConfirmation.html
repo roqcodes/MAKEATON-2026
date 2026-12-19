@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Confirmation — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col justify-between pb-6">
+    <div>
+      <!-- Task Flow Header -->
+      <header class="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
+        <!-- COMPONENT: button-icon -->
+        <button
+          data-component-id="button-icon"
+          data-component-type="button"
+          data-component-variant="icon"
+          type="button"
+          aria-label="Go back"
+          class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant"
+        >
+          <span class="material-symbols-outlined text-headline-md">arrow_back</span>
+        </button>
+        <h1 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Review booking request</h1>
+        <span class="font-mono text-mono-md text-light-on-surface-variant" data-design-text-token="mono-md">Step 3/3</span>
+      </header>
+
+      <main class="px-5 pt-2 flex flex-col gap-6">
+        <!-- Simple Title -->
+        <div class="flex flex-col gap-1">
+          <h2 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">
+            Confirm booking
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">
+            We will confirm your driver within 30 minutes.
+          </p>
+        </div>
+
+        <!-- Scannable Booking Summary -->
+        <section aria-labelledby="summary-heading" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-5 flex flex-col gap-4">
+          <div class="border-b border-light-outline-variant pb-4 flex flex-col gap-1">
+            <h3 id="summary-heading" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+              Tractor + Rotavator
+            </h3>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Driver &amp; fuel included</span>
+          </div>
+
+          <dl class="flex flex-col gap-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <dt class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">Field</dt>
+              <dd class="font-title text-title-md text-light-on-surface text-right" data-design-text-token="title-md">Bicholi · 4.5 Acres</dd>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <dt class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">Date &amp; time</dt>
+              <dd class="font-title text-title-md text-light-on-surface text-right tabular-nums" data-design-text-token="title-md">24 Jun, 7:00 AM</dd>
+            </div>
+            <div class="border-t border-light-outline-variant pt-3.5 flex items-center justify-between gap-2">
+              <dt class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Estimated total</dt>
+              <dd class="font-headline text-headline-lg text-light-primary tabular-nums" data-design-text-token="headline-lg">₹5,500</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Progressive Disclosure for Price Breakdown & Notes -->
+        <details class="rounded-xl bg-light-surface-container-low p-4 group">
+          <summary class="flex items-center justify-between cursor-pointer list-none font-title text-title-md text-light-on-surface">
+            <span>Price details &amp; gate note</span>
+            <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant transition-transform group-open:rotate-180">expand_more</span>
+          </summary>
+          <div class="pt-3 mt-3 border-t border-light-outline-variant flex flex-col gap-2 font-body text-body-md text-light-on-surface-variant">
+            <div class="flex justify-between">
+              <span>Service (~7 hrs @ ₹850/hr)</span>
+              <span class="tabular-nums text-light-on-surface">₹5,950</span>
+            </div>
+            <div class="flex justify-between text-light-primary">
+              <span>Village group discount</span>
+              <span class="tabular-nums">- ₹450</span>
+            </div>
+            <p class="pt-1">Gate note: Enter via east canal road gate</p>
+          </div>
+        </details>
+      </main>
+    </div>
+
+    <!-- Single Primary Confirmation Action -->
+    <footer class="px-5 pt-6 flex flex-col gap-3">
+      <!-- COMPONENT: button-primary -->
+      <button
+        id="tap-confirm-btn"
+        data-component-id="button-primary"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        onclick="confirmBooking()"
+        class="w-full inline-flex items-center justify-center min-h-14 px-6 py-4 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change active:scale-95 hover:bg-primary-20"
+      >
+        <span data-design-text-token="label-lg">Send booking request</span>
+      </button>
+
+      <!-- Confirmed State Feedback (hidden initially) -->
+      <div id="success-banner" hidden class="rounded-xl bg-success-container text-on-success-container p-4 flex items-center gap-3">
+        <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+        <div class="flex flex-col">
+          <span class="font-title text-title-md" data-design-text-token="title-md">Request sent</span>
+          <span class="font-body text-body-md" data-design-text-token="body-md">We will confirm your driver shortly.</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function confirmBooking() {
+      document.getElementById('tap-confirm-btn').classList.add('hidden');
+      document.getElementById('success-banner').hidden = false;
+    }
+  </script>
+</body>
+</html>

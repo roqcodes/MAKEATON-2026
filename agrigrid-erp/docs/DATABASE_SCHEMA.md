@@ -26,6 +26,12 @@
 | `organization_settings` | `bigha_to_acre_factor`, `bigha_district_label`, tax profile, invoice prefix |
 | `profiles` | User display; links to `auth.users` |
 | `organization_members` | `user_id`, `organization_id`, `role` (owner, dispatcher, accounts, mechanic, read_only) |
+| `employees` | HR person record; links to `organization_members` / `operators`; `employment_status`, pay, `role_details` jsonb, onboarding checklist, avatar path |
+| `employee_pay_components` | Standing allowances and deductions per employee |
+| `employee_attendance` | Daily hours and unpaid leave (staff payroll / overtime) |
+| `payroll_adjustments` | One-off bonus or deduction for a payroll month |
+| `payroll_runs` / `payroll_lines` | Monthly payroll snapshot; lines store computed breakdown jsonb and linked `operator_time_entries` ids |
+| Storage `employee-avatars` | Profile photos; path `{organization_id}/{employee_id}/…` |
 
 ### 2. Geography & customers
 

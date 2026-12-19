@@ -25,8 +25,10 @@ Authoritative rules for human developers and AI coding agents working in `agrigr
 
 ## UI
 
+- Follow [`docs/UX_ARCHITECTURE.md`](docs/UX_ARCHITECTURE.md): pick a route archetype, use `PageHeader` + `PageBody` or `Workspace`, `StatStrip` for KPIs, `ErpTable` for lists.
 - Use `src/components/erp/*` and `src/components/ui/*` only—no new button/card design systems on feature pages.
-- Use semantic CSS variables from `globals.css`—no random hex in components.
+- Use semantic CSS variables from `globals.css`—no random hex in components. Emerald well (`bg-background`) + white surfaces (`bg-canvas`).
+- Do not add KPIs or charts unless data is already computed in stores/services.
 - Mark incomplete nav items with `badge: "planned"` in `navigation.ts` when appropriate.
 
 ## Dependencies

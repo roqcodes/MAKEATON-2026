@@ -1,44 +1,46 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Stat, type StatTone } from "@/components/erp/stat";
 import { cn } from "@/lib/utils";
 
 type MetricCardProps = {
   label: string;
   value: string;
   hint?: string;
+  icon?: LucideIcon;
+  tone?: StatTone;
   trend?: { label: string; positive?: boolean };
   className?: string;
 };
 
-export function MetricCard({ label, value, hint, trend, className }: MetricCardProps) {
+/** Legacy grid KPI — prefer `Stat` inside `StatStrip` on new screens. */
+export function MetricCard({ label, value, hint, icon, tone, trend, className }: MetricCardProps) {
   return (
     <motion.div
+      className={cn("min-w-0", className)}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: "easeOut" }}
     >
-      <Card className={cn("border-border/80 shadow-sm", className)}>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-1">
-          <span className="tabular-nums text-2xl font-semibold tracking-tight">{value}</span>
-          {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+      <Stat label={label} value={value} icon={icon} tone={tone} className="h-full w-full" />
+      {hint || trend ? (
+        <div className="mt-1.5 px-1 text-xs text-muted-foreground">
+          {hint}
           {trend ? (
             <span
               className={cn(
-                "text-xs font-medium",
+                "ml-1 font-medium",
                 trend.positive ? "text-success" : "text-destructive",
               )}
             >
               {trend.label}
             </span>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      ) : null}
     </motion.div>
   );
 }

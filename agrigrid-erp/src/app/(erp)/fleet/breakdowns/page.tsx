@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import { Bell, CheckCircle2, Siren } from "lucide-react";
 
@@ -16,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BreakdownForm } from "@/features/fleet/components/breakdown-form";
+import { StatStrip } from "@/components/erp/stat";
 import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
 import { useFleet } from "@/features/fleet/fleet-store";
 import type { BreakdownSeverity } from "@/lib/domain/status";
@@ -55,30 +58,16 @@ export default function BreakdownsPage() {
         }
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FleetStatusCard
-            label="Open incidents"
-            count={openIncidents.length}
-            subtitle="Machine unavailable for dispatch"
-            tone={openIncidents.length > 0 ? "danger" : "success"}
-          />
-          <FleetStatusCard
-            label="Unread mechanic alerts"
-            count={unreadAlerts}
-            subtitle="In-app notifications queue"
-            tone={unreadAlerts > 0 ? "warning" : "default"}
-          />
-          <FleetStatusCard
-            label="Resolved incidents"
-            count={state.breakdowns.length - openIncidents.length}
-            subtitle="Cleared back to fleet"
-          />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <FleetStatusCard label="Open incidents" count={openIncidents.length} tone={openIncidents.length > 0 ? "danger" : "success"} />
+          <FleetStatusCard label="Unread mechanic alerts" count={unreadAlerts} tone={unreadAlerts > 0 ? "warning" : "default"} />
+          <FleetStatusCard label="Resolved incidents" count={state.breakdowns.length - openIncidents.length} />
+        </StatStrip>
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -142,8 +131,7 @@ export default function BreakdownsPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </div>
 
           <Card className="border-border/80 shadow-sm">

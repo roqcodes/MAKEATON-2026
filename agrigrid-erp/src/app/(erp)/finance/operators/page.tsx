@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import { CheckCircle2, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
@@ -32,7 +34,7 @@ export default function OperatorCompensationPage() {
         crumbs={[{ label: "Finance" }, { label: "Operator compensation" }]}
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
+      <div className="erp-page-body space-y-6">
         {approvedOperators.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs">
             <span className="font-medium text-muted-foreground">Ready for payout:</span>
@@ -52,7 +54,7 @@ export default function OperatorCompensationPage() {
           </TabsList>
 
           <TabsContent value="entries">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -89,12 +91,11 @@ export default function OperatorCompensationPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
 
           <TabsContent value="payouts">
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -116,8 +117,7 @@ export default function OperatorCompensationPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+              </Table></ErpTable>
           </TabsContent>
         </Tabs>
       </div>

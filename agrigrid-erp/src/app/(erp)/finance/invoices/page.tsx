@@ -1,10 +1,12 @@
 "use client";
 
-import * as React from "react";
-import { Eye, FileCheck2 } from "lucide-react";
 
-import { MetricCard } from "@/components/erp/metric-card";
+import { ErpTable } from "@/components/erp/erp-table";
+import * as React from "react";
+import { Banknote, Eye, FileCheck2, FileText, IndianRupee } from "lucide-react";
+
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,14 +54,14 @@ export default function InvoicesPage() {
         ]}
       />
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <MetricCard label="Total billed" value={formatPaise(totalBilled)} hint="Kharif 2026 (0% GST)" />
-          <MetricCard label="Collected" value={formatPaise(totalCollected)} hint="Cash / UPI allocated" />
-          <MetricCard label="Outstanding" value={formatPaise(totalOutstanding)} hint="Receivables across villages" />
-        </div>
+      <div className="erp-page-body space-y-6">
+        <StatStrip>
+          <Stat compact icon={FileText} label="Total billed" value={formatPaise(totalBilled)} />
+          <Stat compact icon={Banknote} tone="success" label="Collected" value={formatPaise(totalCollected)} />
+          <Stat compact icon={IndianRupee} tone="warning" label="Outstanding" value={formatPaise(totalOutstanding)} />
+        </StatStrip>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -121,8 +123,7 @@ export default function InvoicesPage() {
                 );
               })}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
 
       <ConsolidatedStatementView

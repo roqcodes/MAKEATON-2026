@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome & Language — AgriGrid</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Alata&family=Red+Hat+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col justify-between pb-6">
+    <main class="flex flex-col gap-7">
+      <!-- Editorial Hero Image -->
+      <div class="relative w-full">
+        <img
+          src="../../images/welcome_hero.jpg"
+          alt="Sunrise over a lush green agricultural field in Indore with a tractor in the distance"
+          class="w-full h-72 object-cover rounded-b-xl"
+        >
+        <div class="absolute top-5 left-5">
+          <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant">
+            <span class="material-symbols-outlined text-title-md text-light-primary" style="font-variation-settings: 'FILL' 1;">agriculture</span>
+            <span class="font-headline text-label-lg text-light-primary" data-design-text-token="label-lg">AgriGrid</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Value Proposition -->
+      <section class="px-5 flex flex-col gap-2">
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface text-balance" data-design-text-token="display-lg-mobile">
+          Book farm machines, right on time.
+        </h1>
+        <p class="font-body text-body-lg text-light-on-surface-variant text-pretty" data-design-text-token="body-lg">
+          Tractors, seed drills, and harvesters with trained drivers. Speak or tap in your language.
+        </p>
+      </section>
+
+      <!-- Native Language Selection -->
+      <section class="px-5 flex flex-col gap-3" aria-labelledby="lang-heading">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="lang-heading" class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">
+            Choose language
+          </h2>
+          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">अपनी भाषा चुनें</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Language selection">
+          <button type="button" onclick="selectLang(this)" aria-checked="true" class="lang-opt flex flex-col items-start justify-between p-4 min-h-24 rounded-lg bg-light-primary text-light-on-primary border border-light-primary text-left transition-transform duration-state-change ease-state-change active:scale-95">
+            <div class="w-full flex items-center justify-between">
+              <span class="font-headline text-headline-md" data-design-text-token="headline-md">हिन्दी</span>
+              <span class="material-symbols-outlined text-headline-md check-icon" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+            </div>
+            <span class="font-body text-body-md text-light-primary-container" data-design-text-token="body-md">Hindi</span>
+          </button>
+
+          <button type="button" onclick="selectLang(this)" aria-checked="false" class="lang-opt flex flex-col items-start justify-between p-4 min-h-24 rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-left transition-transform duration-state-change ease-state-change active:scale-95 hover:border-light-primary">
+            <div class="w-full flex items-center justify-between">
+              <span class="font-headline text-headline-md" data-design-text-token="headline-md">English</span>
+              <span class="material-symbols-outlined text-headline-md check-icon hidden">check_circle</span>
+            </div>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">English</span>
+          </button>
+
+          <button type="button" onclick="selectLang(this)" aria-checked="false" class="lang-opt flex flex-col items-start justify-between p-4 min-h-24 rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-left transition-transform duration-state-change ease-state-change active:scale-95 hover:border-light-primary">
+            <div class="w-full flex items-center justify-between">
+              <span class="font-headline text-headline-md" data-design-text-token="headline-md">मराठी</span>
+              <span class="material-symbols-outlined text-headline-md check-icon hidden">check_circle</span>
+            </div>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Marathi</span>
+          </button>
+
+          <button type="button" onclick="selectLang(this)" aria-checked="false" class="lang-opt flex flex-col items-start justify-between p-4 min-h-24 rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-left transition-transform duration-state-change ease-state-change active:scale-95 hover:border-light-primary">
+            <div class="w-full flex items-center justify-between">
+              <span class="font-headline text-headline-md" data-design-text-token="headline-md">ગુજરાતી</span>
+              <span class="material-symbols-outlined text-headline-md check-icon hidden">check_circle</span>
+            </div>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Gujarati</span>
+          </button>
+
+          <button type="button" onclick="selectLang(this)" aria-checked="false" class="lang-opt flex flex-col items-start justify-between p-4 min-h-24 rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-left transition-transform duration-state-change ease-state-change active:scale-95 hover:border-light-primary">
+            <div class="w-full flex items-center justify-between">
+              <span class="font-headline text-headline-md" data-design-text-token="headline-md">తెలుగు</span>
+              <span class="material-symbols-outlined text-headline-md check-icon hidden">check_circle</span>
+            </div>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Telugu</span>
+          </button>
+
+          <button type="button" onclick="selectLang(this)" aria-checked="false" class="lang-opt flex flex-col items-start justify-between p-4 min-h-24 rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-left transition-transform duration-state-change ease-state-change active:scale-95 hover:border-light-primary">
+            <div class="w-full flex items-center justify-between">
+              <span class="font-headline text-headline-md" data-design-text-token="headline-md">தமிழ்</span>
+              <span class="material-symbols-outlined text-headline-md check-icon hidden">check_circle</span>
+            </div>
+            <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Tamil</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Primary Onboarding Action -->
+    <footer class="px-5 pt-6 flex flex-col gap-3">
+      <!-- COMPONENT: button-with-icon -->
+      <button
+        data-component-id="button-with-icon"
+        data-component-type="button"
+        data-component-variant="with-icon"
+        type="button"
+        class="w-full inline-flex items-center justify-center gap-2.5 min-h-14 px-6 py-4 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-transform duration-state-change ease-state-change active:scale-95 hover:bg-primary-20"
+      >
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">phone_android</span>
+        <span data-design-text-token="label-lg">Continue with phone number</span>
+      </button>
+      <p class="text-center font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+        No long forms · Takes under 1 minute
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    function selectLang(btn) {
+      document.querySelectorAll('.lang-opt').forEach(el => {
+        el.setAttribute('aria-checked', 'false');
+        el.className = 'lang-opt flex flex-col items-start justify-between p-4 min-h-20 rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-left transition-transform duration-state-change ease-state-change active:scale-95 hover:border-light-primary';
+        el.querySelector('.check-icon').classList.add('hidden');
+      });
+      btn.setAttribute('aria-checked', 'true');
+      btn.className = 'lang-opt flex flex-col items-start justify-between p-4 min-h-20 rounded-md bg-light-primary text-light-on-primary border border-light-primary text-left transition-transform duration-state-change ease-state-change active:scale-95';
+      btn.querySelector('.check-icon').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>

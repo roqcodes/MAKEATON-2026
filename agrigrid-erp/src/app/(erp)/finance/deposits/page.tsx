@@ -1,5 +1,7 @@
 "use client";
 
+
+import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 
 import { PageHeader } from "@/components/erp/page-header";
@@ -55,7 +57,7 @@ export default function DepositsPage() {
       />
 
       <div className="flex-1 p-4 md:p-6">
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -101,8 +103,7 @@ export default function DepositsPage() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
-        </div>
+          </Table></ErpTable>
       </div>
 
       <Dialog open={!!target} onOpenChange={(open) => !open && setTarget(null)}>

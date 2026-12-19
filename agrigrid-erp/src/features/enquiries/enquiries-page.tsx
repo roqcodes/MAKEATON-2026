@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ActivityTimeline } from "@/components/erp/activity-timeline";
 import { EmptyState } from "@/components/erp/empty-state";
 import { EntityDrawer } from "@/components/erp/entity-drawer";
+import { ErpTable } from "@/components/erp/erp-table";
 import { PageHeader } from "@/components/erp/page-header";
 import { PhoneInput } from "@/components/erp/phone-input";
 import { StatusBadge } from "@/components/erp/status-badge";
@@ -121,8 +122,7 @@ export function EnquiriesPage({
         }
       />
       <div className="grid gap-4 p-4 md:grid-cols-5 md:p-6">
-        <Card className="md:col-span-2">
-          <CardContent className="p-0">
+        <ErpTable flush={enquiries.length === 0} className="md:col-span-2">
             {enquiries.length === 0 ? (
               <EmptyState
                 icon={MessageSquare}
@@ -177,10 +177,9 @@ export function EnquiriesPage({
                 </TableBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </ErpTable>
 
-        <Card className="md:col-span-3">
+        <Card className="md:col-span-3 rounded-2xl border border-border/60 bg-card shadow-soft">
           <CardContent className="flex flex-col gap-4 p-4">
             {!selectedId || !detail?.enquiry ? (
               <p className="text-sm text-muted-foreground">Select an enquiry to view timeline.</p>

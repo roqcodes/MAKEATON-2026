@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json,css}\"",
-    "db:types": "supabase gen types typescript --local > src/types/database.generated.ts"
+    "db:types": "supabase gen types typescript --local > src/types/database.generated.ts",
+    "db:reset-seed": "node scripts/db-reset-and-seed.mjs",
+    "postinstall": "node scripts/copy-maplibre-worker.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -28,6 +30,7 @@
     "date-fns": "^4.4.0",
     "geist": "^1.10.0",
     "lucide-react": "^1.94.0",
+    "maplibre-gl": "^6.23.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "next-themes": "^0.4.6",
@@ -53,9 +56,11 @@
     "eslint-config-next": "15.5.31",
     "eslint-config-prettier": "^10.2.0",
     "jsdom": "^31.3.0",
+    "pg": "^8.23.1",
     "prettier": "^3.10.3",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "pnpm@9.15.0+sha512.76e2379760a4328ec4415815bcd6628dee727af3779aaa4c914e3944156c4299921a89f976381ee107d41f12cfa4b66681ca9c718f0668fa0831ed4c6d8ba56c"
 }
