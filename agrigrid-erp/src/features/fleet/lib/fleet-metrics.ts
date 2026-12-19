@@ -6,6 +6,7 @@ export type FleetMetrics = {
   machinesDown: number;
   machinesInService: number;
   maintenanceDue: number;
+  maintenanceDueSoon: number;
   openBreakdowns: number;
   toolUnitsAvailable: number;
   toolUnitsRented: number;
@@ -16,11 +17,20 @@ export type FleetMetrics = {
 };
 
 export function computeFleetMetrics(state: FleetState): FleetMetrics {
-  const maintenanceDue = state.maintenanceSchedules.filter((s) => {
+  let maintenanceDue = 0;
+  let maintenanceDueSoon = 0;
+  for (const s of state.maintenanceSchedules) {
+    if (!s.isActive) continue;
     const m = state.machines.find((x) => x.id === s.machineId);
-    if (!m) return false;
-    return calculateMaintenanceDue(m.engineHours, s.lastServiceEngineHours, s.intervalEngineHours).isDue;
-  }).length;
+    if (!m) continue;
+    const calc = calculateMaintenanceDue(
+      m.engineHours,
+      s.lastServiceEngineHours,
+      s.intervalEngineHours,
+    );
+    if (calc.isDue) maintenanceDue += 1;
+    else if (calc.isDueSoon) maintenanceDueSoon += 1;
+  }
 
   const totalToolUnits = state.tools.reduce((sum, t) => sum + t.qtyTotal, 0);
   const availableToolUnits = state.tools.reduce((sum, t) => sum + t.qtyAvailable, 0);
@@ -33,6 +43,7 @@ export function computeFleetMetrics(state: FleetState): FleetMetrics {
       (m) => m.status === "in_service" || m.status === "allocated",
     ).length,
     maintenanceDue,
+    maintenanceDueSoon,
     openBreakdowns: state.breakdowns.filter((b) => b.status !== "resolved").length,
     toolUnitsAvailable: availableToolUnits,
     toolUnitsRented: totalToolUnits - availableToolUnits,

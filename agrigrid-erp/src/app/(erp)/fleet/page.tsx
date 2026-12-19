@@ -40,6 +40,7 @@ export default function FleetOverviewPage() {
   const attention: { id: string; title: string; detail: string; href: string; tone: string }[] = [];
 
   for (const s of state.maintenanceSchedules) {
+    if (!s.isActive) continue;
     const m = state.machines.find((x) => x.id === s.machineId);
     if (!m) continue;
     const due = calculateMaintenanceDue(
@@ -47,13 +48,17 @@ export default function FleetOverviewPage() {
       s.lastServiceEngineHours,
       s.intervalEngineHours,
     );
-    if (!due.isDue) continue;
+    if (!due.isDue && !due.isDueSoon) continue;
     attention.push({
       id: `maint-${s.id}`,
       title: m.name,
-      detail: `${s.taskName} · ${due.overdueBy}h overdue`,
+      detail: due.isDue
+        ? `${s.taskName} · ${due.overdueBy}h overdue`
+        : `${s.taskName} · nearly due (${due.hoursRemaining}h remaining)`,
       href: "/fleet/maintenance",
-      tone: "border-warning/40 bg-warning/10",
+      tone: due.isDue
+        ? "border-destructive/30 bg-destructive/5"
+        : "border-warning/40 bg-warning/10",
     });
   }
 

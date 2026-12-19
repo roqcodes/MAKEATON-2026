@@ -138,6 +138,24 @@ describe("Phase 04 — Fleet & Assets", () => {
     expect(resolved.data.state.machines.find((m) => m.id === "m-t01")!.status).toBe("available");
   });
 
+  it("classifies maintenance as due, nearly due (80%-99%), or ok", () => {
+    const ok = calculateMaintenanceDue(179, 0, 250);
+    expect(ok.isDue).toBe(false);
+    expect(ok.isDueSoon).toBe(false);
+    expect(ok.status).toBe("ok");
+
+    const soon = calculateMaintenanceDue(200, 0, 250);
+    expect(soon.progressPct).toBe(80);
+    expect(soon.isDue).toBe(false);
+    expect(soon.isDueSoon).toBe(true);
+    expect(soon.status).toBe("due_soon");
+
+    const due = calculateMaintenanceDue(250, 0, 250);
+    expect(due.isDue).toBe(true);
+    expect(due.isDueSoon).toBe(false);
+    expect(due.status).toBe("due");
+  });
+
   it("prevents negative spare parts stock adjustments", () => {
     const state = createInitialFleetState();
     const bad = adjustPartsStock(state, {

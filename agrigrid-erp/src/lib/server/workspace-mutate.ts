@@ -515,18 +515,32 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
   const { orgId, supabase } = await db();
   const kind = input.category === "tractor" ? "tractor" : "harvester";
   const name = input.category === "straw_reaper" ? `${input.name} straw reaper` : input.name;
-  const { error } = await supabase.from("assets").insert({
-    organization_id: orgId,
-    kind,
-    name,
-    registration_no: input.registrationNo,
-    status: input.status,
-    engine_hours: input.engineHours,
-    service_interval_hours: input.serviceIntervalHours,
-    last_service_engine_hours: 0,
-    image_data_url: input.imageDataUrl ?? null,
-  });
-  if (error) return fail(error.message);
+  const { data: created, error } = await supabase
+    .from("assets")
+    .insert({
+      organization_id: orgId,
+      kind,
+      name,
+      registration_no: input.registrationNo,
+      status: input.status,
+      engine_hours: input.engineHours,
+      service_interval_hours: input.serviceIntervalHours,
+      last_service_engine_hours: input.engineHours,
+      image_data_url: input.imageDataUrl ?? null,
+    })
+    .select("id")
+    .single();
+  if (error || !created) return fail(error?.message ?? "Failed to register machine.");
+  if (input.serviceIntervalHours > 0) {
+    await supabase.from("maintenance_schedules").insert({
+      organization_id: orgId,
+      asset_id: (created as { id: string }).id,
+      task_name: `${input.serviceIntervalHours}-hr Periodic Engine Service`,
+      interval_engine_hours: input.serviceIntervalHours,
+      last_service_engine_hours: input.engineHours,
+      is_active: true,
+    });
+  }
   return saved();
 }
 
@@ -676,27 +690,65 @@ export async function runOverdueCheckRecord(): Promise<ServiceResult<{ markedCou
 
 export async function completeMaintenanceRecord(input: CompleteMaintenanceInput): Promise<Ok> {
   const { orgId, supabase } = await db();
-  const { data: schedule } = await supabase
-    .from("maintenance_schedules")
-    .select("asset_id, task_name")
-    .eq("id", input.scheduleId)
+  let assetId: string;
+  let taskName: string;
+  let scheduleId: string | null = null;
+
+  if (input.scheduleId.startsWith("asset-service:")) {
+    assetId = input.scheduleId.slice("asset-service:".length);
+    const { data: assetMeta } = await supabase
+      .from("assets")
+      .select("service_interval_hours")
+      .eq("id", assetId)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    if (!assetMeta) return fail("Machine not found.");
+    const interval = Number((assetMeta as { service_interval_hours: number | null }).service_interval_hours ?? 250);
+    taskName = `${interval}-hr Periodic Engine Service`;
+  } else {
+    const { data: schedule } = await supabase
+      .from("maintenance_schedules")
+      .select("id, asset_id, task_name")
+      .eq("id", input.scheduleId)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    const row = schedule as { id: string; asset_id: string; task_name: string } | null;
+    if (!row) return fail("Maintenance schedule not found.");
+    assetId = row.asset_id;
+    taskName = row.task_name;
+    scheduleId = row.id;
+  }
+
+  const { data: asset } = await supabase
+    .from("assets")
+    .select("engine_hours")
+    .eq("id", assetId)
+    .eq("organization_id", orgId)
     .maybeSingle();
-  const row = schedule as { asset_id: string; task_name: string } | null;
-  if (!row) return fail("Maintenance schedule not found.");
-  const { data: asset } = await supabase.from("assets").select("engine_hours").eq("id", row.asset_id).maybeSingle();
   const hours = Number((asset as { engine_hours: number } | null)?.engine_hours ?? 0);
+
   const { error } = await supabase.from("maintenance_records").insert({
     organization_id: orgId,
-    asset_id: row.asset_id,
+    asset_id: assetId,
+    schedule_id: scheduleId,
     engine_hours_at_service: hours,
     cost_inr: input.costInr,
-    notes: input.notes || row.task_name,
+    notes: input.notes || taskName,
   });
   if (error) return fail(error.message);
+
+  if (scheduleId) {
+    await supabase
+      .from("maintenance_schedules")
+      .update({ last_service_engine_hours: hours })
+      .eq("id", scheduleId)
+      .eq("organization_id", orgId);
+  }
   await supabase
     .from("assets")
     .update({ status: "available", last_service_engine_hours: hours })
-    .eq("id", row.asset_id);
+    .eq("id", assetId)
+    .eq("organization_id", orgId);
   return saved();
 }
 

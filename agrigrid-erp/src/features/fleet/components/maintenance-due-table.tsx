@@ -1,8 +1,9 @@
 "use client";
 
 
+import { EmptyState } from "@/components/erp/empty-state";
 import { ErpTable } from "@/components/erp/erp-table";
-import { AlertTriangle, CheckCircle2, Wrench } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Wrench } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,14 +26,19 @@ type MaintenanceDueTableProps = {
   schedules: MaintenanceSchedule[];
   machines: Machine[];
   onComplete: (schedule: MaintenanceSchedule, machine: Machine) => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
 };
 
 export function MaintenanceDueTable({
   schedules,
   machines,
   onComplete,
+  emptyTitle = "No maintenance schedules found",
+  emptyDescription = "All active machinery schedules matching this view will appear here.",
 }: MaintenanceDueTableProps) {
   const rows = schedules
+    .filter((s) => s.isActive)
     .map((schedule) => {
       const machine = machines.find((m) => m.id === schedule.machineId);
       if (!machine) return null;
@@ -44,7 +50,25 @@ export function MaintenanceDueTable({
       return { schedule, machine, calc };
     })
     .filter((r): r is NonNullable<typeof r> => r !== null)
-    .sort((a, b) => Number(b.calc.isDue) - Number(a.calc.isDue) || b.calc.progressPct - a.calc.progressPct);
+    .sort(
+      (a, b) =>
+        Number(b.calc.isDue) - Number(a.calc.isDue) ||
+        b.calc.overdueBy - a.calc.overdueBy ||
+        Number(b.calc.isDueSoon) - Number(a.calc.isDueSoon) ||
+        b.calc.progressPct - a.calc.progressPct,
+    );
+
+  if (rows.length === 0) {
+    return (
+      <div className="p-3 md:p-4">
+        <EmptyState
+          icon={CheckCircle2}
+          title={emptyTitle}
+          description={emptyDescription}
+        />
+      </div>
+    );
+  }
 
   return (
     <ErpTable>
@@ -84,7 +108,7 @@ export function MaintenanceDueTable({
                         "h-full transition-all",
                         calc.isDue
                           ? "bg-destructive"
-                          : calc.progressPct >= 80
+                          : calc.isDueSoon
                             ? "bg-warning"
                             : "bg-success",
                       )}
@@ -106,6 +130,14 @@ export function MaintenanceDueTable({
                   >
                     <AlertTriangle className="size-3" />
                     Due now
+                  </Badge>
+                ) : calc.isDueSoon ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-warning/30 bg-warning/15 text-warning-foreground"
+                  >
+                    <Clock className="size-3" />
+                    Nearly due
                   </Badge>
                 ) : (
                   <Badge

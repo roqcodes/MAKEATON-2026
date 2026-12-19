@@ -2,7 +2,7 @@
 
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
-import { Wrench } from "lucide-react";
+import { AlertTriangle, Clock, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -56,12 +56,40 @@ export default function MaintenancePage() {
   const [sparePartQty, setSparePartQty] = React.useState("1");
   const [notes, setNotes] = React.useState("");
 
-  const dueCount = state.maintenanceSchedules.filter((s) => {
-    const m = state.machines.find((x) => x.id === s.machineId);
-    if (!m) return false;
-    return calculateMaintenanceDue(m.engineHours, s.lastServiceEngineHours, s.intervalEngineHours)
-      .isDue;
-  }).length;
+  const activeSchedules = React.useMemo(
+    () =>
+      state.maintenanceSchedules.filter(
+        (s) => s.isActive && state.machines.some((m) => m.id === s.machineId),
+      ),
+    [state.maintenanceSchedules, state.machines],
+  );
+
+  const dueSchedules = React.useMemo(
+    () =>
+      activeSchedules.filter((s) => {
+        const m = state.machines.find((x) => x.id === s.machineId);
+        if (!m) return false;
+        return calculateMaintenanceDue(m.engineHours, s.lastServiceEngineHours, s.intervalEngineHours)
+          .isDue;
+      }),
+    [activeSchedules, state.machines],
+  );
+
+  const dueSoonSchedules = React.useMemo(
+    () =>
+      activeSchedules.filter((s) => {
+        const m = state.machines.find((x) => x.id === s.machineId);
+        if (!m) return false;
+        return calculateMaintenanceDue(m.engineHours, s.lastServiceEngineHours, s.intervalEngineHours)
+          .isDueSoon;
+      }),
+    [activeSchedules, state.machines],
+  );
+
+  const attentionSchedules = React.useMemo(
+    () => [...dueSchedules, ...dueSoonSchedules],
+    [dueSchedules, dueSoonSchedules],
+  );
 
   const handleComplete = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,28 +111,79 @@ export default function MaintenancePage() {
   return (
     <FleetPageShell title="Maintenance">
       <StatStrip>
-        <Stat compact icon={Wrench} label="Active schedules" value={String(state.maintenanceSchedules.length)} />
+        <Stat compact icon={Wrench} label="Active schedules" value={String(activeSchedules.length)} />
         <Stat
           compact
+          icon={AlertTriangle}
           label="Due now"
-          value={String(dueCount)}
-          tone={dueCount > 0 ? "danger" : "success"}
+          value={String(dueSchedules.length)}
+          tone={dueSchedules.length > 0 ? "danger" : "success"}
+        />
+        <Stat
+          compact
+          icon={Clock}
+          label="Nearly due"
+          value={String(dueSoonSchedules.length)}
+          tone={dueSoonSchedules.length > 0 ? "warning" : "default"}
         />
         <Stat compact label="Completed" value={String(state.maintenanceWorkOrders.length)} />
       </StatStrip>
 
-      <Tabs defaultValue="due" className="space-y-3">
+      <Tabs defaultValue="attention" className="space-y-3">
         <FleetTabsList>
-          <FleetTabTrigger value="due">Due ({state.maintenanceSchedules.length})</FleetTabTrigger>
+          <FleetTabTrigger value="attention">
+            Due &amp; nearly due ({attentionSchedules.length})
+          </FleetTabTrigger>
+          <FleetTabTrigger value="due">Due now ({dueSchedules.length})</FleetTabTrigger>
+          <FleetTabTrigger value="due-soon">Nearly due ({dueSoonSchedules.length})</FleetTabTrigger>
+          <FleetTabTrigger value="all">All schedules ({activeSchedules.length})</FleetTabTrigger>
           <FleetTabTrigger value="history">History ({state.maintenanceWorkOrders.length})</FleetTabTrigger>
         </FleetTabsList>
 
-        <TabsContent value="due">
-          <FleetPanel title="Due for service" flushBody>
+        <TabsContent value="attention">
+          <FleetPanel title="Due and nearly due machinery" flushBody>
             <MaintenanceDueTable
-              schedules={state.maintenanceSchedules}
+              schedules={attentionSchedules}
               machines={state.machines}
               onComplete={(schedule, machine) => setTarget({ schedule, machine })}
+              emptyTitle="No machinery due or nearly due"
+              emptyDescription="Every machine is currently below 80% of its service interval."
+            />
+          </FleetPanel>
+        </TabsContent>
+
+        <TabsContent value="due">
+          <FleetPanel title="Due now for service" flushBody>
+            <MaintenanceDueTable
+              schedules={dueSchedules}
+              machines={state.machines}
+              onComplete={(schedule, machine) => setTarget({ schedule, machine })}
+              emptyTitle="No overdue maintenance"
+              emptyDescription="No machinery has reached or exceeded its service interval."
+            />
+          </FleetPanel>
+        </TabsContent>
+
+        <TabsContent value="due-soon">
+          <FleetPanel title="Nearly due for service" flushBody>
+            <MaintenanceDueTable
+              schedules={dueSoonSchedules}
+              machines={state.machines}
+              onComplete={(schedule, machine) => setTarget({ schedule, machine })}
+              emptyTitle="No machinery nearly due"
+              emptyDescription="Machines at 80%–99% of their service interval will appear here."
+            />
+          </FleetPanel>
+        </TabsContent>
+
+        <TabsContent value="all">
+          <FleetPanel title="All maintenance schedules" flushBody>
+            <MaintenanceDueTable
+              schedules={activeSchedules}
+              machines={state.machines}
+              onComplete={(schedule, machine) => setTarget({ schedule, machine })}
+              emptyTitle="No active maintenance schedules"
+              emptyDescription="Register a machine with a service interval to track maintenance."
             />
           </FleetPanel>
         </TabsContent>

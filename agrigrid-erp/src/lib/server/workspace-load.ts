@@ -737,17 +737,31 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         damageDeductionInr: Number(row.damage_deduction_inr ?? 0),
         recordedAt: String(row.recorded_at),
       })),
-      maintenanceSchedules: (rows(schedulesRes) as Record<string, unknown>[]).map((row) => {
-        const asset = assets.find((a) => String(a.id) === String(row.asset_id));
-        return {
-          id: String(row.id),
-          machineId: String(row.asset_id),
-          taskName: String(row.task_name),
-          intervalEngineHours: Number(row.interval_engine_hours),
-          lastServiceEngineHours: Number(asset?.last_service_engine_hours ?? 0),
-          isActive: true,
-        };
-      }),
+      maintenanceSchedules: (() => {
+        const persisted = (rows(schedulesRes) as Record<string, unknown>[]).map((row) => {
+          const asset = assets.find((a) => String(a.id) === String(row.asset_id));
+          return {
+            id: String(row.id),
+            machineId: String(row.asset_id),
+            taskName: String(row.task_name),
+            intervalEngineHours: Number(row.interval_engine_hours),
+            lastServiceEngineHours: Number(asset?.last_service_engine_hours ?? row.last_service_engine_hours ?? 0),
+            isActive: row.is_active !== false,
+          };
+        });
+        const scheduledMachineIds = new Set(persisted.map((s) => s.machineId));
+        const derived = machines
+          .filter((m) => m.serviceIntervalHours > 0 && !scheduledMachineIds.has(m.id))
+          .map((m) => ({
+            id: `asset-service:${m.id}`,
+            machineId: m.id,
+            taskName: `${m.serviceIntervalHours}-hr Periodic Engine Service`,
+            intervalEngineHours: m.serviceIntervalHours,
+            lastServiceEngineHours: m.lastServiceEngineHours,
+            isActive: true,
+          }));
+        return [...persisted, ...derived];
+      })(),
       maintenanceWorkOrders: (rows(maintRes) as Record<string, unknown>[]).map((row) => ({
         id: String(row.id),
         workOrderRef: String(row.id).slice(0, 8),

@@ -224,9 +224,16 @@ export function isPairInMatrix(
   );
 }
 
+export const MAINTENANCE_DUE_SOON_THRESHOLD_PCT = 80;
+
+export type MaintenanceDueStatus = "due" | "due_soon" | "ok";
+
 /**
  * Calculates engine-hour maintenance status from cumulative meter readings.
- * Rule: due when current_hours - last_service_hours >= interval.
+ * Rules:
+ * - due: current_hours - last_service_hours >= interval (progressPct >= 100)
+ * - due_soon: not due, and progressPct >= MAINTENANCE_DUE_SOON_THRESHOLD_PCT (80%)
+ * - ok: below threshold
  */
 export function calculateMaintenanceDue(
   currentHours: number,
@@ -238,6 +245,8 @@ export function calculateMaintenanceDue(
   overdueBy: number;
   progressPct: number;
   isDue: boolean;
+  isDueSoon: boolean;
+  status: MaintenanceDueStatus;
 } {
   const safeInterval = Math.max(intervalHours, 1);
   const hoursSinceService = Math.max(0, Number((currentHours - lastServiceHours).toFixed(2)));
@@ -246,8 +255,10 @@ export function calculateMaintenanceDue(
   const overdueBy = isDue ? Number((hoursSinceService - safeInterval).toFixed(2)) : 0;
   const hoursRemaining = Math.max(0, rawRemaining);
   const progressPct = Math.min(100, Math.round((hoursSinceService / safeInterval) * 100));
+  const isDueSoon = !isDue && progressPct >= MAINTENANCE_DUE_SOON_THRESHOLD_PCT;
+  const status: MaintenanceDueStatus = isDue ? "due" : isDueSoon ? "due_soon" : "ok";
 
-  return { hoursSinceService, hoursRemaining, overdueBy, progressPct, isDue };
+  return { hoursSinceService, hoursRemaining, overdueBy, progressPct, isDue, isDueSoon, status };
 }
 
 /**
