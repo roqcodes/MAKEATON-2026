@@ -1,12 +1,20 @@
-import { ModulePlaceholder } from "@/components/erp/module-placeholder";
+import { VillagesPage } from "@/features/villages/villages-page";
+import { fetchVillagesGroupsAction } from "@/features/customers/actions";
+import { listCatalogItems } from "@/lib/services/catalogue";
 
-export default function Page() {
+export default async function VillagesRoute() {
+  const data = await fetchVillagesGroupsAction();
+  const catalog = await listCatalogItems();
+  const catalogNames = Object.fromEntries(catalog.map((c) => [c.id, c.name]));
+
   return (
-    <ModulePlaceholder
-      title="Villages & groups"
-      description="Villages, sarpanch groups and pricing agreements"
-      phase="01_CUSTOMERS_AND_DEMAND"
-      domain="customers"
+    <VillagesPage
+      villages={data.villages}
+      groups={data.groups}
+      agreements={data.agreements}
+      customers={data.customers}
+      catalogNames={catalogNames}
+      org={data.org}
     />
   );
 }

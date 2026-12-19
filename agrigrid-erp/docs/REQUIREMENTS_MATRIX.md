@@ -6,16 +6,16 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 
 | ID | Requirement (PDF / scenario) | Domain | Phase | DB entities | Workflow | Acceptance criteria | Status |
 |----|------------------------------|--------|-------|-------------|----------|---------------------|--------|
-| R01 | Unified customer record (farmer + commercial) | A | 01 | customers | DOMAIN_WORKFLOWS §1 | CRUD, search, phone match | Scaffold |
-| R02 | Village registry (~40 villages) | A | 01 | villages | — | List/filter villages near Indore | Scaffold |
-| R03 | Field records with reusable history | A | 01 | fields | §1 | Fields linked to customer + village | Scaffold |
-| R04 | Bigha entry with district-specific conversion | A | 01 | fields, organization_settings | §1 | Store acres + bigha + factor snapshot | Scaffold |
-| R05 | Farmer groups / cooperative pricing | A | 01 | farmer_groups, group_pricing_agreements | §2 | Group rate applies on invoice | Scaffold |
-| R06 | Service catalogue (tractor, drill, combine, reaper, tools) | A | 01 | service_catalog_items | — | Admin services page lists SKUs | Scaffold |
-| R07 | Missed call capture | A | 01 | enquiries (missed_call) | §1 | Create enquiry from missed call channel | Scaffold |
-| R08 | Phone / walk-in enquiry logging | A | 01 | enquiries, communication_records | §1 | Log interactions | Scaffold |
-| R09 | Hindi booking confirmation message | A | 01, 02 | booking_confirmations | §1 | Template + logged send | Scaffold |
-| R10 | Service request from enquiry | A | 01 | service_requests | §1 | Convert enquiry pipeline | Scaffold |
+| R01 | Unified customer record (farmer + commercial) | A | 01 | customers | DOMAIN_WORKFLOWS §1 | CRUD, search, phone match | Done |
+| R02 | Village registry (~40 villages) | A | 01 | villages | — | List/filter villages near Indore | Done |
+| R03 | Field records with reusable history | A | 01 | fields | §1 | Fields linked to customer + village | Done |
+| R04 | Bigha entry with district-specific conversion | A | 01 | fields, organization_settings | §1 | Store acres + bigha + factor snapshot | Done |
+| R05 | Farmer groups / cooperative pricing | A | 01 | farmer_groups, group_pricing_agreements | §2 | Group rate applies on invoice | Done |
+| R06 | Service catalogue (tractor, drill, combine, reaper, tools) | A | 01 | service_catalog_items | — | Admin services page lists SKUs | Done |
+| R07 | Missed call capture | A | 01 | enquiries (missed_call) | §1 | Create enquiry from missed call channel | Done |
+| R08 | Phone / walk-in enquiry logging | A | 01 | enquiries, communication_records | §1 | Log interactions | Done |
+| R09 | Hindi booking confirmation message | A | 01, 02 | booking_confirmations | §1 | Template + logged send | Done |
+| R10 | Service request from enquiry | A | 01 | service_requests | §1 | Convert enquiry pipeline | Done |
 | R11 | Bookings lifecycle | B | 02 | bookings, booking_status_history | DOMAIN_WORKFLOWS | Full status machine | Scaffold |
 | R12 | Fair transparent booking queue | B | 02 | bookings.queue_position | §2 | FIFO display + audit on reorder | Scaffold |
 | R13 | Group pricing on booked service | B | 02, 05 | group_pricing_agreements | §2 | Quote reflects group rate | Scaffold |

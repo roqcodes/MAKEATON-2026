@@ -1,12 +1,13 @@
-import { ModulePlaceholder } from "@/components/erp/module-placeholder";
+import { ServicesAdminPage } from "@/features/catalogue/services-admin-page";
+import { fetchCatalogueAction } from "@/features/catalogue/actions";
 
-export default function Page() {
+export default async function AdminServicesRoute() {
+  const data = await fetchCatalogueAction();
   return (
-    <ModulePlaceholder
-      title="Service catalogue"
-      description="Tractor+rotavator, seed drill, combine, tools"
-      phase="01_CUSTOMERS_AND_DEMAND"
-      domain="customers"
+    <ServicesAdminPage
+      catalog={data.catalog}
+      groups={data.groups}
+      agreements={data.agreements}
     />
   );
 }

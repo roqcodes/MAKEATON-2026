@@ -12,7 +12,7 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 | Tailwind 4 + shadcn/ui + Motion + Recharts deps | Done | See `package.json` |
 | Design tokens (AgriGrid palette) | Done | `src/app/globals.css`, `site.ts` |
 | ERP shell (sidebar, header, command palette hook) | Done | `src/components/layout/*` |
-| Shared ERP components (header, metrics, status, placeholder, empty) | Partial | Tables/forms/timelines in feature phases |
+| Shared ERP components (header, metrics, status, placeholder, empty) | Partial | Phase 01 added FilterBar, EntityDrawer, BighaAcreField, ActivityTimeline, TableSkeleton |
 | Component showcase route | Done | `/dev/design-system` |
 | Supabase client + middleware scaffolding | Done | `src/lib/supabase/*`; optional `.env.local` |
 | SQL migrations + seed | Done | `supabase/migrations/20251219120000_agrigrid_core.sql`, `seed.sql` |
@@ -26,7 +26,7 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 
 | Phase | Domain | Routes | Status |
 |-------|--------|--------|--------|
-| 01 | Customers & demand | `/customers`, `/fields`, `/villages`, `/enquiries`, `/admin/services` | Scaffold |
+| 01 | Customers & demand | `/customers`, `/fields`, `/villages`, `/enquiries`, `/admin/services` | Done |
 | 02 | Resource orchestration | `/bookings`, `/schedule`, `/operators` | Scaffold |
 | 03 | Field operations | `/work-orders`, `/active-jobs` | Scaffold |
 | 04 | Fleet & assets | `/fleet/*` | Scaffold |

@@ -1,12 +1,14 @@
-import { ModulePlaceholder } from "@/components/erp/module-placeholder";
+import { FieldsPage } from "@/features/fields/fields-page";
+import { fetchFieldsPageAction } from "@/features/customers/actions";
 
-export default function Page() {
+export default async function FieldsRoute() {
+  const data = await fetchFieldsPageAction();
   return (
-    <ModulePlaceholder
-      title="Fields"
-      description="Canonical acre fields with bigha conversion context"
-      phase="01_CUSTOMERS_AND_DEMAND"
-      domain="customers"
+    <FieldsPage
+      fields={data.fields}
+      customers={data.customers}
+      villages={data.villages}
+      org={data.org}
     />
   );
 }
