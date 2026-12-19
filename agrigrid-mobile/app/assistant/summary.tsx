@@ -18,7 +18,7 @@ export default function AssistantBookingSummaryScreen() {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const voiceDraft = useAssistantStore((s) => s.voiceDraft);
-  const resetAssistant = useAssistantStore((s) => s.reset);
+  const setVoiceDraft = useAssistantStore((s) => s.setVoiceDraft);
   const customerId = useAuthStore((s) => s.customerId);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export default function AssistantBookingSummaryScreen() {
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    resetAssistant();
+    setVoiceDraft(null);
     router.replace({ pathname: "/booking/[id]", params: { id: result.bookingId } });
   };
 
@@ -87,7 +87,7 @@ export default function AssistantBookingSummaryScreen() {
             variant="default"
             accessibilityLabel="Close"
             onPress={() => {
-              resetAssistant();
+              setVoiceDraft(null);
               router.back();
             }}
           />

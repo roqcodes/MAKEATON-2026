@@ -11,7 +11,7 @@ export default function AssistantLayout() {
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(assistantColors.surface);
     if (Platform.OS === "android") {
-      NavigationBar.setStyle("light");
+      NavigationBar.setStyle("dark");
     }
     return () => {
       void SystemUI.setBackgroundColorAsync(colors.background);
@@ -23,7 +23,7 @@ export default function AssistantLayout() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerShown: false,
