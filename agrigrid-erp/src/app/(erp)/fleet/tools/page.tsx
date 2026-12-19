@@ -1,12 +1,28 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight, Hammer } from "lucide-react";
+import * as React from "react";
+import { Hammer, Plus } from "lucide-react";
 
 import { ErpTable } from "@/components/erp/erp-table";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -19,20 +35,58 @@ import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
 import { FleetPanel } from "@/features/fleet/components/fleet-panel";
 import { useFleet } from "@/features/fleet/fleet-store";
 import { formatInr } from "@/lib/domain/fleet";
+import { registerToolSchema } from "@/lib/validation/fleet";
+
+const TOOL_CATEGORIES = ["sprayer", "pump", "other"] as const;
 
 export default function ToolsPage() {
-  const { state } = useFleet();
+  const { state, registerTool } = useFleet();
+  const [addOpen, setAddOpen] = React.useState(false);
+  const [sku, setSku] = React.useState("");
+  const [name, setName] = React.useState("");
+  const [category, setCategory] = React.useState<(typeof TOOL_CATEGORIES)[number]>("sprayer");
+  const [qtyTotal, setQtyTotal] = React.useState("1");
+  const [dailyRateInr, setDailyRateInr] = React.useState("150");
+  const [defaultDepositInr, setDefaultDepositInr] = React.useState("500");
+  const [formError, setFormError] = React.useState<string | null>(null);
+
   const totalUnits = state.tools.reduce((sum, t) => sum + t.qtyTotal, 0);
   const availableUnits = state.tools.reduce((sum, t) => sum + t.qtyAvailable, 0);
   const rentedUnits = totalUnits - availableUnits;
+
+  const handleAddTool = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = registerToolSchema.safeParse({
+      sku,
+      name,
+      category,
+      qtyTotal: Number(qtyTotal),
+      dailyRateInr: Number(dailyRateInr),
+      defaultDepositInr: Number(defaultDepositInr),
+    });
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? "Check tool details.");
+      return;
+    }
+    const ok = await registerTool(parsed.data);
+    if (ok) {
+      setSku("");
+      setName("");
+      setQtyTotal("1");
+      setDailyRateInr("150");
+      setDefaultDepositInr("500");
+      setFormError(null);
+      setAddOpen(false);
+    }
+  };
 
   return (
     <FleetPageShell
       title="Small tools"
       actions={
-        <Button variant="harvest" nativeButton={false} render={<Link href="/fleet/tool-rentals" />}>
-          Rentals
-          <ArrowRight className="ml-1.5 size-4" />
+        <Button variant="harvest" onClick={() => setAddOpen(true)}>
+          <Plus className="mr-1.5 size-4" />
+          Add tool
         </Button>
       }
     >
@@ -115,6 +169,106 @@ export default function ToolsPage() {
           </Table>
         </ErpTable>
       </FleetPanel>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add tool to catalogue</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAddTool} className="grid gap-4 py-2">
+            {formError ? (
+              <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                {formError}
+              </p>
+            ) : null}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="tool-sku">SKU</Label>
+                <Input
+                  id="tool-sku"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  placeholder="e.g. SPR-12L"
+                  className="rounded-xl font-mono text-sm"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="tool-cat">Category</Label>
+                <Select
+                  value={category}
+                  onValueChange={(v) => v && setCategory(v as (typeof TOOL_CATEGORIES)[number])}
+                >
+                  <SelectTrigger id="tool-cat" className="rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TOOL_CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c} className="capitalize">
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="tool-name">Name</Label>
+              <Input
+                id="tool-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Knapsack sprayer 12L"
+                className="rounded-xl"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="tool-qty">Units in stock</Label>
+                <Input
+                  id="tool-qty"
+                  type="number"
+                  min={1}
+                  value={qtyTotal}
+                  onChange={(e) => setQtyTotal(e.target.value)}
+                  className="rounded-xl"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="tool-rate">Daily rate (₹)</Label>
+                <Input
+                  id="tool-rate"
+                  type="number"
+                  min={0}
+                  step={10}
+                  value={dailyRateInr}
+                  onChange={(e) => setDailyRateInr(e.target.value)}
+                  className="rounded-xl"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="tool-dep">Deposit (₹)</Label>
+                <Input
+                  id="tool-dep"
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={defaultDepositInr}
+                  onChange={(e) => setDefaultDepositInr(e.target.value)}
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="harvest">
+                Save tool
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </FleetPageShell>
   );
 }

@@ -16,7 +16,7 @@ type ScreenProps = {
   refreshing?: boolean;
   onRefresh?: () => void;
   topInsetColor?: string;
-  staggerContent?: boolean;
+  fadeOnMount?: boolean;
 };
 
 function useTabBarPadding() {
@@ -36,7 +36,7 @@ export function Screen({
   refreshing,
   onRefresh,
   topInsetColor,
-  staggerContent = false,
+  fadeOnMount = true,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardInset();
@@ -73,7 +73,7 @@ export function Screen({
     <ScreenRoot
       className={cn("bg-background", className)}
       topInsetColor={topInsetColor}
-      staggerContent={staggerContent}
+      fadeOnMount={fadeOnMount}
     >
       {scroll ? (
         paddedBody

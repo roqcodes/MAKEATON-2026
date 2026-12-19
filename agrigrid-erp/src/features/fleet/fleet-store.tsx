@@ -12,6 +12,7 @@ import {
   checkoutToolRecord,
   completeMaintenanceRecord,
   registerMachineRecord,
+  registerToolRecord,
   reportBreakdownRecord,
   resolveBreakdownRecord,
   returnToolRecord,
@@ -24,6 +25,7 @@ import type {
   CheckoutToolInput,
   CompleteMaintenanceInput,
   RegisterMachineInput,
+  RegisterToolInput,
   ReportBreakdownInput,
   ReturnToolInput,
 } from "@/lib/validation/fleet";
@@ -31,6 +33,7 @@ import type {
 type FleetContextValue = {
   state: FleetState;
   registerMachine: (input: RegisterMachineInput) => Promise<boolean>;
+  registerTool: (input: RegisterToolInput) => Promise<boolean>;
   updateHourMeterSnapshot: (machineId: string, newEngineHours: number) => Promise<boolean>;
   toggleCompatibility: (machineId: string, implementId: string) => Promise<boolean>;
   checkoutTool: (input: CheckoutToolInput) => Promise<boolean>;
@@ -69,6 +72,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       registerMachine: (input) => persist(registerMachineRecord(input), "Machine saved."),
+      registerTool: (input) => persist(registerToolRecord(input), "Tool added to catalogue."),
       updateHourMeterSnapshot: (id, hours) => persist(updateHourMeterRecord(id, hours), "Hour meter saved."),
       toggleCompatibility: (machineId, implementId) =>
         persist(toggleCompatibilityRecord(machineId, implementId), "Compatibility updated."),

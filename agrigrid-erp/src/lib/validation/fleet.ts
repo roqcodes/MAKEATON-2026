@@ -19,6 +19,19 @@ export const registerMachineSchema = z.object({
 
 export type RegisterMachineInput = z.infer<typeof registerMachineSchema>;
 
+const toolCategories = ["sprayer", "pump", "other"] as const;
+
+export const registerToolSchema = z.object({
+  sku: z.string().trim().min(2, "SKU is required").max(24),
+  name: z.string().trim().min(2, "Tool name is required").max(80),
+  category: z.enum(toolCategories),
+  qtyTotal: z.coerce.number().int().min(1, "Quantity must be at least 1").max(999),
+  dailyRateInr: z.coerce.number().min(0, "Daily rate cannot be negative"),
+  defaultDepositInr: z.coerce.number().min(0, "Deposit cannot be negative"),
+});
+
+export type RegisterToolInput = z.infer<typeof registerToolSchema>;
+
 export const updateHourMeterSchema = z.object({
   machineId: z.string().min(1),
   newEngineHours: z.coerce.number().min(0, "Hours cannot be negative"),

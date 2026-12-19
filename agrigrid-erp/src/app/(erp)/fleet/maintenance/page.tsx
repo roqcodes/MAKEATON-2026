@@ -100,7 +100,7 @@ export default function MaintenancePage() {
         </FleetTabsList>
 
         <TabsContent value="due">
-          <FleetPanel flushBody>
+          <FleetPanel title="Due for service" flushBody>
             <MaintenanceDueTable
               schedules={state.maintenanceSchedules}
               machines={state.machines}

@@ -58,7 +58,7 @@ Previous Geist setup had a broken `--font-sans: var(--font-sans)` loop; always w
 | Mobile bottom bar | `MobileBottomNav` | Primary routes + menu |
 | Top bar | `AppHeader` | Search trigger → `CommandPalette` (Ctrl/Cmd+K), clock, user |
 | Full nav | `NavMenuSheet` | Grouped list from `navigation.ts` |
-| Fleet tabs | `FleetSubnav` | Horizontal section switcher under fleet layout |
+| Fleet sub-routes | Sidebar nav | Machinery, tools, rentals, etc. via `navigation.ts` (no in-layout tab bar) |
 | Three-pane pages | `SplitLayout` | Filter rail \| canvas \| detail; mobile bottom sheets |
 
 `PageHeader`: title + optional `actions` / `meta` only—`description` and `crumbs` props are ignored.

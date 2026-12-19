@@ -11,13 +11,9 @@ type ScreenRootProps = {
   style?: ViewStyle;
   /** Status-bar / notch fill — match your screen header (default app canvas). */
   topInsetColor?: string;
-  staggerContent?: boolean;
+  /** Subtle opacity fade when the screen mounts. */
+  fadeOnMount?: boolean;
 };
-
-function staggerChildren(children: ReactNode, enabled: boolean) {
-  if (!enabled) return children;
-  return <Enter className="flex-1">{children}</Enter>;
-}
 
 /** Top safe area + flex column shell. Children should live in a single `flex-1` tree. */
 export function ScreenRoot({
@@ -25,7 +21,7 @@ export function ScreenRoot({
   className,
   style,
   topInsetColor = colors.background,
-  staggerContent = false,
+  fadeOnMount = true,
 }: ScreenRootProps) {
   const normalized = Children.toArray(children).filter(
     (child) => child != null && typeof child !== "boolean",
@@ -38,7 +34,7 @@ export function ScreenRoot({
       <View className="flex-1">{normalized}</View>
     );
 
-  const content = staggerChildren(body, staggerContent);
+  const content = fadeOnMount ? <Enter className="flex-1">{body}</Enter> : body;
 
   return (
     <SafeAreaView

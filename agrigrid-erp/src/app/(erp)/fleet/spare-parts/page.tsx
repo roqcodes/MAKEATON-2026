@@ -25,10 +25,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
 import { FleetPanel } from "@/features/fleet/components/fleet-panel";
-import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/fleet-tabs";
 import { PartsStockTable } from "@/features/fleet/components/parts-stock-table";
 import { useFleet } from "@/features/fleet/fleet-store";
 import { isLowStock, type SparePart } from "@/lib/domain/fleet";
@@ -78,76 +76,71 @@ export default function SparePartsPage() {
         <Stat compact label="Movements" value={String(state.inventoryMovements.length)} />
       </StatStrip>
 
-      <Tabs defaultValue="stock" className="space-y-3">
-        <FleetTabsList>
-          <FleetTabTrigger value="stock">Stock ({state.spareParts.length})</FleetTabTrigger>
-          <FleetTabTrigger value="movements">
-            Ledger ({state.inventoryMovements.length})
-          </FleetTabTrigger>
-        </FleetTabsList>
+      <FleetPanel title="Stock on hand" flushBody>
+        <PartsStockTable
+          parts={state.spareParts}
+          onAdjust={(part) => {
+            setTarget(part);
+            setDelta("5");
+            setReason("");
+            setError(null);
+          }}
+        />
+      </FleetPanel>
 
-        <TabsContent value="stock">
-          <FleetPanel flushBody>
-            <PartsStockTable
-              parts={state.spareParts}
-              onAdjust={(part) => {
-                setTarget(part);
-                setDelta("5");
-                setReason("");
-                setError(null);
-              }}
-            />
-          </FleetPanel>
-        </TabsContent>
-
-        <TabsContent value="movements">
-          <FleetPanel title="Inventory movements" flushBody>
-            <ErpTable>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Part</TableHead>
-                    <TableHead className="text-right">Delta</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead>Date</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {state.inventoryMovements.map((mv) => {
-                    const part = state.spareParts.find((p) => p.id === mv.sparePartId);
-                    return (
-                      <TableRow key={mv.id}>
-                        <TableCell className="font-medium">{part?.name ?? mv.sparePartId}</TableCell>
-                        <TableCell className="text-right">
-                          <Badge
-                            variant="outline"
-                            className={
-                              mv.quantityDelta > 0
-                                ? "border-success/30 bg-success/15 text-success"
-                                : "border-destructive/30 bg-destructive/10 text-destructive"
-                            }
-                          >
-                            {mv.quantityDelta > 0 ? `+${mv.quantityDelta}` : mv.quantityDelta}{" "}
-                            {part?.unit ?? ""}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{mv.reason}</TableCell>
-                        <TableCell className="tabular-nums text-xs">
-                          {new Date(mv.createdAt).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </ErpTable>
-          </FleetPanel>
-        </TabsContent>
-      </Tabs>
+      <FleetPanel title="Movement ledger" flushBody>
+        <ErpTable>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Part</TableHead>
+                <TableHead className="text-right">Delta</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Date</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.inventoryMovements.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                    No movements yet.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                state.inventoryMovements.map((mv) => {
+                  const part = state.spareParts.find((p) => p.id === mv.sparePartId);
+                  return (
+                    <TableRow key={mv.id}>
+                      <TableCell className="font-medium">{part?.name ?? mv.sparePartId}</TableCell>
+                      <TableCell className="text-right">
+                        <Badge
+                          variant="outline"
+                          className={
+                            mv.quantityDelta > 0
+                              ? "border-success/30 bg-success/15 text-success"
+                              : "border-destructive/30 bg-destructive/10 text-destructive"
+                          }
+                        >
+                          {mv.quantityDelta > 0 ? `+${mv.quantityDelta}` : mv.quantityDelta}{" "}
+                          {part?.unit ?? ""}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{mv.reason}</TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {new Date(mv.createdAt).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </ErpTable>
+      </FleetPanel>
 
       <Dialog open={!!target} onOpenChange={(open) => !open && setTarget(null)}>
         <DialogContent className="sm:max-w-sm">

@@ -5,7 +5,15 @@ import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
 import { createClient } from "@/lib/supabase/server";
 import type { AddExpenseInput, DeferredPromiseInput, RecordPaymentInput, SettleDepositInput, UpsertRateCardInput } from "@/lib/validation/finance";
-import type { AdjustPartsStockInput, CheckoutToolInput, CompleteMaintenanceInput, RegisterMachineInput, ReportBreakdownInput, ReturnToolInput } from "@/lib/validation/fleet";
+import type {
+  AdjustPartsStockInput,
+  CheckoutToolInput,
+  CompleteMaintenanceInput,
+  RegisterMachineInput,
+  RegisterToolInput,
+  ReportBreakdownInput,
+  ReturnToolInput,
+} from "@/lib/validation/fleet";
 import type { CompleteOnboardingInput } from "@/lib/validation/hr";
 import type { FarmerConfirmationInput, FuelEntryInput, JobMeasurementInput, MeterReadingInput } from "@/lib/validation/operations";
 import type { AllocateScheduleInput, CreateOperatorInput, OperatorLeaveInput, RainRescheduleInput, ReorderQueueInput } from "@/lib/validation/orchestration";
@@ -518,6 +526,27 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
     last_service_engine_hours: 0,
   });
   if (error) return fail(error.message);
+  return saved();
+}
+
+export async function registerToolRecord(input: RegisterToolInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("assets").insert({
+    organization_id: orgId,
+    kind: "tool",
+    sku: input.sku,
+    name: input.name,
+    category: input.category,
+    status: "available",
+    qty_total: input.qtyTotal,
+    qty_available: input.qtyTotal,
+    daily_rate_inr: input.dailyRateInr,
+    deposit_inr: input.defaultDepositInr,
+  });
+  if (error) {
+    if (error.code === "23505") return fail("That SKU is already in use.");
+    return fail(error.message);
+  }
   return saved();
 }
 

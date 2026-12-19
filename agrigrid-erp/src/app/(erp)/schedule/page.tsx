@@ -22,6 +22,9 @@ import { ConflictAlert } from "@/features/scheduling/components/conflict-alert";
 import { RainRescheduleDialog } from "@/features/scheduling/components/rain-reschedule-dialog";
 import { ResourcePicker } from "@/features/scheduling/components/resource-picker";
 import { ScheduleBoard } from "@/features/scheduling/components/schedule-board";
+import { ScheduleCalendar } from "@/features/scheduling/components/schedule-calendar";
+import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/fleet-tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { compareQueueOrder, type BookingRecord } from "@/lib/domain/orchestration";
 
 export default function SchedulePage() {
@@ -79,65 +82,79 @@ export default function SchedulePage() {
           <Stat compact icon={UserCheck} tone="success" label="Available operators" value={String(state.operators.filter((o) => o.isActive).length)} />
         </StatStrip>
 
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">Dispatch board</h2>
-          <ScheduleBoard
-            reservations={state.reservations}
-            bookings={state.bookings}
-            machines={state.machines}
-            implementsList={state.implements}
-            operators={state.operators}
-            selectedIds={selectedIds}
-            onToggleSelect={toggleSelect}
-            onReallocate={(booking) => setAllocateTarget(booking)}
-            onRelease={releaseReservations}
-            onCreateWo={createWorkOrderDraft}
-          />
-        </section>
+        <Tabs defaultValue="dispatch" className="space-y-3">
+          <FleetTabsList>
+            <FleetTabTrigger value="dispatch">Dispatch</FleetTabTrigger>
+            <FleetTabTrigger value="calendar">Calendar</FleetTabTrigger>
+          </FleetTabsList>
 
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">
-            Ready to schedule ({waitingToSchedule.length})
-          </h2>
-          <ErpTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Queue</TableHead>
-                  <TableHead>Booking</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Village</TableHead>
-                  <TableHead className="text-right">Travel buffer</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {waitingToSchedule.map((b) => (
-                  <TableRow key={b.id}>
-                    <TableCell>
-                      <QueuePositionBadge position={b.queuePosition} />
-                    </TableCell>
-                    <TableCell className="font-mono text-xs font-semibold">{b.bookingNo}</TableCell>
-                    <TableCell className="font-medium">{b.customerName}</TableCell>
-                    <TableCell className="text-sm">{b.serviceName}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {b.villageName} · {b.areaAcres} ac
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right text-xs">
-                      +{b.travelBufferMinutes} min
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" onClick={() => setAllocateTarget(b)}>
-                        <CalendarPlus className="mr-1.5 size-3.5" />
-                        Allocate
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table></ErpTable>
-        </section>
+          <TabsContent value="dispatch" className="mt-0 space-y-3 data-[state=inactive]:hidden">
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold">Dispatch board</h2>
+              <ScheduleBoard
+                reservations={state.reservations}
+                bookings={state.bookings}
+                machines={state.machines}
+                implementsList={state.implements}
+                operators={state.operators}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onReallocate={(booking) => setAllocateTarget(booking)}
+                onRelease={releaseReservations}
+                onCreateWo={createWorkOrderDraft}
+              />
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold">
+                Ready to schedule ({waitingToSchedule.length})
+              </h2>
+              <ErpTable>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Queue</TableHead>
+                      <TableHead>Booking</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Service</TableHead>
+                      <TableHead>Village</TableHead>
+                      <TableHead className="text-right">Travel buffer</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {waitingToSchedule.map((b) => (
+                      <TableRow key={b.id}>
+                        <TableCell>
+                          <QueuePositionBadge position={b.queuePosition} />
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-semibold">{b.bookingNo}</TableCell>
+                        <TableCell className="font-medium">{b.customerName}</TableCell>
+                        <TableCell className="text-sm">{b.serviceName}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {b.villageName} · {b.areaAcres} ac
+                        </TableCell>
+                        <TableCell className="tabular-nums text-right text-xs">
+                          +{b.travelBufferMinutes} min
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button size="sm" onClick={() => setAllocateTarget(b)}>
+                            <CalendarPlus className="mr-1.5 size-3.5" />
+                            Allocate
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ErpTable>
+            </section>
+          </TabsContent>
+
+          <TabsContent value="calendar" className="mt-0 data-[state=inactive]:hidden">
+            <ScheduleCalendar reservations={state.reservations} bookings={state.bookings} />
+          </TabsContent>
+        </Tabs>
       </div>
 
       <ResourcePicker
