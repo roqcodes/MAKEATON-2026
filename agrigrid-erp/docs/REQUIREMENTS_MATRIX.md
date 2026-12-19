@@ -1,0 +1,95 @@
+# AgriGrid — Requirements Traceability Matrix
+
+Source: **Agri Equipment Rental Management System** problem statement (Dharti Agri Rentals PDF) + `PHASE 00.md` master foundation.
+
+**Status values:** Not started | Scaffold | In progress | Done | Deferred
+
+| ID | Requirement (PDF / scenario) | Domain | Phase | DB entities | Workflow | Acceptance criteria | Status |
+|----|------------------------------|--------|-------|-------------|----------|---------------------|--------|
+| R01 | Unified customer record (farmer + commercial) | A | 01 | customers | DOMAIN_WORKFLOWS §1 | CRUD, search, phone match | Scaffold |
+| R02 | Village registry (~40 villages) | A | 01 | villages | — | List/filter villages near Indore | Scaffold |
+| R03 | Field records with reusable history | A | 01 | fields | §1 | Fields linked to customer + village | Scaffold |
+| R04 | Bigha entry with district-specific conversion | A | 01 | fields, organization_settings | §1 | Store acres + bigha + factor snapshot | Scaffold |
+| R05 | Farmer groups / cooperative pricing | A | 01 | farmer_groups, group_pricing_agreements | §2 | Group rate applies on invoice | Scaffold |
+| R06 | Service catalogue (tractor, drill, combine, reaper, tools) | A | 01 | service_catalog_items | — | Admin services page lists SKUs | Scaffold |
+| R07 | Missed call capture | A | 01 | enquiries (missed_call) | §1 | Create enquiry from missed call channel | Scaffold |
+| R08 | Phone / walk-in enquiry logging | A | 01 | enquiries, communication_records | §1 | Log interactions | Scaffold |
+| R09 | Hindi booking confirmation message | A | 01, 02 | booking_confirmations | §1 | Template + logged send | Scaffold |
+| R10 | Service request from enquiry | A | 01 | service_requests | §1 | Convert enquiry pipeline | Scaffold |
+| R11 | Bookings lifecycle | B | 02 | bookings, booking_status_history | DOMAIN_WORKFLOWS | Full status machine | Scaffold |
+| R12 | Fair transparent booking queue | B | 02 | bookings.queue_position | §2 | FIFO display + audit on reorder | Scaffold |
+| R13 | Group pricing on booked service | B | 02, 05 | group_pricing_agreements | §2 | Quote reflects group rate | Scaffold |
+| R14 | Resource compatibility (tractor + implement) | B | 02, 04 | machine_implement_compatibility | §3 | Invalid pairs blocked | Scaffold |
+| R15 | Multi-resource single job | B | 02 | resource_reservations | §3 | Multiple reservations per booking | Scaffold |
+| R16 | Travel time between villages | B | 02 | villages.travel_* | §3 | Buffer in schedule | Scaffold |
+| R17 | Machine scheduling conflict prevention | B | 02 | resource_reservations | §3 | Conflict error on overlap | Scaffold |
+| R18 | Operator scheduling conflict prevention | B | 02 | resource_reservations | §3 | Same as machines | Scaffold |
+| R19 | Rain-related rescheduling | B | 02 | work_order_events | §4 | Bulk reschedule + release slots | Scaffold |
+| R20 | Weather / disruption note on schedule | B | 02 | bookings, work_orders | §4 | Visible reason on calendar | Scaffold |
+| R21 | Work orders from bookings | C | 03 | work_orders | §5 | Auto/manual creation on schedule | Scaffold |
+| R22 | Operator assignments | C | 02, 03 | operators, work_orders | §5 | Operator on WO | Scaffold |
+| R23 | Meter readings (hour meter) | C | 03 | meter_readings | §5 | Start/end on WO | Scaffold |
+| R24 | Acres worked / billing measurement | C | 03 | job_measurements | §5 | Per-acre billing input | Scaffold |
+| R25 | Disputed acreage & idle time | C | 03 | job_measurements | §5 | disputed flag + idle minutes | Scaffold |
+| R26 | Diesel tracking by machine and job | C | 03, 05 | fuel_transactions | §5 | Liters linked to WO + machine | Scaffold |
+| R27 | Farmer confirmation before billing | C | 03 | farmer_confirmations | §5 | Blocks invoice until confirmed | Scaffold |
+| R28 | Completion evidence (photos) | C | 03 | job_evidence | §5 | Storage upload metadata | Scaffold |
+| R29 | Straw reaper follow-up after harvest | C | 03 | straw_reaper_followups | §6 | Suggested booking from combine WO | Scaffold |
+| R30 | Traceability booking → actual work | C | 03 | bookings, work_orders | §5 | Foreign keys + timeline UI | Scaffold |
+| R31 | Machinery registry (8 tractors, etc.) | D | 04 | machines, implements | — | Fleet counts in seed | Scaffold |
+| R32 | Small tools inventory | D | 04 | tools | §7 | Tool list | Scaffold |
+| R33 | Tool checkout / return | D | 04 | tool_rentals | §7 | Checkout/return flow | Scaffold |
+| R34 | Tool condition assessment | D | 04 | tool_condition_reports | §7 | On return | Scaffold |
+| R35 | Deposits on tool rental | D | 04, 05 | deposits | §7 | Hold deposit amount | Scaffold |
+| R36 | Damage deductions from deposit | D | 04, 05 | deposit_deductions | §7 | Partial forfeit | Scaffold |
+| R37 | Overdue tool rentals | D | 04 | tool_rentals.overdue | §7 | Status + alert | Scaffold |
+| R38 | Refunds of deposit balance | D | 05 | refunds | §7 | After deductions | Scaffold |
+| R39 | Engine-hour-based maintenance | D | 04 | maintenance_schedules, meter_readings | §8 | Due when hours exceed interval | Scaffold |
+| R40 | Maintenance work records | D | 04 | maintenance_work_orders | §8 | Complete service history | Scaffold |
+| R41 | Breakdown incidents + notifications | D | 04 | breakdown_incidents, notifications | §8 | Mechanic alert | Scaffold |
+| R42 | Spare parts stock & movements | D | 04 | spare_parts, inventory_movements | §9 | Consume on repair | Scaffold |
+| R43 | Hourly / per-acre / daily pricing | E | 05 | rate_cards | §10 | Rate card admin | Scaffold |
+| R44 | Invoicing from completed work | E | 05 | invoices, invoice_lines | §10 | Issue from WO | Scaffold |
+| R45 | GST zero-rated on farm hire (scenario) | E | 05 | invoice_lines.tax_rate | §10 | Lines show 0% with snapshot | Scaffold |
+| R46 | Cash and UPI payments | E | 05 | payments | §10 | Method recorded | Scaffold |
+| R47 | Partial payments | E | 05 | payment_allocations | §10 | Partially_paid invoice | Scaffold |
+| R48 | Deferred payment after harvest | E | 05 | deferred_payment_promises | §10 | Promise date + aging | Scaffold |
+| R49 | Consolidated farmer statements / bills | E | 05 | invoices (multi-WO) | §10 | Statement groups by farmer/season | Scaffold |
+| R50 | Operator compensation | E | 05 | operator_time_entries, operator_payouts | §11 | Hours → payout | Scaffold |
+| R51 | Equipment EMI obligations | E | 05 | equipment_loans, loan_installments | §13 | Due installments | Scaffold |
+| R52 | Subsidy tracking | E | 05 | subsidy_claims | §13 | Claim status | Scaffold |
+| R53 | Machine-level profitability | F | 06 | analytics views | §12 | Revenue − cost per machine | Scaffold |
+| R54 | Village-level receivables | F | 06 | customer_balances by village | §12 | Outstanding by village | Scaffold |
+| R55 | Control tower / management KPIs | F | 06 | operational aggregates | — | Dashboard metrics | Scaffold |
+| R56 | Seasonal reporting (Kharif/Rabi) | F | 06 | — | — | Date filters | Scaffold |
+| R57 | WhatsApp intake (unified pipeline) | A | 07 | enquiries | §1 | Stub webhook → enquiry | Scaffold |
+| R58 | Expo operator mobile sync API | C | 07 | API_CONTRACTS mobile | §5 | Contract + auth | Scaffold |
+| R59 | Offline idempotency (mobile) | C | 07 | — | API sync policy | Duplicate POST safe | Scaffold |
+| R60 | Auth, roles, RLS | All | 07 | organization_members | — | Login + role gates | Scaffold |
+| R61 | Development seed (Dharti fictional) | All | 00, 07 | seed.sql | — | Demo narrative data | Not started |
+| R62 | Multichannel AI intake | G | 08 | — | Deferred | — | Deferred |
+| R63 | Schedule AI optimization | G | 08 | — | Deferred | — | Deferred |
+| R64 | Digital twin simulation | G | 09 | simulation_* | Deferred | — | Deferred |
+| R65 | External partner capacity | G | 08+ | external_capacity_providers | Deferred | — | Deferred |
+| R66 | PostGIS / map dispatch | B | 07+ | villages geom | Enhancement | Map optional | Planned |
+| R67 | Real telephony integration | A | 07+ | integrations | Stub only Phase 07 | — | Scaffold |
+| R68 | Auditable operational history | All | 01–07 | audit_events | All transitions | Append-only audit | Scaffold |
+| R69 | Multi-tenant org isolation | All | 07 | RLS | — | Cross-org leak impossible | Scaffold |
+| R70 | Operations overview dashboard | F | 00 | dev seed | — | Overview page w/ seed metrics | Partial |
+
+## Mandatory vs enhancement
+
+| Class | IDs |
+|-------|-----|
+| **Mandatory (demo)** | R01–R55, R68, R70 |
+| **Phase 07 integration** | R56–R61, R67, R69 |
+| **Deferred** | R62–R65 |
+| **Enhancement** | R66 |
+
+## Update log
+
+| Date | Author | Change |
+|------|--------|--------|
+| Phase 00 doc pass | Tech lead | Initial matrix from PDF + foundation spec |
+
+When implementing, change **Status** only after acceptance criteria pass (not for placeholders alone).

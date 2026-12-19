@@ -1,0 +1,77 @@
+# AgriGrid — Agent & Contributor Instructions
+
+Authoritative rules for human developers and AI coding agents working in `agrigrid-erp`.
+
+## Before you change anything
+
+1. Read `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, and the phase prompt for your assignment (`docs/prompts/0x_*.md`).
+2. Inspect existing code under the target domain (`src/features/*` when present, else `src/app/(erp)/*`).
+3. Check `docs/PROGRESS.md` and `docs/REQUIREMENTS_MATRIX.md` for ownership and status.
+4. **Do not** overwrite working functionality or introduce alternate patterns (second data-fetch layer, duplicate status enums, ad-hoc colors).
+
+## Architecture rules
+
+- **Modular monolith:** presentation → application services → domain → Supabase data access.
+- Business logic lives in `src/lib/domain/*` and `src/lib/services/*`, not in React components.
+- Financially sensitive or conflict-prone mutations run **server-side** (Server Actions, Route Handlers, or Postgres functions)—never multi-step client-only booking/payment flows.
+- Use existing status vocabularies in `src/lib/domain/status.ts` or extend them centrally—do not fork per page.
+- UUID PKs, `numeric` for money and land area, canonical acres in DB with stored bigha input + conversion factor snapshot.
+
+## Database
+
+- **No independent schema changes.** All migrations via `supabase/migrations/` by technical lead (or approved PR).
+- Enable RLS on tenant tables; never use service role in browser code.
+- Update `docs/DATABASE_SCHEMA.md` when entities change.
+
+## UI
+
+- Use `src/components/erp/*` and `src/components/ui/*` only—no new button/card design systems on feature pages.
+- Use semantic CSS variables from `globals.css`—no random hex in components.
+- Mark incomplete nav items with `badge: "planned"` in `navigation.ts` when appropriate.
+
+## Dependencies
+
+- Package manager: **pnpm** only; commit lockfile.
+- No new UI frameworks or state libraries without approval.
+- Compatible stack: Next 15, React 19, Supabase, TanStack Query/Table, RHF+Zod, Motion, Recharts.
+
+## Security
+
+- No secrets in git; use `.env.local` (document keys in `.env.example` when added).
+- Validate all inputs with Zod; enforce org membership server-side.
+- Audit log for booking status changes, invoice issuance, payment allocation.
+
+## Testing & quality
+
+Before merge: `pnpm lint`, `pnpm build`, and tests applicable to your change (Phase 07 establishes `pnpm test`).
+
+## Git workflow
+
+- Short-lived branches: `feature/01-customers-list`, etc.
+- One phase domain per PR when possible to reduce conflicts.
+- Do not repository-wide refactor unrelated to your task.
+
+## File ownership (default)
+
+| Area | Owner |
+|------|--------|
+| `supabase/migrations/*`, `docs/DATABASE_SCHEMA.md`, `docs/API_CONTRACTS.md` | Technical lead |
+| `src/components/erp/*`, `src/components/layout/*`, `globals.css` | ERP lead (coordinate before large changes) |
+| `src/features/<domain>/*`, matching `src/app/(erp)/...` routes | Assigned phase developer |
+| `docs/prompts/*`, `REQUIREMENTS_MATRIX.md` | Tech lead + PM |
+
+## Demo vs production data
+
+- Development/demo metrics: `src/lib/dev/*` and clearly labeled UI copy.
+- Never hardcode real farmer PII; seed uses fictional names.
+
+## Mobile (Expo)
+
+- Shared contracts in `docs/API_CONTRACTS.md`.
+- Offline queue is **not** authoritative for scheduling or payments; server wins on conflict.
+
+## When stuck
+
+- Update `docs/PROGRESS.md` blockers.
+- Prefer extending existing services over new endpoints.
+- Phases 08–09 are **not** to be implemented before 01–07 acceptance.
