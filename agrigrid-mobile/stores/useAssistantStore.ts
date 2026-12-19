@@ -2,12 +2,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { VoiceBookingDraft } from "@/lib/assistant/demo-agent";
+import type { CatalogItem } from "@/lib/types/catalog";
 
 export type AssistantChatMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
   at: number;
+  items?: CatalogItem[];
   booking?: VoiceBookingDraft;
 };
 
