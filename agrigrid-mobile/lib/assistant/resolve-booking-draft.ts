@@ -2,6 +2,7 @@ import type { AppLanguage } from "@/constants/i18n";
 import type { CatalogItem } from "@/lib/types/catalog";
 import type { FarmField } from "@/lib/types/farm";
 import { TIME_WINDOWS, nextBookingDates } from "@/lib/booking-schedule";
+import { casualNoField, casualNoMachine } from "@/lib/assistant/colloquial";
 import type { VoiceBookingDraft } from "@/lib/assistant/demo-agent";
 
 export type BookingIntentSlice = {
@@ -73,24 +74,8 @@ export function buildVoiceBookingDraft(input: {
 
   const field = matchField(input.fields, input.intent.fieldQuery);
   const equip = matchEquipment(input.catalog, input.intent.equipmentQuery);
-  if (!field) {
-    return {
-      clarifying:
-        input.language === "hi"
-          ? "कौन सा खेत? पहले मेरे खेत में प्लॉट जोड़ें।"
-          : input.language === "ml"
-            ? "ഏത് വയൽ? ആദ്യം എന്റെ കൃഷിയിടത്തിൽ വയൽ ചേർക്കുക."
-            : "Which field? Add a plot under My Farm first.",
-    };
-  }
-  if (!equip) {
-    return {
-      clarifying:
-        input.language === "hi"
-          ? "यार्ड में अभी कोई मशीन उपलब्ध नहीं।"
-          : "No machines from your yard are listed yet.",
-    };
-  }
+  if (!field) return { clarifying: casualNoField(input.language) };
+  if (!equip) return { clarifying: casualNoMachine(input.language) };
 
   const slot = matchDate(input.intent.preferredDateIso);
   const window = matchTimeWindow(input.intent.timeWindowId);

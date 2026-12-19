@@ -41,9 +41,11 @@ Known fields:
 ${fieldLines || "(none)"}
 Available equipment:
 ${equipLines || "(none)"}
+The farmer may send a short chat, including earlier turns. Use the latest Farmer line as the request.
+needsClarification and spokenSummary must sound like a local yard helper on a phone call: short, spoken, colloquial. Hindi should be everyday Hindi, not textbook. English should be casual Indian English. Never use formal phrases like "kindly", "please be advised", or "your request has been processed".
 Return ONLY valid JSON with keys:
 equipmentQuery, fieldQuery, preferredDateIso (YYYY-MM-DD or null), timeWindowId (morning|afternoon|evening|null),
-needsClarification (short question if critical info missing, else null), spokenSummary (one short confirmation sentence in the user's language).`;
+needsClarification (one short spoken question if a machine, field, or day is truly missing, else null), spokenSummary (one casual confirmation sentence in the user's language).`;
 
   const { text, modelUsed } = await openRouterChatCompletion([
     { role: "system", content: system },

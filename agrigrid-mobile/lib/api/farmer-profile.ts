@@ -74,10 +74,9 @@ export async function syncFarmerProfileFromErp(): Promise<{
       .eq("id", createdId)
       .maybeSingle();
     customer = (row as CustomerRow | null) ?? null;
-  }
-
-  if (!customer) {
-    return { customerId: null };
+    if (!customer) {
+      return { customerId: createdId as string };
+    }
   }
 
   let line1 = customer.address_line1 ?? "";

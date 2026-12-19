@@ -5,9 +5,9 @@ import { fetchEquipmentCatalog } from "@/lib/api/catalog";
 import {
   fetchBookingIntent,
   isVoiceBackendConfigured,
-  synthesizeSpeech,
   transcribeVoiceRecording,
 } from "@/lib/api/voice";
+import { casualBookingLine, casualMissed } from "@/lib/assistant/colloquial";
 import { buildVoiceBookingDraft } from "@/lib/assistant/resolve-booking-draft";
 import type { AssistantPhase, VoiceBookingDraft } from "@/lib/assistant/demo-agent";
 import { runVoiceFlow as runDemoVoiceFlow, getStaticPhase } from "@/lib/assistant/demo-agent";
@@ -26,9 +26,36 @@ type AgentResult = {
   primary: string;
   secondary: string;
   badge: string;
+  reply: string;
+  transcript?: string;
   bookingDraft?: VoiceBookingDraft;
-  speechAudioBase64?: string;
 };
+
+type ChatTurn = { role: "user" | "assistant"; text: string };
+
+let catalogCache: { at: number; items: Awaited<ReturnType<typeof fetchEquipmentCatalog>>["items"] } | null =
+  null;
+
+async function loadCatalog() {
+  if (catalogCache && Date.now() - catalogCache.at < 120_000) return catalogCache.items;
+  const fleet = await fetchEquipmentCatalog();
+  catalogCache = { at: Date.now(), items: fleet.items };
+  return fleet.items;
+}
+
+function styledTranscript(transcript: string, language: AppLanguage, history: ChatTurn[]) {
+  const prior = history
+    .slice(-6)
+    .map((turn) => `${turn.role === "user" ? "Farmer" : "Helper"}: ${turn.text}`)
+    .join("\n");
+  const tone =
+    language === "hi"
+      ? "जवाब छोटे और बोलचाल के हिंदी में दो, जैसे यार्ड वाला फोन पर बात कर रहा हो। किताबी भाषा मत लिखो।"
+      : language === "ml"
+        ? "മറുപടി ചെറുതും സംസാര ഭാഷയിലും ആക്കുക. ഔപചാരിക ഭാഷ വേണ്ട."
+        : "Answer in short casual spoken English, like a yard helper on a phone call. Not formal.";
+  return `${tone}\n${prior ? `${prior}\n` : ""}Farmer: ${transcript}`;
+}
 
 const badgePrepared = {
   en: "Booking request prepared",
@@ -46,9 +73,17 @@ export async function runVoiceFlow(
   ctx: AgentContext,
   userPhrase?: string,
   audioUri?: string,
+  history: ChatTurn[] = [],
 ): Promise<AgentResult> {
   if (!isVoiceBackendConfigured) {
-    return runDemoVoiceFlow(ctx, userPhrase);
+    const demo = await runDemoVoiceFlow(ctx, userPhrase);
+    return {
+      ...demo,
+      reply: demo.bookingDraft
+        ? casualBookingLine(ctx.language, demo.bookingDraft)
+        : demo.primary || demo.secondary,
+      transcript: userPhrase?.trim(),
+    };
   }
 
   try {
@@ -57,25 +92,22 @@ export async function runVoiceFlow(
       transcript = await transcribeVoiceRecording({ fileUri: audioUri, language: ctx.language });
     }
     if (!transcript) {
+      const reply = casualMissed(ctx.language);
       return {
         phase: "clarifying",
         badge: badgeClarify[ctx.language] ?? badgeClarify.en,
-        primary:
-          ctx.language === "hi"
-            ? "कृपया फिर से बोलें।"
-            : ctx.language === "ml"
-              ? "ദയവായി വീണ്ടും പറയുക."
-              : "Please say that again.",
+        primary: reply,
         secondary: "",
+        reply,
       };
     }
 
-    const fleet = await fetchEquipmentCatalog();
+    const items = await loadCatalog();
     const { intent } = await fetchBookingIntent({
-      transcript,
+      transcript: styledTranscript(transcript, ctx.language, history),
       language: ctx.language,
       fields: ctx.fields,
-      catalog: fleet.items,
+      catalog: items,
     });
 
     const resolved = buildVoiceBookingDraft({
@@ -83,7 +115,7 @@ export async function runVoiceFlow(
       intent,
       language: ctx.language,
       fields: ctx.fields,
-      catalog: fleet.items,
+      catalog: items,
     });
 
     if (resolved.clarifying) {
@@ -91,40 +123,38 @@ export async function runVoiceFlow(
         phase: "clarifying",
         badge: badgeClarify[ctx.language] ?? badgeClarify.en,
         primary: resolved.clarifying,
-        secondary: `“${transcript}”`,
+        secondary: transcript,
+        reply: resolved.clarifying,
+        transcript,
       };
     }
 
     const draft = resolved.draft!;
-    const summary =
-      resolved.spokenSummary ??
-      `${draft.equipmentName} · ${draft.dateLabel} · ₹${draft.estimatedTotalInr.toLocaleString("en-IN")}`;
-
-    let speechAudioBase64: string | undefined;
-    try {
-      speechAudioBase64 = await synthesizeSpeech({ text: summary, language: ctx.language });
-    } catch {
-      // TTS optional if credits/network fail; UI still shows text.
-    }
+    const reply = casualBookingLine(ctx.language, draft);
 
     return {
       phase: "prepared",
       badge: badgePrepared[ctx.language] ?? badgePrepared.en,
-      primary: `“${transcript}”`,
-      secondary: summary,
+      primary: transcript,
+      secondary: reply,
+      reply,
+      transcript,
       bookingDraft: draft,
-      speechAudioBase64,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Voice assistant failed.";
+    const reply =
+      ctx.language === "hi"
+        ? `अरे, अभी नहीं हो पाया। ${message}`
+        : ctx.language === "ml"
+          ? `ഇപ്പോൾ ആയില്ല. ${message}`
+          : `Couldn't do that just now. ${message}`;
     return {
       phase: "error",
       badge: ctx.language === "hi" ? "त्रुटि" : "Error",
-      primary: message,
-      secondary:
-        ctx.language === "hi"
-          ? "Supabase फ़ंक्शन और API कुंजी जाँचें।"
-          : "Check Supabase edge functions and API secrets.",
+      primary: reply,
+      secondary: "",
+      reply,
     };
   }
 }
