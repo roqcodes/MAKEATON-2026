@@ -37,6 +37,13 @@ export function AssetCard({
   const compact = size === "compact";
   const [imgError, setImgError] = React.useState(false);
 
+  React.useEffect(() => {
+    setImgError(false);
+  }, [imageSrc]);
+
+  const isExternalCustom =
+    /^https?:\/\//i.test(imageSrc) && !imageSrc.startsWith("https://images.unsplash.com/");
+
   return (
     <motion.button
       type="button"
@@ -60,6 +67,7 @@ export function AssetCard({
             src={imageSrc}
             alt=""
             fill
+            unoptimized={isExternalCustom}
             sizes={compact ? "(max-width: 768px) 45vw, 180px" : "(max-width: 768px) 50vw, 280px"}
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             onError={() => setImgError(true)}

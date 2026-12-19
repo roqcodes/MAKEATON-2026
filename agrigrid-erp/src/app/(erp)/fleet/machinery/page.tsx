@@ -388,6 +388,7 @@ function MachineDetail({
           src={machineryImageUrlForId(machine.category, machine.id, machine.imageDataUrl, machine.imageUrl)}
           alt=""
           fill
+          unoptimized
           className="object-cover"
           sizes="(max-width: 512px) 100vw, 400px"
         />

@@ -29,9 +29,11 @@ export function machineryImageUrlForId(
   customDataUrl?: string | null,
   customUrl?: string | null,
 ): string {
-  const http = customUrl?.trim() ?? (customDataUrl?.startsWith("http") ? customDataUrl : null);
+  const trimmedUrl = customUrl?.trim();
+  const trimmedData = customDataUrl?.trim();
+  const http = trimmedUrl || (trimmedData && /^https?:\/\//i.test(trimmedData) ? trimmedData : null);
   if (http) return http;
-  if (customDataUrl?.startsWith("data:image/")) return customDataUrl;
+  if (trimmedData?.startsWith("data:image/")) return trimmedData;
   const base = machineryImageUrl(category);
   const sep = base.includes("?") ? "&" : "?";
   return `${base}${sep}sig=${encodeURIComponent(id.slice(0, 8))}`;
@@ -41,8 +43,10 @@ export function toolImageUrl(
   customDataUrl?: string | null,
   customUrl?: string | null,
 ): string {
-  const http = customUrl?.trim() ?? (customDataUrl?.startsWith("http") ? customDataUrl : null);
+  const trimmedUrl = customUrl?.trim();
+  const trimmedData = customDataUrl?.trim();
+  const http = trimmedUrl || (trimmedData && /^https?:\/\//i.test(trimmedData) ? trimmedData : null);
   if (http) return http;
-  if (customDataUrl?.startsWith("data:image/")) return customDataUrl;
+  if (trimmedData?.startsWith("data:image/")) return trimmedData;
   return machineryImageUrl("tractor");
 }
