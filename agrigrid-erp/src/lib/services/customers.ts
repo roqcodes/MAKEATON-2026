@@ -21,6 +21,7 @@ export type UpsertCustomerInput = {
   farmerGroupId?: string | null;
   languagePreference: Customer["languagePreference"];
   notes?: string | null;
+  photoDataUrl?: string | null;
 };
 
 export type UpsertFieldInput = {
@@ -117,6 +118,7 @@ export async function upsertCustomer(input: UpsertCustomerInput): Promise<Servic
     farmer_group_id: input.farmerGroupId ?? null,
     language_preference: input.languagePreference,
     notes: input.notes ?? null,
+    photo_data_url: input.photoDataUrl ?? null,
   };
   if (input.id) {
     const { data, error } = await supabase.from("customers").update(row).eq("id", input.id).select().single();
@@ -262,6 +264,7 @@ function mapCustomerRow(row: Record<string, unknown>): Customer {
     farmerGroupId: (row.farmer_group_id as string) ?? null,
     languagePreference: (row.language_preference as Customer["languagePreference"]) ?? "hi",
     notes: (row.notes as string) ?? null,
+    photoDataUrl: (row.photo_data_url as string) ?? undefined,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

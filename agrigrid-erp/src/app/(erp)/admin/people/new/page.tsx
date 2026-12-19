@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ImagePlus } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import * as React from "react";
 
 import { RolePackFields } from "@/features/hr/components/role-pack-fields";
 import { EmployeeAvatar } from "@/features/hr/components/employee-avatar";
 import { useHr } from "@/features/hr/hr-store";
 import { FormField, FormSection, erpControlClass } from "@/components/erp/form-field";
+import { ImagePasteField } from "@/components/erp/image-paste-field";
 import { PageHeader } from "@/components/erp/page-header";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -75,13 +76,6 @@ export default function OnboardEmployeePage() {
     setChecklist(requiredChecklistForRole(next));
   };
 
-  const onPhotoPick = (file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setAvatarDataUrl(String(reader.result));
-    reader.readAsDataURL(file);
-  };
-
   const submit = async () => {
     const ok = await onboardEmployee({
       fullName,
@@ -134,20 +128,15 @@ export default function OnboardEmployeePage() {
         {step === 0 ? (
           <FormSection title="Identity">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="flex items-center gap-4 md:col-span-2">
-                <EmployeeAvatar name={fullName || "New hire"} src={avatarDataUrl} className="size-16" />
-                <label className="cursor-pointer">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    onChange={(e) => onPhotoPick(e.target.files?.[0])}
-                  />
-                  <span className="inline-flex items-center gap-2 rounded-xl border border-dashed border-primary/30 px-3 py-2 text-sm font-medium text-primary">
-                    <ImagePlus className="size-4" />
-                    Upload photo
-                  </span>
-                </label>
+              <div className="md:col-span-2">
+                <div className="mb-2 flex items-center gap-3">
+                  <EmployeeAvatar name={fullName || "New hire"} src={avatarDataUrl} className="size-12" />
+                </div>
+                <ImagePasteField
+                  label="Profile photo"
+                  value={avatarDataUrl}
+                  onChange={setAvatarDataUrl}
+                />
               </div>
               <FormField label="Full name" htmlFor="name" required>
                 <Input id="name" className={erpControlClass} value={fullName} onChange={(e) => setFullName(e.target.value)} />

@@ -23,8 +23,18 @@ export function implementImageUrl(): string {
 }
 
 /** Stable variation per asset id so grid cards do not look identical */
-export function machineryImageUrlForId(category: MachineCategory, id: string): string {
+export function machineryImageUrlForId(
+  category: MachineCategory,
+  id: string,
+  customDataUrl?: string | null,
+): string {
+  if (customDataUrl?.startsWith("data:image/")) return customDataUrl;
   const base = machineryImageUrl(category);
   const sep = base.includes("?") ? "&" : "?";
   return `${base}${sep}sig=${encodeURIComponent(id.slice(0, 8))}`;
+}
+
+export function toolImageUrl(customDataUrl?: string | null): string {
+  if (customDataUrl?.startsWith("data:image/")) return customDataUrl;
+  return machineryImageUrl("tractor");
 }

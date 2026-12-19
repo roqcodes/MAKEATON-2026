@@ -524,6 +524,7 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
     engine_hours: input.engineHours,
     service_interval_hours: input.serviceIntervalHours,
     last_service_engine_hours: 0,
+    image_data_url: input.imageDataUrl ?? null,
   });
   if (error) return fail(error.message);
   return saved();
@@ -542,6 +543,7 @@ export async function registerToolRecord(input: RegisterToolInput): Promise<Ok> 
     qty_available: input.qtyTotal,
     daily_rate_inr: input.dailyRateInr,
     deposit_inr: input.defaultDepositInr,
+    image_data_url: input.imageDataUrl ?? null,
   });
   if (error) {
     if (error.code === "23505") return fail("That SKU is already in use.");

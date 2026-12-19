@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Languages, MapPin, Phone, Plus, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { EntityDrawer } from "@/components/erp/entity-drawer";
 import { ErpTable, tableCellTruncate } from "@/components/erp/erp-table";
 import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
 import { erpControlClass, FormField } from "@/components/erp/form-field";
+import { ImagePasteField } from "@/components/erp/image-paste-field";
 import { PageBody, PageHeader } from "@/components/erp/page-header";
 import { SearchField } from "@/components/erp/search-field";
 import { PhoneInput } from "@/components/erp/phone-input";
@@ -435,6 +436,17 @@ function CustomerFormDialog({
   const [language, setLanguage] = useState<Customer["languagePreference"]>(
     customer?.languagePreference ?? "hi",
   );
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(customer?.photoDataUrl);
+
+  useEffect(() => {
+    if (!open) return;
+    setKind(customer?.kind ?? "farmer");
+    setDisplayName(customer?.displayName ?? "");
+    setPhone(customer?.phone ?? "");
+    setVillageId(customer?.villageId ?? "none");
+    setLanguage(customer?.languagePreference ?? "hi");
+    setPhotoDataUrl(customer?.photoDataUrl);
+  }, [open, customer]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -446,6 +458,7 @@ function CustomerFormDialog({
         phone,
         villageId: villageId === "none" ? null : villageId,
         languagePreference: language,
+        photoDataUrl: photoDataUrl ?? null,
       });
       if (!result.ok) {
         toast.error(result.error.message);
@@ -470,6 +483,11 @@ function CustomerFormDialog({
       }
     >
       <form id="customer-form" className="flex flex-col gap-4" onSubmit={submit}>
+        <ImagePasteField
+          label={kind === "farmer" ? "Farmer photo" : "Photo"}
+          value={photoDataUrl}
+          onChange={setPhotoDataUrl}
+        />
         <FormField label="Type" icon={Users} required>
           <Select value={kind} onValueChange={(v) => v && setKind(v as Customer["kind"])}>
             <SelectTrigger className={erpControlClass}>

@@ -1,3 +1,4 @@
+import { seedCatalogItems } from "@/data/seed/catalog-items";
 import type { CatalogItem, EquipmentCategory, PricingUnit } from "@/lib/types/catalog";
 import { organizationId, useLiveBackend } from "@/constants/app-config";
 import { humanizeSupabaseError } from "@/lib/api/errors";
@@ -57,7 +58,11 @@ export type CatalogResult = {
 
 export async function fetchEquipmentCatalog(): Promise<CatalogResult> {
   if (!useLiveBackend || !supabase) {
-    return { items: [], source: "live", error: "Supabase is not configured" };
+    return {
+      items: seedCatalogItems,
+      source: "seed",
+      error: "Supabase is not configured — showing default fleet services.",
+    };
   }
 
   const { data, error } = await supabase
@@ -68,10 +73,25 @@ export async function fetchEquipmentCatalog(): Promise<CatalogResult> {
     .order("name");
 
   if (error) {
-    return { items: [], source: "live", error: humanizeSupabaseError(error.message) };
+    const message = humanizeSupabaseError(error.message);
+    return {
+      items: seedCatalogItems,
+      source: "seed",
+      error: message,
+    };
   }
 
   const items = (data ?? []).map((r) => mapRow(r as ServiceRow));
+  if (items.length === 0) {
+    for (const item of seedCatalogItems) catalogCache.set(item.id, item);
+    return {
+      items: seedCatalogItems,
+      source: "seed",
+      error:
+        "Live catalogue is empty. Showing yard defaults — ask staff to seed service_catalog_items in Supabase.",
+    };
+  }
+
   for (const item of items) catalogCache.set(item.id, item);
   return { items, source: "live" };
 }

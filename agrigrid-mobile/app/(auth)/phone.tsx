@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
-import { Mail } from "lucide-react-native";
+import { Languages, Mail } from "lucide-react-native";
 import { Input, Button, Banner, AppText } from "@/components/ui";
 import { KeyboardFormLayout } from "@/components/layout/KeyboardFormLayout";
 import { useAppStore } from "@/stores/useAppStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useCopy } from "@/hooks/useCopy";
 import { colors } from "@/constants/theme";
+import { languageNativeName } from "@/constants/languages";
 
 function looksLikeEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -17,6 +18,7 @@ export default function AuthEmailScreen() {
   const router = useRouter();
   const copy = useCopy();
   const languageChosen = useAppStore((s) => s.languageChosen);
+  const language = useAppStore((s) => s.language);
   const onboardingCompleted = useAppStore((s) => s.onboardingCompleted);
 
   if (!languageChosen) {
@@ -92,8 +94,19 @@ export default function AuthEmailScreen() {
         </>
       }
     >
-      <View className="mb-6 h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-        <Mail size={26} color={colors.primary} />
+      <View className="mb-4 flex-row items-start justify-between gap-3">
+        <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
+          <Mail size={26} color={colors.primary} />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy("accountLanguage")}
+          onPress={() => router.push({ pathname: "/(onboarding)", params: { from: "auth" } })}
+          className="flex-row items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2 active:opacity-90"
+        >
+          <Languages size={18} color={colors.primary} />
+          <AppText variant="label">{languageNativeName(language)}</AppText>
+        </Pressable>
       </View>
       <AppText variant="title">
         {mode === "signin" ? copy("authTitle") : copy("authCreateAccount")}

@@ -53,14 +53,15 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <Tabs defaultValue="dispatch" className="flex flex-1 flex-col">
       <PageHeader
         title="Schedule & dispatch"
-        description="Machine, implement, and operator scheduling with travel buffers and rain reschedule."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Schedule & dispatch" },
-        ]}
+        toolbar={
+          <FleetTabsList>
+            <FleetTabTrigger value="dispatch">Dispatch</FleetTabTrigger>
+            <FleetTabTrigger value="calendar">Calendar</FleetTabTrigger>
+          </FleetTabsList>
+        }
         actions={
           <Button
             variant="outline"
@@ -82,12 +83,7 @@ export default function SchedulePage() {
           <Stat compact icon={UserCheck} tone="success" label="Available operators" value={String(state.operators.filter((o) => o.isActive).length)} />
         </StatStrip>
 
-        <Tabs defaultValue="dispatch" className="space-y-3">
-          <FleetTabsList>
-            <FleetTabTrigger value="dispatch">Dispatch</FleetTabTrigger>
-            <FleetTabTrigger value="calendar">Calendar</FleetTabTrigger>
-          </FleetTabsList>
-
+        <div className="space-y-3">
           <TabsContent value="dispatch" className="mt-0 space-y-3 data-[state=inactive]:hidden">
             <section className="space-y-3">
               <h2 className="text-base font-semibold">Dispatch board</h2>
@@ -154,7 +150,7 @@ export default function SchedulePage() {
           <TabsContent value="calendar" className="mt-0 data-[state=inactive]:hidden">
             <ScheduleCalendar reservations={state.reservations} bookings={state.bookings} />
           </TabsContent>
-        </Tabs>
+        </div>
       </div>
 
       <ResourcePicker
@@ -180,6 +176,6 @@ export default function SchedulePage() {
           return ok;
         }}
       />
-    </div>
+    </Tabs>
   );
 }

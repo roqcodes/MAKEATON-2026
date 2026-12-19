@@ -5,12 +5,12 @@ import * as React from "react";
 import { Gauge, Grid3X3, List, Plus } from "lucide-react";
 
 import { AssetCard } from "@/components/erp/asset-card";
+import { ImagePasteField } from "@/components/erp/image-paste-field";
 import { ErpTable } from "@/components/erp/erp-table";
 import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
-import { PageHeader } from "@/components/erp/page-header";
 import { SearchField } from "@/components/erp/search-field";
 import { SearchSelect } from "@/components/erp/search-select";
-import { Workspace } from "@/components/erp/workspace";
+import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -78,6 +78,7 @@ export default function MachineryPage() {
   const [engineHours, setEngineHours] = React.useState("0");
   const [serviceIntervalHours, setServiceIntervalHours] = React.useState("250");
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [imageDataUrl, setImageDataUrl] = React.useState<string | undefined>();
 
   const filteredMachines = React.useMemo(() => {
     return state.machines.filter((m) => {
@@ -108,6 +109,7 @@ export default function MachineryPage() {
       engineHours: Number(engineHours),
       serviceIntervalHours: Number(serviceIntervalHours),
       status: "available",
+      imageDataUrl,
     });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? "Check machine details.");
@@ -119,6 +121,7 @@ export default function MachineryPage() {
       setRegistrationNo("");
       setMakeModel("");
       setEngineHours("0");
+      setImageDataUrl(undefined);
       setFormError(null);
       setRegisterOpen(false);
     }
@@ -134,45 +137,38 @@ export default function MachineryPage() {
   const openDetail = (id: string) => setSelectedId(id);
 
   return (
-    <Workspace>
-      <PageHeader
-        title="Machinery"
-        actions={
-          <Button variant="harvest" onClick={() => setRegisterOpen(true)}>
-            <Plus className="size-4" />
-            Register
-          </Button>
-        }
-      />
-
-      <div className="shrink-0 border-b border-border/60 px-4 py-2 md:px-5">
-        <StatStrip>
-          <Stat compact icon={Gauge} label="Machines" value={String(state.machines.length)} />
-          <Stat
-            compact
-            label="Available"
-            value={String(state.machines.filter((m) => m.status === "available").length)}
-            tone="success"
-          />
-          <Stat
-            compact
-            label="Down / service"
-            value={String(
-              state.machines.filter((m) =>
-                ["breakdown", "maintenance", "in_service"].includes(m.status),
-              ).length,
-            )}
-            tone={
-              state.machines.some((m) => m.status === "breakdown") ? "danger" : "default"
-            }
-          />
-          <Stat compact label="Implements" value={String(state.implements.length)} />
-        </StatStrip>
-      </div>
+    <FleetPageShell
+      title="Machinery"
+      actions={
+        <Button variant="harvest" onClick={() => setRegisterOpen(true)}>
+          <Plus className="size-4" />
+          Register
+        </Button>
+      }
+    >
+      <StatStrip>
+        <Stat compact icon={Gauge} label="Machines" value={String(state.machines.length)} />
+        <Stat
+          compact
+          label="Available"
+          value={String(state.machines.filter((m) => m.status === "available").length)}
+          tone="success"
+        />
+        <Stat
+          compact
+          label="Down / service"
+          value={String(
+            state.machines.filter((m) =>
+              ["breakdown", "maintenance", "in_service"].includes(m.status),
+            ).length,
+          )}
+          tone={state.machines.some((m) => m.status === "breakdown") ? "danger" : "default"}
+        />
+        <Stat compact label="Implements" value={String(state.implements.length)} />
+      </StatStrip>
 
       {machinesTab === "machines" ? (
-        <div className="shrink-0 border-b border-border/60 px-4 py-2 md:px-5">
-          <FilterBar title="Filters" className="border-0 bg-transparent p-0 shadow-none">
+        <FilterBar title="Filters">
             <FilterField label="Search" className="sm:min-w-[12rem] sm:flex-[1.4]">
               <SearchField
                 value={query}
@@ -224,15 +220,10 @@ export default function MachineryPage() {
               </div>
             </FilterActions>
           </FilterBar>
-        </div>
       ) : null}
 
-      <Tabs
-        value={machinesTab}
-        onValueChange={(v) => v && setMachinesTab(v)}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-1.5 md:px-5">
+      <Tabs value={machinesTab} onValueChange={(v) => v && setMachinesTab(v)} className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <FleetTabsList>
             <FleetTabTrigger value="machines">Machines ({state.machines.length})</FleetTabTrigger>
             <FleetTabTrigger value="implements">
@@ -242,13 +233,9 @@ export default function MachineryPage() {
           </FleetTabsList>
         </div>
 
-        <TabsContent
-          value="machines"
-          className="mt-0 flex min-h-0 flex-1 flex-col overflow-y-auto data-[state=inactive]:hidden"
-        >
-          <div className="p-4 md:p-5">
-            {view === "grid" ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <TabsContent value="machines" className="mt-0 data-[state=inactive]:hidden">
+          {view === "grid" ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {filteredMachines.map((m) => {
                   const due = calculateMaintenanceDue(
                     m.engineHours,
@@ -261,12 +248,13 @@ export default function MachineryPage() {
                       id={m.id}
                       name={m.name}
                       subtitle={`${m.makeModel} · ${m.registrationNo}`}
-                      imageSrc={machineryImageUrlForId(m.category, m.id)}
+                      imageSrc={machineryImageUrlForId(m.category, m.id, m.imageDataUrl)}
                       status={m.status}
                       metricLabel={due.isDue ? "Service" : "Hours"}
                       metricValue={due.isDue ? `+${due.overdueBy}h` : `${m.engineHours}h`}
                       selected={detailMachine?.id === m.id}
                       onSelect={() => openDetail(m.id)}
+                      size="compact"
                     />
                   );
                 })}
@@ -284,14 +272,13 @@ export default function MachineryPage() {
                 />
               </ErpTable>
             )}
-          </div>
         </TabsContent>
 
-        <TabsContent value="implements" className="mt-0 flex-1 overflow-auto p-4 md:p-5">
+        <TabsContent value="implements" className="mt-0 data-[state=inactive]:hidden">
           <ImplementsTable implementsList={state.implements} />
         </TabsContent>
 
-        <TabsContent value="compatibility" className="mt-0 flex-1 overflow-auto p-4 md:p-5">
+        <TabsContent value="compatibility" className="mt-0 data-[state=inactive]:hidden">
           <CompatibilityMatrix
             machines={state.machines}
             implementsList={state.implements}
@@ -318,6 +305,8 @@ export default function MachineryPage() {
         setEngineHours={setEngineHours}
         serviceIntervalHours={serviceIntervalHours}
         setServiceIntervalHours={setServiceIntervalHours}
+        imageDataUrl={imageDataUrl}
+        setImageDataUrl={setImageDataUrl}
         formError={formError}
         onSubmit={handleRegister}
       />
@@ -369,7 +358,7 @@ export default function MachineryPage() {
           </form>
         </DialogContent>
       </Dialog>
-    </Workspace>
+    </FleetPageShell>
   );
 }
 
@@ -396,7 +385,7 @@ function MachineDetail({
     <div className="flex min-h-0 flex-col">
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-background">
         <Image
-          src={machineryImageUrlForId(machine.category, machine.id)}
+          src={machineryImageUrlForId(machine.category, machine.id, machine.imageDataUrl)}
           alt=""
           fill
           className="object-cover"
@@ -571,6 +560,8 @@ function RegisterDialog({
   setEngineHours,
   serviceIntervalHours,
   setServiceIntervalHours,
+  imageDataUrl,
+  setImageDataUrl,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -590,6 +581,8 @@ function RegisterDialog({
   setEngineHours: (v: string) => void;
   serviceIntervalHours: string;
   setServiceIntervalHours: (v: string) => void;
+  imageDataUrl?: string;
+  setImageDataUrl: (v: string | undefined) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -603,6 +596,11 @@ function RegisterDialog({
               {formError}
             </p>
           ) : null}
+          <ImagePasteField
+            label="Machine photo"
+            value={imageDataUrl}
+            onChange={setImageDataUrl}
+          />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="m-name">Name</Label>

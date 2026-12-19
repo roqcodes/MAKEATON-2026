@@ -1,4 +1,10 @@
 import { z } from "zod";
+
+const optionalImageDataUrl = z
+  .string()
+  .max(2_800_000)
+  .refine((v) => v.startsWith("data:image/"), "Invalid image data")
+  .optional();
 import {
   assetStatuses,
   breakdownSeverities,
@@ -15,6 +21,7 @@ export const registerMachineSchema = z.object({
   status: z.enum(assetStatuses).default("available"),
   engineHours: z.coerce.number().min(0).default(0),
   serviceIntervalHours: z.coerce.number().positive("Service interval must be > 0").default(250),
+  imageDataUrl: optionalImageDataUrl,
 });
 
 export type RegisterMachineInput = z.infer<typeof registerMachineSchema>;
@@ -28,6 +35,7 @@ export const registerToolSchema = z.object({
   qtyTotal: z.coerce.number().int().min(1, "Quantity must be at least 1").max(999),
   dailyRateInr: z.coerce.number().min(0, "Daily rate cannot be negative"),
   defaultDepositInr: z.coerce.number().min(0, "Deposit cannot be negative"),
+  imageDataUrl: optionalImageDataUrl,
 });
 
 export type RegisterToolInput = z.infer<typeof registerToolSchema>;

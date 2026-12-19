@@ -6,6 +6,10 @@ import { fileURLToPath } from "node:url";
 const turbopackRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  serverActions: {
+    /** Registration photos are sent as data URLs via workspace server actions. */
+    bodySizeLimit: "4mb",
+  },
   turbopack: {
     root: turbopackRoot,
   },

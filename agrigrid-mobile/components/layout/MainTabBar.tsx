@@ -12,7 +12,7 @@ const FAB_LIFT = 22;
 
 const tabs = [
   { name: "index", label: "Home", Icon: Home },
-  { name: "equipment", label: "Equipment", Icon: Cog },
+  { name: "equipment", label: "Fleet", Icon: Cog },
   { name: "farm", label: "My Farm", Icon: Leaf },
   { name: "bookings", label: "Bookings", Icon: CalendarDays },
 ] as const;

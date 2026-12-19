@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Leaf } from "lucide-react-native";
 import { Button, AppText } from "@/components/ui";
@@ -14,8 +14,10 @@ import { colors } from "@/constants/theme";
 
 export default function OnboardingLanguage() {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
+  const fromAuth = from === "auth";
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
   const markLanguageChosen = useAppStore((s) => s.markLanguageChosen);
@@ -24,6 +26,10 @@ export default function OnboardingLanguage() {
 
   const continueNext = () => {
     markLanguageChosen();
+    if (fromAuth) {
+      router.back();
+      return;
+    }
     if (shouldRequireAuth && !session) {
       router.replace("/(auth)/phone");
       return;

@@ -44,6 +44,7 @@ export type Customer = {
   farmerGroupId: string | null;
   languagePreference: LanguagePreference;
   notes: string | null;
+  photoDataUrl?: string;
   createdAt: string;
   updatedAt: string;
   /** Read-only flag until finance phase */

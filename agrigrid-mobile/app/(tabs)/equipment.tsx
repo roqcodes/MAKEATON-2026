@@ -38,7 +38,13 @@ export default function EquipmentTabScreen() {
     <Screen scroll refreshing={refreshing} onRefresh={onRefresh}>
       <ScreenHeader icon={Cog} title={copy("rentMachine")} />
 
-      {error ? <Banner title="Could not load catalogue" message={error} className="mb-3" /> : null}
+      {error ? (
+        <Banner
+          title={items.length > 0 ? "Using offline catalogue" : "Could not load catalogue"}
+          message={error}
+          className="mb-3"
+        />
+      ) : null}
 
       <EquipmentSearchBar value={query} onChangeText={setQuery} />
 
