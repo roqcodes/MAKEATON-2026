@@ -7,14 +7,14 @@ Built with Next.js 15, TypeScript, Tailwind, shadcn/ui, and Supabase.
 ## Prerequisites
 
 - **Node.js** 20+
-- **pnpm** 9 (`corepack enable` recommended)
+- **npm** (included with Node.js)
 - **Supabase** project (optional for demo; overview works with development seed)
 
 ## Setup
 
 ```bash
 cd agrigrid-erp
-pnpm install
+npm install
 ```
 
 ### Environment
@@ -53,20 +53,20 @@ supabase gen types typescript --local > src/types/database.ts
 ## Development
 
 ```bash
-pnpm dev
+npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) → redirects to ERP. Start at **`/overview`** for the operations dashboard.
 
 ```bash
-pnpm lint
-pnpm build
+npm run lint
+npm run build
 ```
 
 Tests (Phase 07):
 
 ```bash
-pnpm test
+npm test
 ```
 
 ## Documentation

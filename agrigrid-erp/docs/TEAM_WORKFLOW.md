@@ -34,7 +34,7 @@
 ## Daily rhythm
 
 1. Pull `main`; read `PROGRESS.md`.
-2. Run `pnpm lint` && `pnpm build` before push.
+2. Run `npm run lint` && `npm run build` before push.
 3. Update `REQUIREMENTS_MATRIX.md` status for touched requirements.
 4. Standup: blockers on schema, shared components, API contracts.
 

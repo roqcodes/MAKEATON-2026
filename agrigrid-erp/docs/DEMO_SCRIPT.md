@@ -4,7 +4,7 @@ Walkthrough covering the full end-to-end Kharif operational flow in demo mode.
 
 ## 1. Setup (1 min)
 1. Copy `.env.example` → `.env.local` (leave `NEXT_PUBLIC_AGRIGRID_DEMO_MODE=true`).
-2. Run `pnpm install && pnpm dev`.
+2. Run `npm install && npm run dev`.
 3. Open `http://localhost:3000/login` → click **Continue to demo ERP**.
 
 ## 2. Fleet & Compatibility (2 min)

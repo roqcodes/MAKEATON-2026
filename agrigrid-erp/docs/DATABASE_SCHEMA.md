@@ -173,7 +173,7 @@ Role-based write policies: only `dispatcher` confirms bookings; only `accounts` 
 Generate after migrations:
 
 ```bash
-pnpm supabase gen types typescript --local > src/types/database.ts
+npx supabase gen types typescript --local > src/types/database.ts
 ```
 
 ## Related

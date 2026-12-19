@@ -26,16 +26,16 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 | R18 | Operator scheduling conflict prevention | B | 02 | resource_reservations | §3 | Same as machines | In progress |
 | R19 | Rain-related rescheduling | B | 02 | work_order_events | §4 | Bulk reschedule + release slots | In progress |
 | R20 | Weather / disruption note on schedule | B | 02 | bookings, work_orders | §4 | Visible reason on calendar | In progress |
-| R21 | Work orders from bookings | C | 03 | work_orders | §5 | Auto/manual creation on schedule | Scaffold |
-| R22 | Operator assignments | C | 02, 03 | operators, work_orders | §5 | Operator on WO | Scaffold |
-| R23 | Meter readings (hour meter) | C | 03 | meter_readings | §5 | Start/end on WO | Scaffold |
-| R24 | Acres worked / billing measurement | C | 03 | job_measurements | §5 | Per-acre billing input | Scaffold |
-| R25 | Disputed acreage & idle time | C | 03 | job_measurements | §5 | disputed flag + idle minutes | Scaffold |
-| R26 | Diesel tracking by machine and job | C | 03, 05 | fuel_transactions | §5 | Liters linked to WO + machine | Scaffold |
-| R27 | Farmer confirmation before billing | C | 03 | farmer_confirmations | §5 | Blocks invoice until confirmed | Scaffold |
-| R28 | Completion evidence (photos) | C | 03 | job_evidence | §5 | Storage upload metadata | Scaffold |
-| R29 | Straw reaper follow-up after harvest | C | 03 | straw_reaper_followups | §6 | Suggested booking from combine WO | Scaffold |
-| R30 | Traceability booking → actual work | C | 03 | bookings, work_orders | §5 | Foreign keys + timeline UI | Scaffold |
+| R21 | Work orders from bookings | C | 03 | work_orders | §5 | Auto/manual creation on schedule | In progress |
+| R22 | Operator assignments | C | 02, 03 | operators, work_orders | §5 | Operator on WO | In progress |
+| R23 | Meter readings (hour meter) | C | 03 | meter_readings | §5 | Start/end on WO | In progress |
+| R24 | Acres worked / billing measurement | C | 03 | job_measurements | §5 | Per-acre billing input | In progress |
+| R25 | Disputed acreage & idle time | C | 03 | job_measurements | §5 | disputed flag + idle minutes | In progress |
+| R26 | Diesel tracking by machine and job | C | 03, 05 | fuel_transactions | §5 | Liters linked to WO + machine | In progress |
+| R27 | Farmer confirmation before billing | C | 03 | farmer_confirmations | §5 | Blocks invoice until confirmed | In progress |
+| R28 | Completion evidence (photos) | C | 03 | job_evidence | §5 | Storage upload metadata | In progress |
+| R29 | Straw reaper follow-up after harvest | C | 03 | straw_reaper_followups | §6 | Suggested booking from combine WO | In progress |
+| R30 | Traceability booking → actual work | C | 03 | bookings, work_orders | §5 | Foreign keys + timeline UI | In progress |
 | R31 | Machinery registry (8 tractors, etc.) | D | 04 | machines, implements | — | Fleet counts in seed | In progress |
 | R32 | Small tools inventory | D | 04 | tools | §7 | Tool list | In progress |
 | R33 | Tool checkout / return | D | 04 | tool_rentals | §7 | Checkout/return flow | In progress |
@@ -58,10 +58,10 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 | R50 | Operator compensation | E | 05 | operator_time_entries, operator_payouts | §11 | Hours → payout | In progress |
 | R51 | Equipment EMI obligations | E | 05 | equipment_loans, loan_installments | §13 | Due installments | In progress |
 | R52 | Subsidy tracking | E | 05 | subsidy_claims | §13 | Claim status | In progress |
-| R53 | Machine-level profitability | F | 06 | analytics views | §12 | Revenue − cost per machine | Scaffold |
-| R54 | Village-level receivables | F | 06 | customer_balances by village | §12 | Outstanding by village | Scaffold |
-| R55 | Control tower / management KPIs | F | 06 | operational aggregates | — | Dashboard metrics | Scaffold |
-| R56 | Seasonal reporting (Kharif/Rabi) | F | 06 | — | — | Date filters | Scaffold |
+| R53 | Machine-level profitability | F | 06 | analytics views | §12 | Revenue − cost per machine | Done |
+| R54 | Village-level receivables | F | 06 | customer_balances by village | §12 | Outstanding by village | Done |
+| R55 | Control tower / management KPIs | F | 06 | operational aggregates | — | Dashboard metrics | Done |
+| R56 | Seasonal reporting (Kharif/Rabi) | F | 06 | — | — | Date filters | Done |
 | R57 | WhatsApp intake (unified pipeline) | A | 07 | enquiries | §1 | Stub webhook → enquiry | In progress |
 | R58 | Expo operator mobile sync API | C | 07 | API_CONTRACTS mobile | §5 | Contract + auth | In progress |
 | R59 | Offline idempotency (mobile) | C | 07 | — | API sync policy | Duplicate POST safe | In progress |

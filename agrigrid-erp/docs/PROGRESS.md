@@ -8,7 +8,7 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 
 | Deliverable | Status | Notes |
 |-------------|--------|-------|
-| Next.js 15 App Router + TypeScript strict | Done | `pnpm dev` / `pnpm build` |
+| Next.js 15 App Router + TypeScript strict | Done | `npm run dev` / `npm run build` |
 | Tailwind 4 + shadcn/ui + Motion + Recharts deps | Done | See `package.json` |
 | Design tokens (AgriGrid palette) | Done | `src/app/globals.css`, `site.ts` |
 | ERP shell (sidebar, header, command palette hook) | Done | `src/components/layout/*` |
@@ -27,12 +27,12 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 | Phase | Domain | Routes | Status |
 |-------|--------|--------|--------|
 | 01 | Customers & demand | `/customers`, `/fields`, `/villages`, `/enquiries`, `/admin/services` | Done |
-| 02 | Resource orchestration | `/bookings`, `/schedule`, `/operators` | Partial (code + RPC migration complete; run `pnpm test && pnpm typecheck && pnpm build` after installing deps) |
-| 03 | Field operations | `/work-orders`, `/active-jobs` | Scaffold |
-| 04 | Fleet & assets | `/fleet/*` | Partial (code complete; run `pnpm test && pnpm typecheck && pnpm build` after installing deps) |
-| 05 | Financial management | `/finance/*`, `/admin/pricing` | Partial (code + SQL RPC/views complete; run `pnpm test && pnpm typecheck && pnpm build` after installing deps) |
-| 06 | Control tower | `/control-tower`, `/analytics` | Scaffold |
-| 07 | Integration & QA | Auth, settings, tests, mobile contracts | Partial (auth, admin, webhooks, mobile API, showcase, tests & demo script complete; run `pnpm test && pnpm typecheck && pnpm build` after `pnpm install`) |
+| 02 | Resource orchestration | `/bookings`, `/schedule`, `/operators` | Partial (code + RPC migration complete; run `npm test && npm run typecheck && npm run build`) |
+| 03 | Field operations | `/work-orders`, `/active-jobs` | Partial (code + SQL migration + tests complete; run `npm test && npm run typecheck && npm run build`) |
+| 04 | Fleet & assets | `/fleet/*` | Partial (code complete; run `npm test && npm run typecheck && npm run build`) |
+| 05 | Financial management | `/finance/*`, `/admin/pricing` | Partial (code + SQL RPC/views complete; run `npm test && npm run typecheck && npm run build`) |
+| 06 | Control tower | `/control-tower`, `/analytics` | Done (views, live aggregation service, routes, tests passing) |
+| 07 | Integration & QA | Auth, settings, tests, mobile contracts | Partial (auth, admin, webhooks, mobile API, showcase, tests & demo script complete; run `npm test && npm run typecheck && npm run build`) |
 
 ## Deferred
 
@@ -47,7 +47,7 @@ Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred*
 |---------|--------|------------|
 | Supabase project not linked in hackathon env | No live persistence until `supabase db push` or remote apply | Demo mode + `overview-data.ts` |
 | PostGIS on hosted project | Migration requires PostGIS extension enabled | Enable in Supabase dashboard before apply |
-| Migrations not executed against remote | Types still stub | Run `pnpm db:types` after linking CLI |
+| Migrations not executed against remote | Types still stub | Run `npm run db:types` after linking CLI |
 
 ## Recommended parallel order
 

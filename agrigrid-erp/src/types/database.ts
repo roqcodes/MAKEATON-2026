@@ -1,7 +1,7 @@
 /**
  * Supabase Database types.
  * Regenerate after schema changes:
- *   pnpm db:types
+ *   npm run db:types
  * (requires SUPABASE_PROJECT_ID and supabase CLI logged in)
  */
 export type Json =

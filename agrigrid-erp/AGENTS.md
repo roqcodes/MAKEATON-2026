@@ -31,7 +31,7 @@ Authoritative rules for human developers and AI coding agents working in `agrigr
 
 ## Dependencies
 
-- Package manager: **pnpm** only; commit lockfile.
+- Package manager: **npm** only; commit `package-lock.json`.
 - No new UI frameworks or state libraries without approval.
 - Compatible stack: Next 15, React 19, Supabase, TanStack Query/Table, RHF+Zod, Motion, Recharts.
 
@@ -43,7 +43,7 @@ Authoritative rules for human developers and AI coding agents working in `agrigr
 
 ## Testing & quality
 
-Before merge: `pnpm lint`, `pnpm build`, and tests applicable to your change (Phase 07 establishes `pnpm test`).
+Before merge: `npm run lint`, `npm run build`, and tests applicable to your change (`npm test`).
 
 ## Git workflow
 
@@ -75,3 +75,21 @@ Before merge: `pnpm lint`, `pnpm build`, and tests applicable to your change (Ph
 - Update `docs/PROGRESS.md` blockers.
 - Prefer extending existing services over new endpoints.
 - Phases 08–09 are **not** to be implemented before 01–07 acceptance.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
