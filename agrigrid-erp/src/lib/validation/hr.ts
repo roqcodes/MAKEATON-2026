@@ -47,6 +47,7 @@ const payComponentSchema = z.object({
 export const onboardingIdentitySchema = z.object({
   fullName: z.string().min(2),
   email: z.string().email().optional().or(z.literal("")),
+  password: z.string().min(8, "Password must be at least 8 characters.").optional().or(z.literal("")),
   phone: z.string().min(10).max(15),
   role: z.custom<OrgRole>(),
   joiningDate: z.string().min(1),

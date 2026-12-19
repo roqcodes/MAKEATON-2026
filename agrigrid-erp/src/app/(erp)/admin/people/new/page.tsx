@@ -50,6 +50,7 @@ export default function OnboardEmployeePage() {
 
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [role, setRole] = React.useState<OrgRole>("dispatcher");
   const [joiningDate, setJoiningDate] = React.useState(
@@ -80,6 +81,7 @@ export default function OnboardEmployeePage() {
     const ok = await onboardEmployee({
       fullName,
       email,
+      password: password || undefined,
       phone,
       role,
       joiningDate,
@@ -146,6 +148,17 @@ export default function OnboardEmployeePage() {
               </FormField>
               <FormField label="Email" htmlFor="email">
                 <Input id="email" type="email" className={erpControlClass} value={email} onChange={(e) => setEmail(e.target.value)} />
+              </FormField>
+              <FormField label="Initial login password (optional)" htmlFor="password">
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Min 8 chars — creates ERP login"
+                  className={erpControlClass}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </FormField>
               <FormField label="Role" htmlFor="role" required>
                 <Select value={role} onValueChange={(v) => v && onRoleChange(v as OrgRole)}>

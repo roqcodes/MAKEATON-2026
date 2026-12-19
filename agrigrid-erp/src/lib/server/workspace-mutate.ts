@@ -4,6 +4,7 @@ import { buildHindiBookingConfirmation } from "@/lib/domain/messages/hi";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
 import { uploadImageDataUrl } from "@/lib/server/storage-media";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { AddExpenseInput, DeferredPromiseInput, RecordPaymentInput, SettleDepositInput, UpsertRateCardInput } from "@/lib/validation/finance";
 import type {
@@ -1045,13 +1046,55 @@ export async function advanceSubsidyRecord(subsidyId: string): Promise<Ok> {
 export async function onboardEmployeeRecord(input: CompleteOnboardingInput): Promise<Ok> {
   const { orgId, supabase } = await db();
   const code = `EMP-${String(Date.now()).slice(-6)}`;
+  const email = input.email?.trim().toLowerCase() || "";
+  const password = input.password?.trim() || "";
+
+  let organizationMemberId: string | null = null;
+  if (password) {
+    if (!email) {
+      return fail("Enter an email address to create a login password for this staff member.");
+    }
+    if (password.length < 8) {
+      return fail("Initial login password must be at least 8 characters.");
+    }
+    const admin = createAdminClient();
+    if (!admin) {
+      return fail("SUPABASE_SERVICE_ROLE_KEY is not configured on the server.");
+    }
+    const { data: createdAuth, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: input.fullName },
+    });
+    if (authError || !createdAuth.user) {
+      return fail(authError?.message ?? "Could not create login account.");
+    }
+    const { data: memberRow, error: memberError } = await admin
+      .from("organization_members")
+      .insert({
+        organization_id: orgId,
+        user_id: createdAuth.user.id,
+        role: input.role,
+        is_active: true,
+      })
+      .select("id")
+      .single();
+    if (memberError || !memberRow) {
+      await admin.auth.admin.deleteUser(createdAuth.user.id);
+      return fail(memberError?.message ?? "Login created, but could not assign organization role.");
+    }
+    organizationMemberId = (memberRow as { id: string }).id;
+  }
+
   const { data, error } = await supabase
     .from("employees")
     .insert({
       organization_id: orgId,
+      organization_member_id: organizationMemberId,
       employee_code: code,
       full_name: input.fullName,
-      email: input.email || null,
+      email: email || null,
       phone: input.phone,
       role: input.role,
       employment_status: "onboarding",
