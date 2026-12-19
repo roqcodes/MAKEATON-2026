@@ -12,7 +12,7 @@ import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
 import { ConflictAlert } from "@/features/scheduling/components/conflict-alert";
 
 export default function DevComponentsPage() {
-  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_AGRIGRID_DEMO_MODE !== "true") {
+  if (process.env.NODE_ENV === "production") {
     notFound();
   }
 

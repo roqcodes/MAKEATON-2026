@@ -1,6 +1,4 @@
-import { getPhase01DemoState, newDemoId } from "@/lib/dev/phase01-store";
 import type { ServiceCatalogItem } from "@/lib/domain/customers/types";
-import { isDemoMode } from "@/lib/data/runtime";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
 import { createClient } from "@/lib/supabase/server";
@@ -19,11 +17,6 @@ export type UpsertCatalogItemInput = {
 };
 
 export async function listCatalogItems(activeOnly = false): Promise<ServiceCatalogItem[]> {
-  if (isDemoMode()) {
-    let items = getPhase01DemoState().catalog;
-    if (activeOnly) items = items.filter((i) => i.isActive);
-    return items;
-  }
   const org = await getOrgContext();
   const supabase = await createClient();
   let query = supabase.from("service_catalog_items").select("*").eq("organization_id", org.organizationId);
@@ -37,39 +30,6 @@ export async function upsertCatalogItem(
   input: UpsertCatalogItemInput,
 ): Promise<ServiceResult<ServiceCatalogItem>> {
   const org = await getOrgContext();
-
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    if (input.id) {
-      const idx = state.catalog.findIndex((c) => c.id === input.id);
-      if (idx === -1) return { ok: false, error: { code: "NOT_FOUND", message: "Service not found" } };
-      const updated: ServiceCatalogItem = {
-        ...state.catalog[idx]!,
-        ...input,
-        organizationId: org.organizationId,
-        description: input.description ?? null,
-        resourceRequirements: input.resourceRequirements ?? state.catalog[idx]!.resourceRequirements ?? null,
-      };
-      state.catalog[idx] = updated;
-      return { ok: true, data: updated };
-    }
-    const created: ServiceCatalogItem = {
-      id: newDemoId("svc"),
-      organizationId: org.organizationId,
-      code: input.code,
-      name: input.name,
-      description: input.description ?? null,
-      defaultUnit: input.defaultUnit,
-      defaultRateInr: input.defaultRateInr,
-      requiresOperator: input.requiresOperator,
-      requiresTractor: input.requiresTractor,
-      isActive: input.isActive,
-      resourceRequirements: input.resourceRequirements ?? null,
-    };
-    state.catalog.push(created);
-    return { ok: true, data: created };
-  }
-
   const supabase = await createClient();
   const row = {
     organization_id: org.organizationId,

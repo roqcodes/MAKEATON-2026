@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { AppScrollView } from "@/components/ui/AppScrollView";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -13,7 +14,8 @@ import {
 import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { BookingTimeline } from "@/components/bookings/BookingTimeline";
 import { PaymentStatusChip } from "@/components/bookings/PaymentStatusChip";
-import { useBookingsStore } from "@/stores/useBookingsStore";
+import { useBookingDetail } from "@/hooks/useBookingDetail";
+import { cancelBooking } from "@/lib/api/bookings-live";
 import { findInvoiceForBooking } from "@/lib/api/invoices-live";
 import { useFarmerInvoices } from "@/hooks/useFarmerInvoices";
 import { useCopy } from "@/hooks/useCopy";
@@ -39,7 +41,8 @@ export default function BookingDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
-  const booking = useBookingsStore((s) => (id ? s.getBooking(id) : undefined));
+  const { booking, loading, error, reload } = useBookingDetail(id);
+  const [cancelling, setCancelling] = useState(false);
   const { invoices } = useFarmerInvoices();
   const invoice = booking
     ? booking.invoiceId
@@ -47,14 +50,42 @@ export default function BookingDetailScreen() {
       : findInvoiceForBooking(invoices, booking.id)
     : undefined;
 
-  if (!booking) {
+  if (loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-background px-6">
-        <AppText>Booking not found</AppText>
-        <Button title="Back" className="mt-4" onPress={() => router.back()} />
+      <View className="flex-1 items-center justify-center bg-background">
+        <AppText muted>Loading…</AppText>
       </View>
     );
   }
+
+  if (!booking) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background px-6">
+        <AppText>{error ?? "Booking not found"}</AppText>
+        <Button title="Retry" className="mt-4" onPress={() => void reload()} />
+        <Button title="Back" variant="ghost" className="mt-2" onPress={() => router.back()} />
+      </View>
+    );
+  }
+
+  const cancelRequest = () => {
+    if (booking.status !== "pending") return;
+    Alert.alert("Cancel booking?", "The yard will be notified.", [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Cancel booking",
+        style: "destructive",
+        onPress: () => {
+          void (async () => {
+            setCancelling(true);
+            await cancelBooking(booking.id);
+            setCancelling(false);
+            await reload();
+          })();
+        },
+      },
+    ]);
+  };
 
   const driverLine = [booking.fieldLabel, booking.driverName ? `Driver: ${booking.driverName}` : null]
     .filter(Boolean)
@@ -90,13 +121,14 @@ export default function BookingDetailScreen() {
       </View>
 
       <AppScrollView
+        className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingBottom: insets.bottom + 24,
           gap: 24,
         }}
       >
-        <View className="gap-3 rounded-lg border border-border bg-surface p-5">
+        <View className="gap-3 rounded-2xl border-2 border-border bg-surface p-5">
           <View className="flex-row flex-wrap items-center justify-between gap-2">
             {booking.liveStatusLabel ? (
               <StatusBadge label={booking.liveStatusLabel} tone="success" />
@@ -127,7 +159,7 @@ export default function BookingDetailScreen() {
           <PaymentStatusChip status={booking.paymentStatus} />
         </View>
 
-        <View className="gap-4 rounded-lg border border-border bg-surface p-5">
+        <View className="gap-4 rounded-2xl border-2 border-border bg-surface p-5">
           <AppText variant="subtitle">{copy("bookingStatus")}</AppText>
           <BookingTimeline steps={booking.timeline} />
         </View>
@@ -164,9 +196,19 @@ export default function BookingDetailScreen() {
           </AppText>
         </View>
 
+        {booking.status === "pending" ? (
+          <Button
+            title="Cancel request"
+            variant="outline"
+            size="lg"
+            loading={cancelling}
+            onPress={cancelRequest}
+          />
+        ) : null}
         {booking.driverName ? (
           <Button
             title={`${copy("callDriver")} (${booking.driverName.split(" ")[0]})`}
+            size="lg"
             onPress={callDriver}
           />
         ) : null}

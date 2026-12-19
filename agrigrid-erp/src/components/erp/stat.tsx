@@ -86,7 +86,7 @@ export function StatStrip({ children, className, scroll }: StatStripProps) {
   return (
     <div
       className={cn(
-        "flex min-w-0 max-w-full items-stretch gap-2.5 rounded-xl border border-border/60 bg-canvas p-2.5 shadow-soft md:gap-3 md:p-3",
+        "flex min-w-0 max-w-full items-stretch gap-2 rounded-xl border border-border/60 bg-canvas p-2 shadow-soft md:gap-2.5 md:p-2.5",
         scroll
           ? "erp-scroll-x flex-nowrap [&>*]:min-w-[8.5rem] [&>*]:shrink-0 [&>*]:flex-none"
           : "flex-wrap",

@@ -34,7 +34,7 @@ export default function OperatorCompensationPage() {
         crumbs={[{ label: "Finance" }, { label: "Operator compensation" }]}
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         {approvedOperators.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs">
             <span className="font-medium text-muted-foreground">Ready for payout:</span>

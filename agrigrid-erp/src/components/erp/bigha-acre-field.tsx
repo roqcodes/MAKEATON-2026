@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 type BighaAcreFieldProps = {
   factor: number;
-  factorLabel?: string;
   defaultBigha?: number;
   onBighaChange: (bigha: number | null, acres: number | null) => void;
   disabled?: boolean;
@@ -17,7 +16,6 @@ type BighaAcreFieldProps = {
 
 export function BighaAcreField({
   factor,
-  factorLabel,
   defaultBigha,
   onBighaChange,
   disabled,
@@ -54,12 +52,9 @@ export function BighaAcreField({
           className="tabular-nums"
           onChange={(e) => handleChange(e.target.value)}
         />
-        <span className="text-xs text-muted-foreground">
-          Factor {factor} ac/bigha{factorLabel ? ` · ${factorLabel}` : ""}
-        </span>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label>Canonical acres (dispatch)</Label>
+        <Label>Acres</Label>
         <div
           className={cn(
             "flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium tabular-nums",

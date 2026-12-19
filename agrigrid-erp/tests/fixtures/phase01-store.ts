@@ -1,7 +1,7 @@
 import {
   createInitialPhase01State,
   type Phase01DemoState,
-} from "@/lib/dev/phase01-seed";
+} from "./phase01-seed";
 
 const globalKey = "__AGRIGRID_PHASE01_DEMO__";
 

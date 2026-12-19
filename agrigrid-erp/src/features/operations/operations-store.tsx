@@ -1,21 +1,23 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createInitialOperationsState } from "@/lib/dev/operations-data";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import type { OperationsState } from "@/lib/domain/operations";
+import type { ServiceResult } from "@/lib/services/interfaces";
 import {
-  completeWorkOrder as completeWorkOrderSvc,
-  markFollowUpBooked as markFollowUpBookedSvc,
-  pauseWorkOrder as pauseWorkOrderSvc,
-  recordFarmerConfirmation as recordFarmerConfirmationSvc,
-  recordFuel as recordFuelSvc,
-  recordJobMeasurement as recordJobMeasurementSvc,
-  recordMeterReading as recordMeterReadingSvc,
-  resolveDispute as resolveDisputeSvc,
-  startWorkOrder as startWorkOrderSvc,
-} from "@/lib/services/operations-service";
+  completeWorkOrderRecord,
+  confirmFarmerRecord,
+  markFollowUpRecord,
+  pauseWorkOrderRecord,
+  recordFuelRecord,
+  recordMeasurementRecord,
+  recordMeterRecord,
+  resolveDisputeRecord,
+  startWorkOrderRecord,
+} from "@/lib/server/workspace-mutate";
 import type {
   FarmerConfirmationInput,
   FuelEntryInput,
@@ -25,91 +27,53 @@ import type {
 
 type OperationsContextValue = {
   state: OperationsState;
-  startWorkOrder: (workOrderId: string, meterStart?: number) => boolean;
-  pauseWorkOrder: (workOrderId: string, reason: "rain" | "breakdown" | "operator_wait") => boolean;
-  recordMeterReading: (input: MeterReadingInput) => boolean;
-  recordJobMeasurement: (input: JobMeasurementInput) => boolean;
-  resolveDispute: (workOrderId: string, agreedAcres: number) => boolean;
-  recordFuel: (input: FuelEntryInput) => boolean;
-  recordFarmerConfirmation: (input: FarmerConfirmationInput) => boolean;
-  completeWorkOrder: (workOrderId: string) => boolean;
-  markFollowUpBooked: (followUpId: string) => boolean;
+  startWorkOrder: (workOrderId: string, meterStart?: number) => Promise<boolean>;
+  pauseWorkOrder: (workOrderId: string, reason: "rain" | "breakdown" | "operator_wait") => Promise<boolean>;
+  recordMeterReading: (input: MeterReadingInput) => Promise<boolean>;
+  recordJobMeasurement: (input: JobMeasurementInput) => Promise<boolean>;
+  resolveDispute: (workOrderId: string, agreedAcres: number) => Promise<boolean>;
+  recordFuel: (input: FuelEntryInput) => Promise<boolean>;
+  recordFarmerConfirmation: (input: FarmerConfirmationInput) => Promise<boolean>;
+  completeWorkOrder: (workOrderId: string) => Promise<boolean>;
+  markFollowUpBooked: (followUpId: string) => Promise<boolean>;
 };
 
 const OperationsContext = React.createContext<OperationsContextValue | null>(null);
 
 export function OperationsProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<OperationsState>(() =>
-    createInitialOperationsState(),
-  );
+  const initial = useWorkspace().operations;
+  const router = useRouter();
+  const [state, setState] = React.useState(initial);
+  React.useEffect(() => setState(initial), [initial]);
 
-  const apply = React.useCallback(
-    <T,>(
-      res:
-        | { ok: true; data: { state: OperationsState; result: T } }
-        | { ok: false; error: { code: string; message: string } },
-      onSuccess: (result: T) => void,
-    ): boolean => {
+  const persist = React.useCallback(
+    async (pending: Promise<ServiceResult<unknown>>, success: string) => {
+      const res = await pending;
       if (!res.ok) {
         toast.error(res.error.message);
         return false;
       }
-      setState(res.data.state);
-      onSuccess(res.data.result);
+      toast.success(success);
+      router.refresh();
       return true;
     },
-    [],
+    [router],
   );
 
   const value = React.useMemo<OperationsContextValue>(
     () => ({
       state,
-      startWorkOrder: (id, start) =>
-        apply(startWorkOrderSvc(state, id, start), () => {
-          toast.success("Work order started.");
-        }),
-      pauseWorkOrder: (id, reason) =>
-        apply(pauseWorkOrderSvc(state, id, reason), () => {
-          toast.warning(`Work order paused (${reason}).`);
-        }),
-      recordMeterReading: (input) =>
-        apply(recordMeterReadingSvc(state, input), () => {
-          toast.success(`Recorded ${input.readingType} meter: ${input.engineHours} hrs.`);
-        }),
-      recordJobMeasurement: (input) =>
-        apply(recordJobMeasurementSvc(state, input), ({ disputed }) => {
-          if (disputed) {
-            toast.warning("Disputed acreage flagged — auto-billing blocked.");
-          } else {
-            toast.success(`Recorded ${input.areaAcres} acres.`);
-          }
-        }),
-      resolveDispute: (id, acres) =>
-        apply(resolveDisputeSvc(state, id, acres), () => {
-          toast.success(`Dispute resolved at ${acres} acres.`);
-        }),
-      recordFuel: (input) =>
-        apply(recordFuelSvc(state, input), ({ costInr }) => {
-          toast.success(`Diesel logged (${input.liters} L · ₹${costInr}).`);
-        }),
-      recordFarmerConfirmation: (input) =>
-        apply(recordFarmerConfirmationSvc(state, input), () => {
-          toast.success(`Farmer confirmation captured (${input.method.toUpperCase()}).`);
-        }),
-      completeWorkOrder: (id) =>
-        apply(completeWorkOrderSvc(state, id), ({ followUpCreated }) => {
-          toast.success(
-            followUpCreated
-              ? "Completed! Straw reaper follow-up suggested."
-              : "Work order completed — ready for Phase 05 billing.",
-          );
-        }),
-      markFollowUpBooked: (id) =>
-        apply(markFollowUpBookedSvc(state, id), () => {
-          toast.success("Straw reaper follow-up marked booked.");
-        }),
+      startWorkOrder: (id, start) => persist(startWorkOrderRecord(id, start), "Work order started."),
+      pauseWorkOrder: (id, reason) => persist(pauseWorkOrderRecord(id, reason), "Work order paused."),
+      recordMeterReading: (input) => persist(recordMeterRecord(input), "Meter reading saved."),
+      recordJobMeasurement: (input) => persist(recordMeasurementRecord(input), "Acreage saved."),
+      resolveDispute: (id, acres) => persist(resolveDisputeRecord(id, acres), "Dispute resolved."),
+      recordFuel: (input) => persist(recordFuelRecord(input), "Fuel saved."),
+      recordFarmerConfirmation: (input) => persist(confirmFarmerRecord(input), "Farmer confirmation saved."),
+      completeWorkOrder: (id) => persist(completeWorkOrderRecord(id), "Job completed and draft invoice created."),
+      markFollowUpBooked: (id) => persist(markFollowUpRecord(id), "Follow-up marked booked."),
     }),
-    [state, apply],
+    [state, persist],
   );
 
   return <OperationsContext.Provider value={value}>{children}</OperationsContext.Provider>;

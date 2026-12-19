@@ -1,74 +1,104 @@
 import { useState } from "react";
-import { View, Pressable } from "react-native";
-import { AppScrollView } from "@/components/ui/AppScrollView";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText, Button, IconButton, Input } from "@/components/ui";
-import { ScreenRoot } from "@/components/layout/ScreenRoot";
+import { Sprout } from "lucide-react-native";
+import { Input, Button, AppText, Banner, ChoiceChip } from "@/components/ui";
+import { KeyboardFormLayout } from "@/components/layout/KeyboardFormLayout";
 import { useCopy } from "@/hooks/useCopy";
-import { useFarmStore } from "@/stores/useFarmStore";
-import { soybeanKharifStages } from "@/data/seed/lifecycle";
-import { cn } from "@/lib/utils";
+import { useFields } from "@/hooks/useFields";
+import { createCropSeasonInErp } from "@/lib/api/seasons-live";
+import { colors } from "@/constants/theme";
+
+const seasonKinds = ["Kharif", "Rabi", "Zaid"];
+const crops = ["Soybean", "Wheat", "Cotton", "Maize"];
 
 export default function NewCropSeasonScreen() {
   const router = useRouter();
   const copy = useCopy();
-  const insets = useSafeAreaInsets();
-  const fields = useFarmStore((s) => s.fields);
-  const addSeason = useFarmStore((s) => s.addSeason);
-
+  const { fields } = useFields();
   const [fieldId, setFieldId] = useState(fields[0]?.id ?? "");
-  const [title, setTitle] = useState("Kharif plan");
+  const [seasonKind, setSeasonKind] = useState("Kharif");
   const [crop, setCrop] = useState("Soybean");
-  const [season, setSeason] = useState("Kharif 2026");
+  const [title, setTitle] = useState(`${seasonKind} plan`);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const save = () => {
-    if (!fieldId || !title.trim()) return;
-    addSeason({
+  const save = async () => {
+    if (!fieldId) {
+      setError("Select a field first");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const year = new Date().getFullYear();
+    const result = await createCropSeasonInErp({
       fieldId,
-      title: title.trim(),
-      crop: crop.trim(),
-      season: season.trim(),
-      stages: soybeanKharifStages,
+      title: title.trim() || `${crop} ${seasonKind}`,
+      crop,
+      seasonLabel: `${seasonKind} ${year}`,
     });
-    router.back();
+    setSaving(false);
+    if (!result.seasonId) {
+      setError(result.error ?? "Could not create season");
+      return;
+    }
+    router.replace(`/crops/${result.seasonId}`);
   };
 
   return (
-    <ScreenRoot className="bg-background">
-      <View className="flex-row items-center gap-3 px-5 pb-3 pt-2">
-        <IconButton icon={ArrowLeft} variant="default" accessibilityLabel="Back" onPress={() => router.back()} />
-        <AppText variant="label">{copy("newSeason")}</AppText>
+    <KeyboardFormLayout
+      footer={<Button title={copy("saveSeason")} size="lg" loading={saving} onPress={save} />}
+    >
+      <View className="mb-4 h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
+        <Sprout size={26} color={colors.primary} />
       </View>
-      <AppScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 }}>
-        <AppText variant="label" className="mb-2">
-          {copy("linkedField")}
-        </AppText>
-        <View className="mb-4 flex-row flex-wrap gap-2">
-          {fields.map((f) => {
-            const selected = fieldId === f.id;
-            return (
-              <Pressable
-                key={f.id}
-                onPress={() => setFieldId(f.id)}
-                className={cn(
-                  "rounded-full border px-4 py-2",
-                  selected ? "border-primary bg-primary/10" : "border-border bg-surface",
-                )}
-              >
-                <AppText variant="label" className={selected ? "text-primary" : undefined}>
-                  {f.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Input label={copy("seasonTitle")} value={title} onChangeText={setTitle} />
-        <Input className="mt-4" label={copy("cropName")} value={crop} onChangeText={setCrop} />
-        <Input className="mt-4" label="Season" value={season} onChangeText={setSeason} />
-        <Button title={copy("saveSeason")} className="mt-6" onPress={save} />
-      </AppScrollView>
-    </ScreenRoot>
+      <AppText variant="title">{copy("newSeason")}</AppText>
+      <AppText variant="body" muted className="mb-4 mt-1">
+        Link a field and crop cycle.
+      </AppText>
+
+      <AppText variant="label" className="mb-2">
+        {copy("linkedField")}
+      </AppText>
+      <View className="mb-4 flex-row flex-wrap gap-2">
+        {fields.map((f) => (
+          <ChoiceChip
+            key={f.id}
+            label={f.label}
+            selected={fieldId === f.id}
+            onPress={() => setFieldId(f.id)}
+          />
+        ))}
+      </View>
+
+      <AppText variant="label" className="mb-2">
+        Season
+      </AppText>
+      <View className="mb-4 flex-row flex-wrap gap-2">
+        {seasonKinds.map((k) => (
+          <ChoiceChip
+            key={k}
+            label={k}
+            selected={seasonKind === k}
+            onPress={() => {
+              setSeasonKind(k);
+              setTitle(`${k} plan`);
+            }}
+          />
+        ))}
+      </View>
+
+      <AppText variant="label" className="mb-2">
+        {copy("cropName")}
+      </AppText>
+      <View className="mb-4 flex-row flex-wrap gap-2">
+        {crops.map((c) => (
+          <ChoiceChip key={c} label={c} selected={crop === c} onPress={() => setCrop(c)} />
+        ))}
+      </View>
+
+      <Input label={copy("seasonTitle")} value={title} onChangeText={setTitle} />
+      {error ? <Banner title="Could not save" message={error} className="mt-4" /> : null}
+    </KeyboardFormLayout>
   );
 }

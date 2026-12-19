@@ -47,14 +47,14 @@ export default function InvoicesPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Invoices"
-        description="Consolidated farmer statements and zero-rated (0% GST) farm hire invoices with immutable tax snapshots."
+        description="Farmer invoices and consolidated statements."
         crumbs={[
           { label: "Finance" },
           { label: "Invoices" },
         ]}
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <StatStrip>
           <Stat compact icon={FileText} label="Total billed" value={formatPaise(totalBilled)} />
           <Stat compact icon={Banknote} tone="success" label="Collected" value={formatPaise(totalCollected)} />

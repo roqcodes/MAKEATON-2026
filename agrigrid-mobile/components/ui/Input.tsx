@@ -26,14 +26,14 @@ export function Input({
       <TextInput
         placeholderTextColor="#5C6B63"
         className={cn(
-          "min-h-12 rounded-xl border border-border bg-surface px-4 font-sans text-base text-foreground",
+          "min-h-14 rounded-2xl border-2 border-border bg-surface px-4 font-sans text-base text-foreground",
           error && "border-danger",
           inputClassName,
         )}
         {...props}
       />
       {error ? (
-        <AppText variant="caption" className="mt-1 text-danger">
+        <AppText variant="caption" className="mt-1.5 text-danger">
           {error}
         </AppText>
       ) : null}

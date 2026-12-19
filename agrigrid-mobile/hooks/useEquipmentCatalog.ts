@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import type { CatalogItem } from "@/data/seed/catalog";
-import { seedCatalog } from "@/data/seed/catalog";
+import type { CatalogItem } from "@/lib/types/catalog";
 import { fetchEquipmentCatalog } from "@/lib/api/catalog";
 
 export function useEquipmentCatalog() {
-  const [items, setItems] = useState<CatalogItem[]>(seedCatalog);
+  const [items, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [source, setSource] = useState<"live" | "seed">("seed");
+  const [source, setSource] = useState<"live" | "seed">("live");
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {

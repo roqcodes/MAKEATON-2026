@@ -44,9 +44,9 @@ export function ServicesAdminPage({ catalog: initial, groups, agreements }: Serv
     <>
       <PageHeader
         title="Service catalogue"
-        description="Rotavation, seed drill, combine, straw reaper, and tool rental SKUs with resource metadata for scheduling checks."
+        description="Services offered for hire and default rates."
         crumbs={[
-          { label: "Administration", href: "/admin/services" },
+          { label: "Settings", href: "/admin/settings" },
           { label: "Services" },
         ]}
         actions={
@@ -63,7 +63,7 @@ export function ServicesAdminPage({ catalog: initial, groups, agreements }: Serv
           </Button>
         }
       />
-      <div className="erp-page-body gap-4">
+      <div className="erp-page-body">
         <ErpTable>
             <Table>
               <TableHeader>
@@ -114,7 +114,7 @@ export function ServicesAdminPage({ catalog: initial, groups, agreements }: Serv
 
         <Card>
           <CardContent className="space-y-2 p-4">
-            <h3 className="text-sm font-medium">Hindi booking confirmation preview (Phase 02)</h3>
+            <h3 className="text-sm font-medium">Hindi booking confirmation preview</h3>
             <pre className="whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm leading-relaxed">
               {hiPreview}
             </pre>
@@ -136,7 +136,7 @@ export function ServicesAdminPage({ catalog: initial, groups, agreements }: Serv
 
         {groups.length > 0 ? (
           <p className="text-xs text-muted-foreground">
-            {agreements.length} group pricing agreement(s) on file — applied at quote time in Phase 02.
+            {agreements.length} group pricing agreement(s) on file — applied when quoting.
           </p>
         ) : null}
       </div>

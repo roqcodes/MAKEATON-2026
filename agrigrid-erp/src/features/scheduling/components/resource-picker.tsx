@@ -41,7 +41,7 @@ type ResourcePickerProps = {
   villages: OrchestrationVillage[];
   conflictMessage: string | null;
   onClearConflict: () => void;
-  onSubmit: (input: AllocateScheduleInput) => boolean;
+  onSubmit: (input: AllocateScheduleInput) => boolean | Promise<boolean>;
 };
 
 export function ResourcePicker({
@@ -89,9 +89,9 @@ export function ResourcePicker({
 
   const bufferSuggestion = suggestTravelBuffer(booking.villageId, villages);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = onSubmit({
+    const ok = await onSubmit({
       bookingId: booking.id,
       machineId,
       implementId: implementId === "none" ? undefined : implementId,

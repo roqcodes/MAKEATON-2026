@@ -1,6 +1,6 @@
 # AgriGrid — Implementation Progress
 
-_Last updated: Production UX architecture refactor (shell, archetypes, StatStrip/ErpTable propagation)._
+_Last updated: 19 Dec 2026 core ERP consolidation. Eight-domain navigation. Recorded bookings persist. Scheduling, execution, fleet, and finance session stores are still disconnected from those rows._
 
 Status legend: **Done** | **Partial** | **Scaffold** | **Planned** | **Deferred**
 

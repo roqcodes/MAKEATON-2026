@@ -8,7 +8,9 @@ import type {
   Village,
 } from "@/lib/domain/customers/types";
 import type { CommunicationRecord, Enquiry } from "@/lib/domain/enquiries/types";
-import { DHARTI_ORG_ID, DEFAULT_BIGHA_FACTOR } from "@/lib/data/runtime";
+import { DEFAULT_BIGHA_FACTOR } from "@/lib/data/runtime";
+
+const DHARTI_ORG_ID = "a1111111-1111-4111-8111-111111111111";
 
 const ts = "2025-12-18T10:00:00.000Z";
 

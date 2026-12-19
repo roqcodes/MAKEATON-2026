@@ -1,4 +1,4 @@
-import { createInitialFleetState } from "@/lib/dev/fleet-data";
+import { createInitialFleetState } from "./fleet-data";
 import { buildHindiBookingConfirmation } from "@/lib/domain/messages/hi";
 import type { OrchestrationState } from "@/lib/domain/orchestration";
 

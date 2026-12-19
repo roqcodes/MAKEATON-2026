@@ -1,10 +1,9 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
+import { Wrench } from "lucide-react";
 
-import { PageHeader } from "@/components/erp/page-header";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,10 +30,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { StatStrip } from "@/components/erp/stat";
-import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
+import { Stat, StatStrip } from "@/components/erp/stat";
+import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
+import { FleetPanel } from "@/features/fleet/components/fleet-panel";
+import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/fleet-tabs";
 import { MaintenanceDueTable } from "@/features/fleet/components/maintenance-due-table";
 import { useFleet } from "@/features/fleet/fleet-store";
 import {
@@ -62,10 +63,10 @@ export default function MaintenancePage() {
       .isDue;
   }).length;
 
-  const handleComplete = (e: React.FormEvent) => {
+  const handleComplete = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!target) return;
-    const ok = completeMaintenance({
+    const ok = await completeMaintenance({
       scheduleId: target.schedule.id,
       costInr: Number(costInr) || 0,
       sparePartId: sparePartId === "none" ? undefined : sparePartId,
@@ -80,51 +81,46 @@ export default function MaintenancePage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title="Maintenance"
-        description="Engine-hour-based maintenance schedules aligned with Phase 03 meter readings. Completing a service work order can optionally consume spare parts."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Fleet & assets" },
-          { label: "Maintenance" },
-        ]}
-      />
+    <FleetPageShell title="Maintenance">
+      <StatStrip>
+        <Stat compact icon={Wrench} label="Active schedules" value={String(state.maintenanceSchedules.length)} />
+        <Stat
+          compact
+          label="Due now"
+          value={String(dueCount)}
+          tone={dueCount > 0 ? "danger" : "success"}
+        />
+        <Stat compact label="Completed" value={String(state.maintenanceWorkOrders.length)} />
+      </StatStrip>
 
-      <div className="erp-page-body space-y-6">
-        <StatStrip>
-          <FleetStatusCard label="Active schedules" count={state.maintenanceSchedules.length} />
-          <FleetStatusCard label="Services due now" count={dueCount} tone={dueCount > 0 ? "danger" : "success"} />
-          <FleetStatusCard label="Completed services" count={state.maintenanceWorkOrders.length} />
-        </StatStrip>
+      <Tabs defaultValue="due" className="space-y-3">
+        <FleetTabsList>
+          <FleetTabTrigger value="due">Due ({state.maintenanceSchedules.length})</FleetTabTrigger>
+          <FleetTabTrigger value="history">History ({state.maintenanceWorkOrders.length})</FleetTabTrigger>
+        </FleetTabsList>
 
-        <Tabs defaultValue="due" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="due">Due & schedules ({state.maintenanceSchedules.length})</TabsTrigger>
-            <TabsTrigger value="history">
-              Completed history ({state.maintenanceWorkOrders.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="due">
+        <TabsContent value="due">
+          <FleetPanel flushBody>
             <MaintenanceDueTable
               schedules={state.maintenanceSchedules}
               machines={state.machines}
               onComplete={(schedule, machine) => setTarget({ schedule, machine })}
             />
-          </TabsContent>
+          </FleetPanel>
+        </TabsContent>
 
-          <TabsContent value="history">
+        <TabsContent value="history">
+          <FleetPanel title="Completed services" flushBody>
             <ErpTable>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>WO Ref</TableHead>
+                    <TableHead>WO ref</TableHead>
                     <TableHead>Machine</TableHead>
                     <TableHead>Task</TableHead>
-                    <TableHead className="text-right">Hours at service</TableHead>
+                    <TableHead className="text-right">Hours</TableHead>
                     <TableHead className="text-right">Cost</TableHead>
-                    <TableHead>Part used</TableHead>
+                    <TableHead>Part</TableHead>
                     <TableHead>Date</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -136,17 +132,11 @@ export default function MaintenancePage() {
                       : undefined;
                     return (
                       <TableRow key={wo.id}>
-                        <TableCell className="font-mono text-xs font-medium">
-                          {wo.workOrderRef}
-                        </TableCell>
+                        <TableCell className="font-mono text-xs font-medium">{wo.workOrderRef}</TableCell>
                         <TableCell>{m?.name ?? wo.machineId}</TableCell>
                         <TableCell>{wo.taskName}</TableCell>
-                        <TableCell className="tabular-nums text-right">
-                          {wo.engineHoursAtService} h
-                        </TableCell>
-                        <TableCell className="tabular-nums text-right">
-                          {formatInr(wo.costInr)}
-                        </TableCell>
+                        <TableCell className="tabular-nums text-right">{wo.engineHoursAtService} h</TableCell>
+                        <TableCell className="tabular-nums text-right">{formatInr(wo.costInr)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {p ? `${p.name} (×${wo.sparePartQty ?? 1})` : "—"}
                         </TableCell>
@@ -161,18 +151,19 @@ export default function MaintenancePage() {
                     );
                   })}
                 </TableBody>
-              </Table></ErpTable>
-          </TabsContent>
-        </Tabs>
-      </div>
+              </Table>
+            </ErpTable>
+          </FleetPanel>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={!!target} onOpenChange={(open) => !open && setTarget(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Complete Maintenance Work Order</DialogTitle>
+            <DialogTitle>Complete service</DialogTitle>
             <DialogDescription>
-              {target?.machine.name} — {target?.schedule.taskName} at{" "}
-              {target?.machine.engineHours} engine hours.
+              {target?.machine.name} — {target?.schedule.taskName} at {target?.machine.engineHours}{" "}
+              engine hours.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleComplete} className="grid gap-4 py-2">
@@ -190,16 +181,16 @@ export default function MaintenancePage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="grid gap-1.5 sm:col-span-2">
-                <Label htmlFor="mwo-part">Consume spare part (optional)</Label>
+                <Label htmlFor="mwo-part">Spare part (optional)</Label>
                 <Select value={sparePartId} onValueChange={(v) => v && setSparePartId(v)}>
                   <SelectTrigger id="mwo-part">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">No part consumed</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
                     {state.spareParts.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        {p.name} ({p.quantityOnHand} {p.unit} left)
+                        {p.name} ({p.quantityOnHand} {p.unit})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -219,7 +210,7 @@ export default function MaintenancePage() {
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="mwo-notes">Technician notes</Label>
+              <Label htmlFor="mwo-notes">Notes</Label>
               <Textarea
                 id="mwo-notes"
                 rows={2}
@@ -233,11 +224,13 @@ export default function MaintenancePage() {
               <Button type="button" variant="outline" onClick={() => setTarget(null)}>
                 Cancel
               </Button>
-              <Button type="submit">Complete & reset interval</Button>
+              <Button type="submit" variant="harvest">
+                Mark complete
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </FleetPageShell>
   );
 }

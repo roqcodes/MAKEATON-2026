@@ -70,10 +70,10 @@ export default function OperatorsPage() {
     );
   };
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (skills.length === 0) return;
-    const ok = addOperator({
+    const ok = await addOperator({
       displayName,
       phone,
       homeVillageId,
@@ -88,10 +88,10 @@ export default function OperatorsPage() {
     }
   };
 
-  const handleLeave = (e: React.FormEvent) => {
+  const handleLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!leaveTarget) return;
-    const ok = addOperatorLeave({
+    const ok = await addOperatorLeave({
       operatorId: leaveTarget.id,
       startsAt: new Date(leaveStart).toISOString(),
       endsAt: new Date(leaveEnd).toISOString(),
@@ -106,7 +106,7 @@ export default function OperatorsPage() {
         title="Operators"
         description="Operator roster, certification skills, unavailability/leave blocks, and upcoming assignment summaries."
         crumbs={[
-          { label: "Operations", href: "/overview" },
+          { label: "Workforce", href: "/operators" },
           { label: "Operators" },
         ]}
         actions={
@@ -117,7 +117,7 @@ export default function OperatorsPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <StatStrip>
           <Stat compact icon={Users} label="Active operators" value={String(state.operators.length)} />
           <Stat
@@ -291,9 +291,6 @@ export default function OperatorsPage() {
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Mark Unavailable ({leaveTarget?.displayName})</DialogTitle>
-            <DialogDescription>
-              Schedule conflict checks will block assigning this operator during this window.
-            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleLeave} className="grid gap-4 py-2">
             <div className="grid gap-1.5">

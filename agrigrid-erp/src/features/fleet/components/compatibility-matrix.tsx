@@ -2,9 +2,9 @@
 
 
 import { ErpTable } from "@/components/erp/erp-table";
-import { AlertTriangle, Check, Lock } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FleetPanel } from "@/features/fleet/components/fleet-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,16 +37,10 @@ export function CompatibilityMatrix({
   onToggle,
 }: CompatibilityMatrixProps) {
   return (
-    <div className="space-y-4">
-      <Alert className="border-warning/30 bg-warning/10">
-        <AlertTriangle className="size-4 text-warning-foreground" />
-        <AlertTitle className="text-sm font-medium">Compatibility Guard Active</AlertTitle>
-        <AlertDescription className="text-xs text-muted-foreground">
-          Combines and self-propelled straw reapers are hard-blocked from pairing with
-          tractor-mounted seed drills. Changes here immediately govern Phase 02 scheduling checks.
-        </AlertDescription>
-      </Alert>
-
+    <FleetPanel
+      title="Tractor ↔ implement pairing"
+      flushBody
+    >
       <ErpTable>
         <Table>
           <TableHeader>
@@ -119,7 +113,7 @@ export function CompatibilityMatrix({
               );
             })}
           </TableBody>
-        </Table></ErpTable>
-    </div>
+        </Table>      </ErpTable>
+    </FleetPanel>
   );
 }

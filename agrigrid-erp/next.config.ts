@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: turbopackRoot,
   },
+  async redirects() {
+    return [
+      { source: "/control-tower", destination: "/overview", permanent: false },
+      { source: "/intelligence", destination: "/overview", permanent: false },
+      { source: "/digital-twin", destination: "/overview", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [
       {

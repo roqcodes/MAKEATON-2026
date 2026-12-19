@@ -14,12 +14,12 @@ import { AppText, IconButton } from "@/components/ui";
 import { VoiceOrb } from "@/components/assistant/VoiceOrb";
 import { useAssistantStore } from "@/stores/useAssistantStore";
 import { useAppStore } from "@/stores/useAppStore";
-import { useFarmStore } from "@/stores/useFarmStore";
+import { useFields } from "@/hooks/useFields";
 import {
   getStaticPhase,
-  runDemoVoiceFlow,
+  runVoiceFlow,
   type AssistantPhase,
-} from "@/lib/assistant/demo-agent";
+} from "@/lib/assistant/voice-agent";
 import { assistantColors } from "@/constants/assistant-theme";
 import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { useCopy } from "@/hooks/useCopy";
@@ -32,7 +32,7 @@ export default function AssistantScreen() {
   const copy = useCopy();
   const language = useAppStore((s) => s.language);
   const profile = useAppStore((s) => s.profile);
-  const fields = useFarmStore((s) => s.fields);
+  const { fields } = useFields();
 
   const phase = useAssistantStore((s) => s.phase);
   const badge = useAssistantStore((s) => s.badge);
@@ -73,20 +73,19 @@ export default function AssistantScreen() {
   };
 
   const finishFlow = (userText?: string) => {
-    const result = runDemoVoiceFlow({ language, profile, fields }, userText);
-    setPresentation({
-      phase: result.phase,
-      badge: result.badge,
-      primary: result.primary,
-      secondary: result.secondary,
-      voiceDraft: result.bookingDraft ?? null,
+    void runVoiceFlow({ language, profile, fields }, userText).then((result) => {
+      setPresentation({
+        phase: result.phase,
+        badge: result.badge,
+        primary: result.primary,
+        secondary: result.secondary,
+        voiceDraft: result.bookingDraft ?? null,
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (result.phase === "prepared" && result.bookingDraft) {
+        timers.current.push(setTimeout(() => router.push("/assistant/summary"), 800));
+      }
     });
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (result.phase === "prepared" && result.bookingDraft) {
-      timers.current.push(
-        setTimeout(() => router.push("/assistant/summary"), 800),
-      );
-    }
   };
 
   const startListening = () => {
@@ -114,6 +113,7 @@ export default function AssistantScreen() {
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       className="flex-1"
+      keyboardVerticalOffset={0}
       style={{ backgroundColor: assistantColors.surface }}
     >
       <View className="flex-row items-center justify-between px-5 pb-2 pt-2">

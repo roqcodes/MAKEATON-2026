@@ -9,7 +9,7 @@ type CardProps = {
 
 export function Card({ children, className, onPress }: CardProps) {
   const shell = cn(
-    "rounded-2xl border border-border bg-surface p-4",
+    "rounded-2xl border border-border bg-surface p-5",
     className,
   );
 

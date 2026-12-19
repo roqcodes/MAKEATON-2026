@@ -1,11 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { ArrowRight, Hammer } from "lucide-react";
 
 import { ErpTable } from "@/components/erp/erp-table";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-
-import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,8 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
-import { StatStrip } from "@/components/erp/stat";
+import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
+import { FleetPanel } from "@/features/fleet/components/fleet-panel";
 import { useFleet } from "@/features/fleet/fleet-store";
 import { formatInr } from "@/lib/domain/fleet";
 
@@ -28,42 +27,39 @@ export default function ToolsPage() {
   const rentedUnits = totalUnits - availableUnits;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title="Small tools"
-        description="Inventory of sprayers and water pumps with live SKU availability, daily hire rates, and standard deposit amounts."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Fleet & assets" },
-          { label: "Small tools" },
-        ]}
-        actions={
-          <Button nativeButton={false} render={<Link href="/fleet/tool-rentals" />}>
-            Go to tool rentals
-            <ArrowRight className="ml-1.5 size-4" />
-          </Button>
-        }
-      />
+    <FleetPageShell
+      title="Small tools"
+      actions={
+        <Button variant="harvest" nativeButton={false} render={<Link href="/fleet/tool-rentals" />}>
+          Rentals
+          <ArrowRight className="ml-1.5 size-4" />
+        </Button>
+      }
+    >
+      <StatStrip>
+        <Stat compact icon={Hammer} label="Total units" value={String(totalUnits)} />
+        <Stat compact label="Available" value={String(availableUnits)} tone="success" />
+        <Stat
+          compact
+          label="Out on rental"
+          value={String(rentedUnits)}
+          tone={rentedUnits > 0 ? "warning" : "default"}
+        />
+      </StatStrip>
 
-      <div className="erp-page-body space-y-6">
-        <StatStrip>
-          <FleetStatusCard label="Total tool units" count={totalUnits} />
-          <FleetStatusCard label="Available now" count={availableUnits} tone="success" />
-          <FleetStatusCard label="Currently rented out" count={rentedUnits} tone={rentedUnits > 0 ? "warning" : "default"} />
-        </StatStrip>
-
+      <FleetPanel title="Tool catalogue" flushBody>
         <ErpTable>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>SKU</TableHead>
-                <TableHead>Tool name</TableHead>
+                <TableHead>Name</TableHead>
                 <TableHead>Category</TableHead>
-                <TableHead className="text-right">Qty total</TableHead>
-                <TableHead className="text-right">Qty available</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">Available</TableHead>
                 <TableHead className="text-right">Daily rate</TableHead>
                 <TableHead className="text-right">Deposit</TableHead>
-                <TableHead>Availability</TableHead>
+                <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -116,8 +112,9 @@ export default function ToolsPage() {
                 );
               })}
             </TableBody>
-          </Table></ErpTable>
-      </div>
-    </div>
+          </Table>
+        </ErpTable>
+      </FleetPanel>
+    </FleetPageShell>
   );
 }

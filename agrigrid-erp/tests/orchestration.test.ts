@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createInitialOrchestrationState } from "@/lib/dev/orchestration-data";
+import { createInitialOrchestrationState } from "./fixtures/orchestration-data";
 import {
   compareQueueOrder,
   computeQuoteWithGroupPricing,

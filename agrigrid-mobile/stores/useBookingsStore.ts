@@ -1,12 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { seedBookings } from "@/data/seed/bookings";
-import {
-  enrichBooking,
-  type FarmerBooking,
-  type NewBookingInput,
-} from "@/lib/booking-types";
+import { enrichBooking, type FarmerBooking, type NewBookingInput } from "@/lib/booking-types";
 
 /** @deprecated use FarmerBooking */
 export type StoredBooking = FarmerBooking;
@@ -22,7 +17,7 @@ type BookingsState = {
 export const useBookingsStore = create<BookingsState>()(
   persist(
     (set, get) => ({
-      bookings: seedBookings,
+      bookings: [],
       lastRefreshedAt: null,
       getBooking: (id) => get().bookings.find((b) => b.id === id),
       addBooking: (input) => {
@@ -44,7 +39,7 @@ export const useBookingsStore = create<BookingsState>()(
       },
     }),
     {
-      name: "agrigrid-bookings-v2",
+      name: "agrigrid-bookings-v3",
       storage: createJSONStorage(() => AsyncStorage),
       merge: (persisted, current) => {
         const p = persisted as Partial<BookingsState> | undefined;

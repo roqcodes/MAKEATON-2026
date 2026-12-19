@@ -3,10 +3,17 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AppLanguage } from "@/constants/i18n";
 
+export type FarmerAddress = {
+  line1: string;
+  stateIso: string;
+  stateName: string;
+  cityName: string;
+};
+
 export type FarmerProfile = {
   name: string;
   phone: string;
-  village: string;
+  address: FarmerAddress;
 };
 
 type AppState = {
@@ -44,17 +51,32 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "agrigrid-app",
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => AsyncStorage),
       migrate: (persisted, version) => {
-        const state = persisted as Partial<AppState> | undefined;
-        if (!state || version < 2) {
-          return {
-            ...state,
-            languageChosen: false,
+        const state = (persisted ?? {}) as Partial<AppState> & {
+          profile?: (FarmerProfile & { village?: string }) | null;
+        };
+        let next: Partial<AppState> = { ...state };
+        if (version < 2) {
+          next = { ...next, languageChosen: false };
+        }
+        if (version < 3 && next.profile && !("address" in next.profile)) {
+          const legacy = next.profile as { name: string; phone: string; village?: string };
+          const legacyVillage =
+            typeof legacy.village === "string" ? legacy.village.trim() : "";
+          next.profile = {
+            name: legacy.name,
+            phone: legacy.phone,
+            address: {
+              line1: legacyVillage,
+              stateIso: "",
+              stateName: "",
+              cityName: "",
+            },
           };
         }
-        return state as AppState;
+        return next as AppState;
       },
       partialize: (state) => ({
         onboardingCompleted: state.onboardingCompleted,

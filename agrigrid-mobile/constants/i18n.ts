@@ -31,6 +31,17 @@ export const copy = {
   nameLabel: { en: "Full name", hi: "पूरा नाम" },
   phoneLabel: { en: "Mobile number", hi: "मोबाइल नंबर" },
   villageLabel: { en: "Village", hi: "गाँव" },
+  addressLabel: { en: "Address", hi: "पता" },
+  addressPlaceholder: {
+    en: "House no., street, locality",
+    hi: "मकान नं., गली, इलाका",
+  },
+  stateLabel: { en: "State", hi: "राज्य" },
+  cityLabel: { en: "City", hi: "शहर" },
+  statePlaceholder: { en: "Search and select state", hi: "राज्य खोजें और चुनें" },
+  cityPlaceholder: { en: "Search and select city", hi: "शहर खोजें और चुनें" },
+  searchState: { en: "Search states…", hi: "राज्य खोजें…" },
+  searchCity: { en: "Search cities…", hi: "शहर खोजें…" },
   finish: { en: "Go to home", hi: "होम पर जाएँ" },
   greeting: { en: "Good day", hi: "नमस्ते" },
   quickActions: { en: "Quick actions", hi: "त्वरित कार्य" },
@@ -50,7 +61,22 @@ export const copy = {
   phoneError: { en: "Enter a valid 10-digit mobile number", hi: "वैध 10 अंकों का मोबाइल नंबर दर्ज करें" },
   nameError: { en: "Name is required", hi: "नाम आवश्यक है" },
   villageError: { en: "Village is required", hi: "गाँव आवश्यक है" },
+  addressError: { en: "Address is required", hi: "पता आवश्यक है" },
+  stateError: { en: "Select your state", hi: "अपना राज्य चुनें" },
+  cityError: { en: "Select your city", hi: "अपना शहर चुनें" },
   rentMachine: { en: "Rent a machine", hi: "मशीन किराए पर लें" },
+  rentMachineSubtitle: {
+    en: "Browse tractors, drills, and harvesters from your yard.",
+    hi: "अपने यार्ड से ट्रैक्टर, ड्रिल और हार्वेस्टर देखें।",
+  },
+  bookingsTabSubtitle: {
+    en: "Track rental requests and work status.",
+    hi: "किराए के अनुरोध और कार्य स्थिति देखें।",
+  },
+  emptyInvoicesDescription: {
+    en: "Invoices appear here after the yard confirms your bookings.",
+    hi: "यार्ड द्वारा पुष्टि के बाद चालान यहाँ दिखेंगे।",
+  },
   searchEquipment: {
     en: "Search tractor, drill, harvester...",
     hi: "ट्रैक्टर, ड्रिल, हार्वेस्टर खोजें...",
@@ -232,6 +258,7 @@ export const copy = {
   accountLanguage: { en: "Language", hi: "भाषा" },
   accountPhone: { en: "Mobile", hi: "मोबाइल" },
   accountVillage: { en: "Village", hi: "गाँव" },
+  accountAddress: { en: "Address", hi: "पता" },
   authSeedHint: {
     en: "Demo farmers in ERP seed: 9826012345, 9826023456, 9826034567.",
     hi: "ERP सीड डेमो: 9826012345, 9826023456, 9826034567।",

@@ -1,23 +1,25 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createInitialFinanceState } from "@/lib/dev/finance-data";
-import { formatPaise, type FinanceState } from "@/lib/domain/finance";
+import { useWorkspace } from "@/features/workspace/workspace-context";
+import type { FinanceState } from "@/lib/domain/finance";
+import type { ServiceResult } from "@/lib/services/interfaces";
 import {
-  addExpense as addExpenseSvc,
-  advanceSubsidyStatus as advanceSubsidyStatusSvc,
-  approveTimeEntry as approveTimeEntrySvc,
-  createOperatorPayout as createOperatorPayoutSvc,
-  markTimeEntriesPaid as markTimeEntriesPaidSvc,
-  issueInvoice as issueInvoiceSvc,
-  recordDeferredPromise as recordDeferredPromiseSvc,
-  recordLoanPayment as recordLoanPaymentSvc,
-  recordPayment as recordPaymentSvc,
-  settleDeposit as settleDepositSvc,
-  upsertRateCard as upsertRateCardSvc,
-} from "@/lib/services/finance-service";
+  addExpenseRecord,
+  advanceSubsidyRecord,
+  approveTimeEntryRecord,
+  createOperatorPayoutRecord,
+  issueInvoiceRecord,
+  markTimeEntriesPaidRecord,
+  recordDeferredPromiseRecord,
+  recordLoanPaymentRecord,
+  recordPaymentRecord,
+  settleDepositRecord,
+  upsertRateCardRecord,
+} from "@/lib/server/workspace-mutate";
 import type {
   AddExpenseInput,
   DeferredPromiseInput,
@@ -28,111 +30,60 @@ import type {
 
 type FinanceContextValue = {
   state: FinanceState;
-  /** Replace in-memory finance state (payroll closure, tests). */
   syncFinanceState: (next: FinanceState) => void;
-  issueInvoice: (invoiceId: string, managerOverride?: boolean) => boolean;
-  recordPayment: (input: RecordPaymentInput) => boolean;
-  recordDeferredPromise: (input: DeferredPromiseInput) => boolean;
-  settleDeposit: (input: SettleDepositInput) => boolean;
-  upsertRateCard: (input: UpsertRateCardInput) => boolean;
-  addExpense: (input: AddExpenseInput) => boolean;
-  approveTimeEntry: (entryId: string) => boolean;
-  markTimeEntriesPaidBatch: (entryIds: string[]) => boolean;
-  createOperatorPayout: (operatorName: string) => boolean;
-  recordLoanPayment: (loanId: string, installmentId: string) => boolean;
-  advanceSubsidyStatus: (subsidyId: string) => boolean;
+  issueInvoice: (invoiceId: string, managerOverride?: boolean) => Promise<boolean>;
+  recordPayment: (input: RecordPaymentInput) => Promise<boolean>;
+  recordDeferredPromise: (input: DeferredPromiseInput) => Promise<boolean>;
+  settleDeposit: (input: SettleDepositInput) => Promise<boolean>;
+  upsertRateCard: (input: UpsertRateCardInput) => Promise<boolean>;
+  addExpense: (input: AddExpenseInput) => Promise<boolean>;
+  approveTimeEntry: (entryId: string) => Promise<boolean>;
+  markTimeEntriesPaidBatch: (entryIds: string[]) => Promise<boolean>;
+  createOperatorPayout: (operatorName: string) => Promise<boolean>;
+  recordLoanPayment: (loanId: string, installmentId: string) => Promise<boolean>;
+  advanceSubsidyStatus: (subsidyId: string) => Promise<boolean>;
 };
 
 const FinanceContext = React.createContext<FinanceContextValue | null>(null);
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<FinanceState>(() => createInitialFinanceState());
+  const initial = useWorkspace().finance;
+  const router = useRouter();
+  const [state, setState] = React.useState(initial);
+  React.useEffect(() => setState(initial), [initial]);
 
-  const apply = React.useCallback(
-    <T,>(
-      res:
-        | { ok: true; data: { state: FinanceState; result: T } }
-        | { ok: false; error: { code: string; message: string } },
-      onSuccess: (result: T) => void,
-    ): boolean => {
+  const persist = React.useCallback(
+    async (pending: Promise<ServiceResult<unknown>>, success: string) => {
+      const res = await pending;
       if (!res.ok) {
         toast.error(res.error.message);
         return false;
       }
-      setState(res.data.state);
-      onSuccess(res.data.result);
+      toast.success(success);
+      router.refresh();
       return true;
     },
-    [],
+    [router],
   );
 
   const value = React.useMemo<FinanceContextValue>(
     () => ({
       state,
       syncFinanceState: setState,
-      issueInvoice: (id, override) =>
-        apply(issueInvoiceSvc(state, id, override), ({ invoiceNo }) => {
-          toast.success(`Issued ${invoiceNo} (0% GST tax snapshot locked).`);
-        }),
-      recordPayment: (input) =>
-        apply(recordPaymentSvc(state, input), ({ status, overpaymentCreditPaise }) => {
-          toast.success(
-            `Payment allocated → invoice ${status.replace("_", " ")}${
-              overpaymentCreditPaise > 0
-                ? ` (${formatPaise(overpaymentCreditPaise)} credit logged)`
-                : ""
-            }.`,
-          );
-        }),
-      recordDeferredPromise: (input) =>
-        apply(recordDeferredPromiseSvc(state, input), () => {
-          toast.success("Deferred harvest promise recorded.");
-        }),
-      settleDeposit: (input) =>
-        apply(settleDepositSvc(state, input), ({ refundPaise, customerBalanceDuePaise }) => {
-          if (customerBalanceDuePaise > 0) {
-            toast.warning(
-              `Deposit exhausted — ${formatPaise(customerBalanceDuePaise)} customer balance due.`,
-            );
-          } else {
-            toast.success(`Deposit settled — refund ${formatPaise(refundPaise)}.`);
-          }
-        }),
-      upsertRateCard: (input) =>
-        apply(upsertRateCardSvc(state, input), ({ sku }) => {
-          toast.success(`Rate card ${sku} saved.`);
-        }),
-      addExpense: (input) =>
-        apply(addExpenseSvc(state, input), () => {
-          toast.success("Expense recorded.");
-        }),
-      approveTimeEntry: (id) =>
-        apply(approveTimeEntrySvc(state, id), () => {
-          toast.success("Time entry approved.");
-        }),
-      markTimeEntriesPaidBatch: (entryIds) => {
-        const res = markTimeEntriesPaidSvc(state, entryIds);
-        if (!res.ok) {
-          toast.error(res.error.message);
-          return false;
-        }
-        setState(res.data);
-        return true;
-      },
-      createOperatorPayout: (name) =>
-        apply(createOperatorPayoutSvc(state, name), ({ batchRef, amountPaise }) => {
-          toast.success(`Payout ${batchRef} created for ${formatPaise(amountPaise)}.`);
-        }),
-      recordLoanPayment: (loanId, instId) =>
-        apply(recordLoanPaymentSvc(state, loanId, instId), () => {
-          toast.success("EMI installment marked paid.");
-        }),
-      advanceSubsidyStatus: (subId) =>
-        apply(advanceSubsidyStatusSvc(state, subId), ({ status }) => {
-          toast.success(`Subsidy claim updated to ${status}.`);
-        }),
+      issueInvoice: (id, override) => persist(issueInvoiceRecord(id, override), "Invoice issued."),
+      recordPayment: (input) => persist(recordPaymentRecord(input), "Payment recorded."),
+      recordDeferredPromise: (input) => persist(recordDeferredPromiseRecord(input), "Harvest promise saved."),
+      settleDeposit: (input) => persist(settleDepositRecord(input), "Deposit settled."),
+      upsertRateCard: (input) => persist(upsertRateCardRecord(input), "Rate card saved."),
+      addExpense: (input) => persist(addExpenseRecord(input), "Expense saved."),
+      approveTimeEntry: (id) => persist(approveTimeEntryRecord(id), "Time entry approved."),
+      markTimeEntriesPaidBatch: (ids) => persist(markTimeEntriesPaidRecord(ids), "Time entries marked paid."),
+      createOperatorPayout: (name) => persist(createOperatorPayoutRecord(name), "Operator payout saved."),
+      recordLoanPayment: (_loanId, installmentId) =>
+        persist(recordLoanPaymentRecord(installmentId), "EMI marked paid."),
+      advanceSubsidyStatus: (id) => persist(advanceSubsidyRecord(id), "Subsidy status updated."),
     }),
-    [state, apply],
+    [state, persist],
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

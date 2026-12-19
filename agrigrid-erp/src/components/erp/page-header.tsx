@@ -24,7 +24,7 @@ export function PageHeader({ title, actions, className, meta }: PageHeaderProps)
   return (
     <div
       className={cn(
-        "flex min-w-0 shrink-0 flex-col gap-3 overflow-hidden border-b border-border/60 bg-canvas px-4 py-4 md:flex-row md:items-end md:justify-between md:px-6 md:py-5",
+        "flex min-w-0 shrink-0 flex-col gap-2 overflow-hidden border-b border-border/60 bg-canvas px-4 py-3 md:flex-row md:items-end md:justify-between md:px-5 md:py-3.5",
         className,
       )}
     >
@@ -32,7 +32,7 @@ export function PageHeader({ title, actions, className, meta }: PageHeaderProps)
         <h1 className="truncate font-display text-2xl font-semibold tracking-tight text-foreground md:text-[1.65rem]">
           {title}
         </h1>
-        {meta ? <div className="mt-2">{meta}</div> : null}
+        {meta ? <div className="mt-1.5">{meta}</div> : null}
       </div>
       {actions ? (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>

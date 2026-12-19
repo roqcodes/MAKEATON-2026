@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, RefreshControl, View } from "react-native";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { AppScrollView } from "@/components/ui/AppScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenRoot } from "@/components/layout/ScreenRoot";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
 
 type ScreenProps = {
@@ -14,7 +16,16 @@ type ScreenProps = {
   refreshing?: boolean;
   onRefresh?: () => void;
   topInsetColor?: string;
+  staggerContent?: boolean;
 };
+
+function useTabBarPadding() {
+  try {
+    return useBottomTabBarHeight();
+  } catch {
+    return 0;
+  }
+}
 
 export function Screen({
   children,
@@ -25,8 +36,14 @@ export function Screen({
   refreshing,
   onRefresh,
   topInsetColor,
+  staggerContent = false,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const keyboardInset = useKeyboardInset();
+  const tabBarHeight = useTabBarPadding();
+
+  const scrollBottomPadding =
+    tabBarHeight + insets.bottom + (keyboardInset > 0 ? keyboardInset : 16);
 
   const body = scroll ? (
     <AppScrollView
@@ -36,7 +53,10 @@ export function Screen({
           <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} />
         ) : undefined
       }
-      contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+      contentContainerStyle={{
+        paddingBottom: scrollBottomPadding,
+        flexGrow: 1,
+      }}
       className={cn("flex-1", contentClassName)}
     >
       {children}
@@ -45,14 +65,27 @@ export function Screen({
     <View className={cn("flex-1", contentClassName)}>{children}</View>
   );
 
+  const paddedBody = (
+    <View className={cn("mx-auto w-full max-w-lg flex-1", padded && "px-5")}>{body}</View>
+  );
+
   return (
-    <ScreenRoot className={cn("bg-background", className)} topInsetColor={topInsetColor}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1"
-      >
-        <View className={cn("mx-auto w-full max-w-lg flex-1", padded && "px-5")}>{body}</View>
-      </KeyboardAvoidingView>
+    <ScreenRoot
+      className={cn("bg-background", className)}
+      topInsetColor={topInsetColor}
+      staggerContent={staggerContent}
+    >
+      {scroll ? (
+        paddedBody
+      ) : (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          className="flex-1"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+        >
+          {paddedBody}
+        </KeyboardAvoidingView>
+      )}
     </ScreenRoot>
   );
 }

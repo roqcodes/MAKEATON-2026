@@ -101,7 +101,7 @@ export function EnquiriesPage({
       <PageHeader
         title="Enquiries"
         description="Phone, missed calls, WhatsApp, and walk-ins. Link customers, log callbacks, convert to service requests for booking."
-        crumbs={[{ label: "Customers & demand", href: "/enquiries" }, { label: "Enquiries" }]}
+        crumbs={[{ label: "Bookings", href: "/bookings" }, { label: "Enquiries" }]}
         actions={
           <>
             <Button size="sm" variant="outline" onClick={logMissedCall}>
@@ -450,7 +450,7 @@ function ConvertDrawer({
       open={open}
       onOpenChange={onOpenChange}
       title="Convert to service request"
-      description="Creates a draft booking pipeline record for Phase 02 scheduling."
+      description="Creates a draft booking for scheduling."
       footer={
         <Button
           className="w-full"

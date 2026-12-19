@@ -1,4 +1,4 @@
-import type { CatalogItem } from "@/data/seed/catalog";
+import type { CatalogItem } from "@/lib/types/catalog";
 import type { BookingDraft } from "@/stores/useBookingDraftStore";
 
 export function estimateBookingTotal(
@@ -28,7 +28,9 @@ export function isDraftComplete(
       draft.fieldId &&
       draft.fieldLabel &&
       draft.preferredDateLabel &&
+      draft.preferredDateIso &&
       draft.preferredTime &&
+      draft.preferredTimeWindow &&
       draft.estimatedTotalInr,
   );
 }

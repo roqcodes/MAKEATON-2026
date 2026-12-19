@@ -1,5 +1,3 @@
-import { seedIds } from "./ids";
-
 export type StageStatus = "completed" | "booked" | "current" | "upcoming";
 
 export type CropStage = {
@@ -11,36 +9,30 @@ export type CropStage = {
   priceHint?: string;
 };
 
+/** Checklist template for a new season. Equipment links come from the live catalogue. */
 export const soybeanKharifStages: CropStage[] = [
   {
     id: "st-1",
-    title: "1. Land prep (Rotavator)",
-    subtitle: "Booked for 20 Jun",
-    status: "booked",
-    catalogEquipmentId: seedIds.catalog.tractorRotavator,
-    priceHint: "₹1000 / hr",
+    title: "1. Land prep",
+    subtitle: "Rotavator",
+    status: "upcoming",
   },
   {
     id: "st-2",
-    title: "2. Seed Drill Sowing",
-    subtitle: "23–26 Jun · ₹900 / acre",
-    status: "current",
-    catalogEquipmentId: seedIds.catalog.seedDrill,
-    priceHint: "₹900 / acre",
+    title: "2. Sowing",
+    subtitle: "Seed drill",
+    status: "upcoming",
   },
   {
     id: "st-3",
-    title: "3. Crop spray (Small Tools)",
-    subtitle: "Mid July · ₹300 / day",
+    title: "3. Crop spray",
+    subtitle: "Sprayer",
     status: "upcoming",
-    catalogEquipmentId: seedIds.catalog.smallTools,
   },
   {
     id: "st-4",
-    title: "4. Harvest (Combine)",
-    subtitle: "Early Oct · ₹2000 / acre",
+    title: "4. Harvest",
+    subtitle: "Combine",
     status: "upcoming",
-    catalogEquipmentId: seedIds.catalog.combine,
-    priceHint: "₹2000 / acre",
   },
 ];

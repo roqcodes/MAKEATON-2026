@@ -13,7 +13,7 @@ export function FilterRail({ title = "Filter", children, footer, className }: Fi
       <div className="shrink-0 border-b border-border/50 px-4 pb-3 pt-4">
         <h2 className="font-display text-sm font-semibold tracking-tight">{title}</h2>
       </div>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-4">{children}</div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-3">{children}</div>
       {footer ? (
         <div className="shrink-0 border-t border-border/60 px-4 py-3">{footer}</div>
       ) : null}

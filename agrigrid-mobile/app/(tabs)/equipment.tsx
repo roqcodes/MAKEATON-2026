@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { RefreshControl, View } from "react-native";
+import { View } from "react-native";
 import { Cog } from "lucide-react-native";
-import { Screen, AppText, EmptyState, LoadingSkeleton } from "@/components/ui";
-import { DemoModeBanner } from "@/components/system/DemoModeBanner";
+import { Screen, ScreenHeader, EmptyState, LoadingSkeleton, Banner } from "@/components/ui";
 import { EquipmentSearchBar } from "@/components/equipment/EquipmentSearchBar";
 import { CategoryChips } from "@/components/equipment/CategoryChips";
 import { EquipmentFeedCard } from "@/components/equipment/EquipmentFeedCard";
@@ -14,7 +13,7 @@ export default function EquipmentTabScreen() {
   const copy = useCopy();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<EquipmentCategory>("all");
-  const { items: catalog, loading, source, error, reload } = useEquipmentCatalog();
+  const { items: catalog, loading, error, reload } = useEquipmentCatalog();
   const [refreshing, setRefreshing] = useState(false);
 
   const items = useMemo(() => {
@@ -37,10 +36,9 @@ export default function EquipmentTabScreen() {
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={onRefresh}>
-      <AppText variant="title" className="mb-4 pt-1">
-        {copy("rentMachine")}
-      </AppText>
-      <DemoModeBanner catalogSource={source} apiError={error} />
+      <ScreenHeader icon={Cog} title={copy("rentMachine")} />
+
+      {error ? <Banner title="Could not load catalogue" message={error} className="mb-3" /> : null}
 
       <EquipmentSearchBar value={query} onChangeText={setQuery} />
 
@@ -51,7 +49,7 @@ export default function EquipmentTabScreen() {
       {loading ? (
         <LoadingSkeleton lines={6} />
       ) : items.length === 0 ? (
-        <EmptyState icon={Cog} title={copy("noResults")} />
+        <EmptyState icon={Cog} title={copy("noResults")} description={copy("rentMachineSubtitle")} fill />
       ) : (
         <View className="gap-5 pb-6">
           {items.map((item) => (

@@ -1,7 +1,5 @@
-import { Pressable } from "react-native";
 import { AppScrollView } from "@/components/ui/AppScrollView";
-import { AppText } from "@/components/ui";
-import { cn } from "@/lib/utils";
+import { ChoiceChip } from "@/components/ui";
 import {
   catalogCategories,
   type EquipmentCategory,
@@ -22,23 +20,15 @@ export function CategoryChips({ value, onChange }: CategoryChipsProps) {
         const selected = value === cat.key;
         const label = lang === "hi" ? cat.labelHi : cat.labelEn;
         return (
-          <Pressable
+          <ChoiceChip
             key={cat.key}
-            onPress={() => onChange(cat.key)}
+            label={label}
+            selected={selected}
+            tone="solid"
+            className="mr-2.5"
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            className={cn(
-              "mr-2 rounded-full px-4 py-2.5",
-              selected ? "bg-primary" : "border border-border bg-surface",
-            )}
-          >
-            <AppText
-              variant="label"
-              className={selected ? "text-primary-foreground" : "text-foreground"}
-            >
-              {label}
-            </AppText>
-          </Pressable>
+            onPress={() => onChange(cat.key)}
+          />
         );
       })}
     </AppScrollView>

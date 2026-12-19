@@ -82,8 +82,8 @@ export default function OnboardEmployeePage() {
     reader.readAsDataURL(file);
   };
 
-  const submit = () => {
-    const ok = onboardEmployee({
+  const submit = async () => {
+    const ok = await onboardEmployee({
       fullName,
       email,
       phone,
@@ -113,7 +113,7 @@ export default function OnboardEmployeePage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <div className="flex flex-wrap gap-2">
           {STEPS.map((label, idx) => (
             <button

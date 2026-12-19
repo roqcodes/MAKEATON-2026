@@ -5,11 +5,11 @@ import * as React from "react";
 import { Gauge, Grid3X3, List, Plus } from "lucide-react";
 
 import { AssetCard } from "@/components/erp/asset-card";
-import { FilterRail, FilterSection } from "@/components/erp/filter-rail";
+import { ErpTable } from "@/components/erp/erp-table";
+import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
 import { PageHeader } from "@/components/erp/page-header";
 import { SearchField } from "@/components/erp/search-field";
 import { SearchSelect } from "@/components/erp/search-select";
-import { SplitLayout } from "@/components/erp/split-layout";
 import { Workspace } from "@/components/erp/workspace";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,8 +36,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Stat, StatStrip } from "@/components/erp/stat";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { CompatibilityMatrix } from "@/features/fleet/components/compatibility-matrix";
+import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/fleet-tabs";
 import {
   AssetStatusBadge,
 } from "@/features/fleet/components/fleet-status-card";
@@ -66,6 +68,7 @@ export default function MachineryPage() {
   const [categoryFilter, setCategoryFilter] = React.useState<MachineCategory | "all">("all");
   const [statusFilter, setStatusFilter] = React.useState<AssetStatus | "all">("all");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [machinesTab, setMachinesTab] = React.useState("machines");
 
   const [name, setName] = React.useState("");
   const [category, setCategory] = React.useState<MachineCategory>("tractor");
@@ -90,13 +93,11 @@ export default function MachineryPage() {
     });
   }, [state.machines, categoryFilter, statusFilter, query]);
 
-  const selected = state.machines.find((m) => m.id === selectedId) ?? filteredMachines[0] ?? null;
+  const detailMachine = selectedId
+    ? state.machines.find((m) => m.id === selectedId) ?? null
+    : null;
 
-  React.useEffect(() => {
-    if (!selectedId && filteredMachines[0]) setSelectedId(filteredMachines[0].id);
-  }, [filteredMachines, selectedId]);
-
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = registerMachineSchema.safeParse({
       name,
@@ -112,7 +113,7 @@ export default function MachineryPage() {
       setFormError(parsed.error.issues[0]?.message ?? "Check machine details.");
       return;
     }
-    const ok = registerMachine(parsed.data);
+    const ok = await registerMachine(parsed.data);
     if (ok) {
       setName("");
       setRegistrationNo("");
@@ -123,57 +124,14 @@ export default function MachineryPage() {
     }
   };
 
-  const handleMeterSave = (e: React.FormEvent) => {
+  const handleMeterSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!meterTarget) return;
-    const ok = updateHourMeterSnapshot(meterTarget.id, Number(meterValue));
+    const ok = await updateHourMeterSnapshot(meterTarget.id, Number(meterValue));
     if (ok) setMeterTarget(null);
   };
 
-  const leftPane = (
-    <FilterRail title="Fleet">
-      <FilterSection label="Search">
-        <SearchField
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onClear={() => setQuery("")}
-          placeholder="Name or registration…"
-        />
-      </FilterSection>
-      <FilterSection label="Category">
-        <SearchSelect
-          value={categoryFilter}
-          onValueChange={(v) => setCategoryFilter(v as MachineCategory | "all")}
-          options={[
-            { value: "all", label: "All categories" },
-            ...machineCategories.map((c) => ({
-              value: c,
-              label: c.replace("_", " "),
-            })),
-          ]}
-        />
-      </FilterSection>
-      <FilterSection label="Status">
-        <SearchSelect
-          value={statusFilter}
-          onValueChange={(v) => setStatusFilter(v as AssetStatus | "all")}
-          options={[{ value: "all", label: "Any status" }, ...STATUS_OPTIONS]}
-        />
-      </FilterSection>
-    </FilterRail>
-  );
-
-  const detailPane = selected ? (
-    <MachineDetail
-      machine={selected}
-      onUpdateMeter={() => {
-        setMeterTarget(selected);
-        setMeterValue(String(selected.engineHours));
-      }}
-    />
-  ) : (
-    <p className="p-4 text-sm text-muted-foreground">Select a machine.</p>
-  );
+  const openDetail = (id: string) => setSelectedId(id);
 
   return (
     <Workspace>
@@ -187,95 +145,153 @@ export default function MachineryPage() {
         }
       />
 
-      <Tabs defaultValue="machines" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2 md:px-6">
-          <TabsList className="h-9 rounded-xl border border-border/60 bg-canvas p-1 shadow-soft">
-            <TabsTrigger value="machines" className="rounded-lg text-xs sm:text-sm">
-              Machines ({state.machines.length})
-            </TabsTrigger>
-            <TabsTrigger value="implements" className="rounded-lg text-xs sm:text-sm">
+      <div className="shrink-0 border-b border-border/60 px-4 py-2 md:px-5">
+        <StatStrip>
+          <Stat compact icon={Gauge} label="Machines" value={String(state.machines.length)} />
+          <Stat
+            compact
+            label="Available"
+            value={String(state.machines.filter((m) => m.status === "available").length)}
+            tone="success"
+          />
+          <Stat
+            compact
+            label="Down / service"
+            value={String(
+              state.machines.filter((m) =>
+                ["breakdown", "maintenance", "in_service"].includes(m.status),
+              ).length,
+            )}
+            tone={
+              state.machines.some((m) => m.status === "breakdown") ? "danger" : "default"
+            }
+          />
+          <Stat compact label="Implements" value={String(state.implements.length)} />
+        </StatStrip>
+      </div>
+
+      {machinesTab === "machines" ? (
+        <div className="shrink-0 border-b border-border/60 px-4 py-2 md:px-5">
+          <FilterBar title="Filters" className="border-0 bg-transparent p-0 shadow-none">
+            <FilterField label="Search" className="sm:min-w-[12rem] sm:flex-[1.4]">
+              <SearchField
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onClear={() => setQuery("")}
+                placeholder="Name or registration…"
+              />
+            </FilterField>
+            <FilterField label="Category">
+              <SearchSelect
+                value={categoryFilter}
+                onValueChange={(v) => setCategoryFilter(v as MachineCategory | "all")}
+                options={[
+                  { value: "all", label: "All categories" },
+                  ...machineCategories.map((c) => ({
+                    value: c,
+                    label: c.replace("_", " "),
+                  })),
+                ]}
+              />
+            </FilterField>
+            <FilterField label="Status">
+              <SearchSelect
+                value={statusFilter}
+                onValueChange={(v) => setStatusFilter(v as AssetStatus | "all")}
+                options={[{ value: "all", label: "Any status" }, ...STATUS_OPTIONS]}
+              />
+            </FilterField>
+            <FilterActions>
+              <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-background p-1">
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={view === "grid" ? "secondary" : "ghost"}
+                  aria-label="Grid view"
+                  onClick={() => setView("grid")}
+                >
+                  <Grid3X3 className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant={view === "table" ? "secondary" : "ghost"}
+                  aria-label="Table view"
+                  onClick={() => setView("table")}
+                >
+                  <List className="size-4" />
+                </Button>
+              </div>
+            </FilterActions>
+          </FilterBar>
+        </div>
+      ) : null}
+
+      <Tabs
+        value={machinesTab}
+        onValueChange={(v) => v && setMachinesTab(v)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-1.5 md:px-5">
+          <FleetTabsList>
+            <FleetTabTrigger value="machines">Machines ({state.machines.length})</FleetTabTrigger>
+            <FleetTabTrigger value="implements">
               Implements ({state.implements.length})
-            </TabsTrigger>
-            <TabsTrigger value="compatibility" className="rounded-lg text-xs sm:text-sm">
-              Matrix
-            </TabsTrigger>
-          </TabsList>
-          <div className="hidden items-center gap-1 sm:flex">
-            <Button
-              type="button"
-              size="icon-sm"
-              variant={view === "grid" ? "secondary" : "ghost"}
-              aria-label="Grid view"
-              onClick={() => setView("grid")}
-            >
-              <Grid3X3 className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant={view === "table" ? "secondary" : "ghost"}
-              aria-label="Table view"
-              onClick={() => setView("table")}
-            >
-              <List className="size-4" />
-            </Button>
-          </div>
+            </FleetTabTrigger>
+            <FleetTabTrigger value="compatibility">Pairing</FleetTabTrigger>
+          </FleetTabsList>
         </div>
 
-        <TabsContent value="machines" className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-          <SplitLayout
-            left={leftPane}
-            center={
-            <div className="h-full min-h-0 overflow-y-auto bg-background p-4 md:p-5">
-              {view === "grid" ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {filteredMachines.map((m) => {
-                    const due = calculateMaintenanceDue(
-                      m.engineHours,
-                      m.lastServiceEngineHours,
-                      m.serviceIntervalHours,
-                    );
-                    return (
-                      <AssetCard
-                        key={m.id}
-                        id={m.id}
-                        name={m.name}
-                        subtitle={`${m.makeModel} · ${m.registrationNo}`}
-                        imageSrc={machineryImageUrlForId(m.category, m.id)}
-                        status={m.status}
-                        metricLabel={due.isDue ? "Service" : "Hours"}
-                        metricValue={due.isDue ? `+${due.overdueBy}h` : `${m.engineHours}h`}
-                        selected={selected?.id === m.id}
-                        onSelect={() => setSelectedId(m.id)}
-                      />
-                    );
-                  })}
-                </div>
-              ) : (
+        <TabsContent
+          value="machines"
+          className="mt-0 flex min-h-0 flex-1 flex-col overflow-y-auto data-[state=inactive]:hidden"
+        >
+          <div className="p-4 md:p-5">
+            {view === "grid" ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {filteredMachines.map((m) => {
+                  const due = calculateMaintenanceDue(
+                    m.engineHours,
+                    m.lastServiceEngineHours,
+                    m.serviceIntervalHours,
+                  );
+                  return (
+                    <AssetCard
+                      key={m.id}
+                      id={m.id}
+                      name={m.name}
+                      subtitle={`${m.makeModel} · ${m.registrationNo}`}
+                      imageSrc={machineryImageUrlForId(m.category, m.id)}
+                      status={m.status}
+                      metricLabel={due.isDue ? "Service" : "Hours"}
+                      metricValue={due.isDue ? `+${due.overdueBy}h` : `${m.engineHours}h`}
+                      selected={detailMachine?.id === m.id}
+                      onSelect={() => openDetail(m.id)}
+                    />
+                  );
+                })}
+              </div>
+            ) : (
+              <ErpTable>
                 <MachinesTable
                   machines={filteredMachines}
-                  selectedId={selected?.id}
-                  onSelect={setSelectedId}
+                  selectedId={detailMachine?.id}
+                  onSelect={openDetail}
                   onMeter={(m) => {
                     setMeterTarget(m);
                     setMeterValue(String(m.engineHours));
                   }}
                 />
-              )}
-            </div>
-            }
-            right={detailPane}
-            leftLabel="Filters"
-            rightLabel="Machine"
-            className="min-h-[min(72vh,720px)]"
-          />
+              </ErpTable>
+            )}
+          </div>
         </TabsContent>
 
-        <TabsContent value="implements" className="mt-0 flex-1 overflow-auto p-4 md:p-6">
+        <TabsContent value="implements" className="mt-0 flex-1 overflow-auto p-4 md:p-5">
           <ImplementsTable implementsList={state.implements} />
         </TabsContent>
 
-        <TabsContent value="compatibility" className="mt-0 flex-1 overflow-auto p-4 md:p-6">
+        <TabsContent value="compatibility" className="mt-0 flex-1 overflow-auto p-4 md:p-5">
           <CompatibilityMatrix
             machines={state.machines}
             implementsList={state.implements}
@@ -305,6 +321,23 @@ export default function MachineryPage() {
         formError={formError}
         onSubmit={handleRegister}
       />
+
+      <Dialog open={!!detailMachine} onOpenChange={(open) => !open && setSelectedId(null)}>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{detailMachine?.name ?? "Machine"}</DialogTitle>
+          </DialogHeader>
+          {detailMachine ? (
+            <MachineDetail
+              machine={detailMachine}
+              onUpdateMeter={() => {
+                setMeterTarget(detailMachine);
+                setMeterValue(String(detailMachine.engineHours));
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!meterTarget} onOpenChange={(open) => !open && setMeterTarget(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -367,7 +400,7 @@ function MachineDetail({
           alt=""
           fill
           className="object-cover"
-          sizes="400px"
+          sizes="(max-width: 512px) 100vw, 400px"
         />
       </div>
       <div className="flex flex-1 flex-col gap-4 p-4">

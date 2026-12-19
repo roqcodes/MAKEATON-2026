@@ -1,83 +1,96 @@
-import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, View } from "react-native";
-import { AppScrollView } from "@/components/ui/AppScrollView";
+import { useCallback, useMemo, useState } from "react";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { CalendarDays } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ScreenHeader, AppText, EmptyState } from "@/components/ui";
+import {
+  Screen,
+  ScreenHeader,
+  EmptyState,
+  Banner,
+  ChoiceChip,
+} from "@/components/ui";
 import { BookingListCard } from "@/components/bookings/BookingListCard";
-import { useBookingsStore } from "@/stores/useBookingsStore";
 import { useFarmerBookings } from "@/hooks/useFarmerBookings";
-import { DemoModeBanner } from "@/components/system/DemoModeBanner";
-import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { useCopy } from "@/hooks/useCopy";
+import type { FarmerBooking } from "@/lib/booking-types";
+
+type Filter = "all" | FarmerBooking["status"];
+
+const filters: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "pending", label: "Pending" },
+  { id: "confirmed", label: "Confirmed" },
+  { id: "in_progress", label: "Active" },
+  { id: "completed", label: "Done" },
+];
 
 export default function BookingsTabScreen() {
   const router = useRouter();
   const copy = useCopy();
-  const insets = useSafeAreaInsets();
-  const localBookings = useBookingsStore((s) => s.bookings);
-  const refreshBookings = useBookingsStore((s) => s.refreshBookings);
-  const { bookings, error: liveError, reload: reloadLive, usingLive } = useFarmerBookings(localBookings);
+  const { bookings, error, reload } = useFarmerBookings();
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([refreshBookings(), reloadLive()]);
+    await reload();
     setRefreshing(false);
-  }, [refreshBookings, reloadLive]);
+  }, [reload]);
+
+  const filtered = useMemo(() => {
+    if (filter === "all") return bookings;
+    return bookings.filter((b) => b.status === filter);
+  }, [bookings, filter]);
+
+  const pending = bookings.filter((b) => b.status === "pending").length;
+  const active = bookings.filter((b) => b.status === "in_progress" || b.status === "confirmed").length;
 
   return (
-    <ScreenRoot className="bg-background">
-      <View className="px-4">
-        <ScreenHeader
-          title={copy("upcomingBookings")}
-          subtitle="Track rental requests and work status."
-          trailing={
-            <Pressable
-              onPress={() => router.push("/invoices")}
-              accessibilityRole="button"
-              className="rounded-full bg-surface px-3 py-2"
-            >
-              <AppText variant="caption" className="text-primary">
-                {copy("invoicesTitle")}
-              </AppText>
-            </Pressable>
-          }
-        />
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      contentClassName={filtered.length === 0 ? "grow" : undefined}
+    >
+      <ScreenHeader
+        icon={CalendarDays}
+        title={copy("upcomingBookings")}
+        kpis={[
+          { label: "Total", value: String(bookings.length) },
+          { label: "Pending", value: String(pending) },
+          { label: "Active", value: String(active) },
+        ]}
+      />
+
+      <View className="mb-4 flex-row flex-wrap gap-2">
+        {filters.map((f) => (
+          <ChoiceChip
+            key={f.id}
+            label={f.label}
+            selected={filter === f.id}
+            onPress={() => setFilter(f.id)}
+          />
+        ))}
       </View>
 
-      <AppScrollView
-        className="flex-1 px-4"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + 16,
-          flexGrow: bookings.length === 0 ? 1 : undefined,
-        }}
-      >
-        <DemoModeBanner catalogSource={usingLive ? "live" : "seed"} apiError={liveError} />
-        {bookings.length === 0 ? (
-          <EmptyState
-            icon={CalendarDays}
-            title={copy("noBookings")}
-            actionLabel={copy("bookNow")}
-            onAction={() => router.push("/(tabs)/equipment")}
-          />
-        ) : (
-          bookings.map((b) => (
-            <BookingListCard
-              key={b.id}
-              booking={b}
-              onPress={() => router.push(`/booking/${b.id}`)}
-            />
-          ))
-        )}
-        {bookings.length > 0 ? (
-          <AppText variant="caption" className="mt-2 text-center text-muted">
-            {copy("pullToRefresh")}
-          </AppText>
-        ) : null}
-      </AppScrollView>
-    </ScreenRoot>
+      {error ? <Banner title="Could not load" message={error} className="mb-3" /> : null}
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={CalendarDays}
+          title={copy("noBookings")}
+          description={copy("bookingsTabSubtitle")}
+          actionLabel={copy("bookNow")}
+          onAction={() => router.push("/(tabs)/equipment")}
+          fill
+        />
+      ) : (
+        <View className="gap-3 pb-6">
+          {filtered.map((b) => (
+            <BookingListCard key={b.id} booking={b} onPress={() => router.push(`/booking/${b.id}`)} />
+          ))}
+        </View>
+      )}
+    </Screen>
   );
 }

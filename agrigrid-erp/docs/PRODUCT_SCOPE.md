@@ -1,5 +1,7 @@
 # AgriGrid — Product Scope
 
+Primary navigation is eight domains: Overview, Customers, Bookings, Operations, Fleet, Workforce, Finance, and Settings. Intelligence and digital twin are deferred (`docs/FUTURE_ROADMAP.md`). Audit: `docs/CORE_ERP_AUDIT.md`.
+
 ## Vision
 
 AgriGrid is the digital operating system for agricultural machinery rental businesses. It unifies the lifecycle from the first farmer enquiry (phone, WhatsApp, or staff entry) through scheduling, field execution, asset care, and settlement—including deferred post-harvest payments and village-level receivables.

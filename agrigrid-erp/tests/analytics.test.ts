@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createInitialFinanceState } from "@/lib/dev/finance-data";
-import { createInitialOrchestrationState } from "@/lib/dev/orchestration-data";
+import { createInitialFinanceState } from "./fixtures/finance-data";
+import { createInitialOrchestrationState } from "./fixtures/orchestration-data";
 import {
   getControlTowerMetrics,
   getMachinePnl,

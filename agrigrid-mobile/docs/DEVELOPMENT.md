@@ -18,11 +18,11 @@
 
 | Layer | Role |
 |-------|------|
-| `data/seed/` | Static mirror of `agrigrid-erp/supabase/seed.sql` (stable UUIDs) |
-| `lib/api/*` | Supabase reads/writes when `useLiveBackend` |
-| `lib/demo-mode.ts` | Seed fallback + banners |
+| `data/seed/` | Type re-exports only — production data is Supabase |
+| `lib/api/*` + `hooks/*` | Live reads/writes when `useLiveBackend` |
+| Zustand | UI/session only (language, booking draft, assistant) |
 
-After `claim_farmer_profile`, `syncFarmFieldsFromErp` hydrates `useFarmStore.fields` from `fields`.
+After sign-in, `upsert_my_farmer_profile` links the farmer; screens load fields/bookings via hooks (`useFields`, `useFarmerBookings`, …).
 
 ## Dev probe
 

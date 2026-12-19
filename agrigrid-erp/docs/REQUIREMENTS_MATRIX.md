@@ -86,10 +86,28 @@ Source: **Agri Equipment Rental Management System** problem statement (Dharti Ag
 | **Deferred** | R62–R65 |
 | **Enhancement** | R66 |
 
+## Core ERP consolidation (19 Dec 2026)
+
+Navigation is Overview, Customers, Bookings, Operations, Fleet, Workforce, Finance, Settings. R62–R65 stay **Deferred** and are not in the menu. R55 control tower is consolidated into `/overview` plus `/analytics` (Performance).
+
+| ID | Verification after consolidation | Blocker |
+|----|----------------------------------|---------|
+| R01–R10, R06 | Implemented on Supabase for customers, fields, villages, groups, catalogue, enquiries | Enquiry conversion creates a draft booking; the bookings screen records quotes directly |
+| R11 | Recorded bookings persist as `quoted` | Confirm, queue, schedule, and cancel still run in the dispatch session |
+| R12–R20 | Dispatch session only | Not written to `bookings` / `booking_resources` |
+| R21–R30 | Operations screens | Session store, not work-order tables |
+| R31–R42 | Fleet screens | Session store |
+| R43–R52 | Finance screens | Session store; not generated from a recorded booking |
+| R53–R56 | Performance page | Figures follow the session store, while Overview reads the database |
+| R62–R65 | Deferred | Hidden from navigation |
+
+Do not mark R11–R52 Done until the persisted path is exercised.
+
 ## Update log
 
 | Date | Author | Change |
 |------|--------|--------|
 | Phase 00 doc pass | Tech lead | Initial matrix from PDF + foundation spec |
+| 19 Dec 2026 | Core ERP consolidation | Nav reduction, control-tower redirect, recorded bookings, verification notes |
 
 When implementing, change **Status** only after acceptance criteria pass (not for placeholders alone).

@@ -1,22 +1,22 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createInitialOrchestrationState } from "@/lib/dev/orchestration-data";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import type { OrchestrationState } from "@/lib/domain/orchestration";
+import type { ServiceResult } from "@/lib/services/interfaces";
 import {
-  addOperator as addOperatorSvc,
-  addOperatorLeave as addOperatorLeaveSvc,
-  allocateSchedule as allocateScheduleSvc,
-  confirmBooking as confirmBookingSvc,
-  createBooking as createBookingSvc,
-  createWorkOrderDraft as createWorkOrderDraftSvc,
-  enqueueBooking as enqueueBookingSvc,
-  releaseReservations as releaseReservationsSvc,
-  reorderQueue as reorderQueueSvc,
-  rescheduleForRain as rescheduleForRainSvc,
-} from "@/lib/services/orchestration-service";
+  addOperatorLeaveRecord,
+  addOperatorRecord,
+  allocateScheduleRecord,
+  confirmBookingRecord,
+  enqueueBookingRecord,
+  releaseReservationsRecord,
+  reorderQueueRecord,
+  rescheduleForRainRecord,
+} from "@/lib/server/workspace-mutate";
 import type {
   AllocateScheduleInput,
   CreateBookingInput,
@@ -30,50 +30,45 @@ type OrchestrationContextValue = {
   state: OrchestrationState;
   lastConflict: string | null;
   clearConflict: () => void;
-  createBooking: (input: CreateBookingInput) => boolean;
-  confirmBooking: (bookingId: string) => boolean;
-  enqueueBooking: (bookingId: string) => boolean;
-  reorderQueue: (input: ReorderQueueInput) => boolean;
-  allocateSchedule: (input: AllocateScheduleInput) => boolean;
-  releaseReservations: (bookingId: string) => boolean;
-  rescheduleForRain: (input: RainRescheduleInput) => boolean;
-  createWorkOrderDraft: (bookingId: string) => boolean;
-  addOperator: (input: CreateOperatorInput) => boolean;
-  addOperatorLeave: (input: OperatorLeaveInput) => boolean;
+  createBooking: (input: CreateBookingInput) => Promise<boolean>;
+  confirmBooking: (bookingId: string) => Promise<boolean>;
+  enqueueBooking: (bookingId: string) => Promise<boolean>;
+  reorderQueue: (input: ReorderQueueInput) => Promise<boolean>;
+  allocateSchedule: (input: AllocateScheduleInput) => Promise<boolean>;
+  releaseReservations: (bookingId: string) => Promise<boolean>;
+  rescheduleForRain: (input: RainRescheduleInput) => Promise<boolean>;
+  createWorkOrderDraft: (bookingId: string) => Promise<boolean>;
+  addOperator: (input: CreateOperatorInput) => Promise<boolean>;
+  addOperatorLeave: (input: OperatorLeaveInput) => Promise<boolean>;
 };
 
 const OrchestrationContext = React.createContext<OrchestrationContextValue | null>(null);
 
 export function OrchestrationProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<OrchestrationState>(() =>
-    createInitialOrchestrationState(),
-  );
+  const initial = useWorkspace().orchestration;
+  const router = useRouter();
+  const [state, setState] = React.useState(initial);
   const [lastConflict, setLastConflict] = React.useState<string | null>(null);
 
-  const apply = React.useCallback(
-    <T,>(
-      res:
-        | { ok: true; data: { state: OrchestrationState; result: T } }
-        | { ok: false; error: { code: string; message: string } },
-      onSuccess: (result: T) => void,
-    ): boolean => {
+  React.useEffect(() => {
+    setState(initial);
+  }, [initial]);
+
+  const persist = React.useCallback(
+    async (pending: Promise<ServiceResult<unknown>>, success: string) => {
+      const res = await pending;
       if (!res.ok) {
-        if (
-          res.error.code === "SCHEDULE_CONFLICT" ||
-          res.error.code === "COMPATIBILITY_ERROR" ||
-          res.error.code === "OPERATOR_UNAVAILABLE"
-        ) {
-          setLastConflict(res.error.message);
-        }
-        toast.error(res.error.message);
+        const message = res.error.message;
+        if (/conflict|incompatible|unavailable/i.test(message)) setLastConflict(message);
+        toast.error(message);
         return false;
       }
       setLastConflict(null);
-      setState(res.data.state);
-      onSuccess(res.data.result);
+      toast.success(success);
+      router.refresh();
       return true;
     },
-    [],
+    [router],
   );
 
   const value = React.useMemo<OrchestrationContextValue>(
@@ -81,59 +76,34 @@ export function OrchestrationProvider({ children }: { children: React.ReactNode 
       state,
       lastConflict,
       clearConflict: () => setLastConflict(null),
-      createBooking: (input) =>
-        apply(createBookingSvc(state, input), (b) => {
-          toast.success(`Booking ${b.bookingNo} quoted (${b.serviceName}).`);
-        }),
-      confirmBooking: (bookingId) =>
-        apply(confirmBookingSvc(state, bookingId), (conf) => {
-          toast.success(`Confirmed ${conf.bookingNo} — Hindi confirmation logged.`);
-        }),
-      enqueueBooking: (bookingId) =>
-        apply(enqueueBookingSvc(state, bookingId), ({ queuePosition }) => {
-          toast.success(`Added to fair queue at position #${queuePosition}.`);
-        }),
-      reorderQueue: (input) =>
-        apply(reorderQueueSvc(state, input), ({ newPosition }) => {
-          toast.success(`Queue updated to #${newPosition} (audit entry recorded).`);
-        }),
+      createBooking: async () => {
+        toast.error("Choose a saved farmer and field. The quote is stored on that booking.");
+        return false;
+      },
+      confirmBooking: (bookingId) => persist(confirmBookingRecord(bookingId), "Booking confirmed."),
+      enqueueBooking: (bookingId) => persist(enqueueBookingRecord(bookingId), "Booking entered the queue."),
+      reorderQueue: (input) => persist(reorderQueueRecord(input), "Queue position saved."),
       allocateSchedule: (input) =>
-        apply(allocateScheduleSvc(state, input), () => {
-          toast.success("Resources allocated with travel buffer.");
-        }),
+        persist(allocateScheduleRecord(input), "Machinery and operator assigned."),
       releaseReservations: (bookingId) =>
-        apply(releaseReservationsSvc(state, bookingId), () => {
-          toast.info("Reservations released — booking returned to confirmed.");
-        }),
+        persist(releaseReservationsRecord(bookingId), "Assignment released."),
       rescheduleForRain: (input) =>
-        apply(rescheduleForRainSvc(state, input), ({ movedCount }) => {
-          toast.warning(`Rain reschedule shifted ${movedCount} booking(s) cleanly.`);
-        }),
-      createWorkOrderDraft: (bookingId) =>
-        apply(createWorkOrderDraftSvc(state, bookingId), ({ workOrderDraftNo }) => {
-          toast.success(`Work order draft ${workOrderDraftNo} created for Phase 03.`);
-        }),
-      addOperator: (input) =>
-        apply(addOperatorSvc(state, input), () => {
-          toast.success("Operator added to roster.");
-        }),
-      addOperatorLeave: (input) =>
-        apply(addOperatorLeaveSvc(state, input), () => {
-          toast.success("Operator unavailability recorded.");
-        }),
+        persist(rescheduleForRainRecord(input), "Bookings moved for weather."),
+      createWorkOrderDraft: async () => {
+        toast.message("Assign the booking on the schedule to open its work order.");
+        return false;
+      },
+      addOperator: (input) => persist(addOperatorRecord(input), "Operator saved."),
+      addOperatorLeave: (input) => persist(addOperatorLeaveRecord(input), "Leave saved."),
     }),
-    [state, lastConflict, apply],
+    [state, lastConflict, persist],
   );
 
-  return (
-    <OrchestrationContext.Provider value={value}>{children}</OrchestrationContext.Provider>
-  );
+  return <OrchestrationContext.Provider value={value}>{children}</OrchestrationContext.Provider>;
 }
 
 export function useOrchestration(): OrchestrationContextValue {
   const ctx = React.useContext(OrchestrationContext);
-  if (!ctx) {
-    throw new Error("useOrchestration must be used inside OrchestrationProvider");
-  }
+  if (!ctx) throw new Error("useOrchestration must be used inside OrchestrationProvider");
   return ctx;
 }

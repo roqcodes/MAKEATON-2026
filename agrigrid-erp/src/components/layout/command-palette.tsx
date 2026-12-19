@@ -77,12 +77,6 @@ export function CommandPalette({ open: controlledOpen, onOpenChange }: CommandPa
             </CommandGroup>
           </div>
         ))}
-        <CommandSeparator />
-        <CommandGroup heading="Development">
-          <CommandItem value="design system showcase" onSelect={() => onSelect("/dev/design-system")}>
-            Design system showcase
-          </CommandItem>
-        </CommandGroup>
       </CommandList>
     </CommandDialog>
   );

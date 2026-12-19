@@ -30,7 +30,7 @@ type BreakdownFormProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   machines: Machine[];
-  onSubmit: (input: ReportBreakdownInput) => boolean;
+  onSubmit: (input: ReportBreakdownInput) => boolean | Promise<boolean>;
 };
 
 export function BreakdownForm({
@@ -45,7 +45,7 @@ export function BreakdownForm({
   const [description, setDescription] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = reportBreakdownSchema.safeParse({
       machineId,
@@ -57,7 +57,7 @@ export function BreakdownForm({
       setError(parsed.error.issues[0]?.message ?? "Please check the form fields.");
       return;
     }
-    const ok = onSubmit(parsed.data);
+    const ok = await onSubmit(parsed.data);
     if (ok) {
       setWorkOrderRef("");
       setDescription("");
@@ -75,8 +75,7 @@ export function BreakdownForm({
             Report Breakdown Incident
           </DialogTitle>
           <DialogDescription>
-            Reporting a breakdown immediately sets the machine status to <strong>DOWN</strong>{" "}
-            (unavailable for new bookings) and alerts the mechanic role.
+            The machine will be marked unavailable until the breakdown is cleared.
           </DialogDescription>
         </DialogHeader>
 

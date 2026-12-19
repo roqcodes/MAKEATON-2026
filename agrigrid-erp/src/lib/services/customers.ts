@@ -1,6 +1,4 @@
-import { getPhase01DemoState, newDemoId } from "@/lib/dev/phase01-store";
 import type { Customer, Field, Village, FarmerGroup, PricingAgreement } from "@/lib/domain/customers/types";
-import { isDemoMode } from "@/lib/data/runtime";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
 import { bighaToAcres } from "@/lib/validation/common";
@@ -40,9 +38,6 @@ function normalizePhone(phone: string): string {
 }
 
 export async function listVillages(): Promise<Village[]> {
-  if (isDemoMode()) {
-    return getPhase01DemoState().villages;
-  }
   const org = await getOrgContext();
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -55,9 +50,6 @@ export async function listVillages(): Promise<Village[]> {
 }
 
 export async function listFarmerGroups(): Promise<FarmerGroup[]> {
-  if (isDemoMode()) {
-    return getPhase01DemoState().farmerGroups;
-  }
   const org = await getOrgContext();
   const supabase = await createClient();
   const { data } = await supabase.from("farmer_groups").select("*").eq("organization_id", org.organizationId);
@@ -66,9 +58,6 @@ export async function listFarmerGroups(): Promise<FarmerGroup[]> {
 }
 
 export async function listPricingAgreements(): Promise<PricingAgreement[]> {
-  if (isDemoMode()) {
-    return getPhase01DemoState().pricingAgreements;
-  }
   const org = await getOrgContext();
   const supabase = await createClient();
   const { data } = await supabase
@@ -80,24 +69,6 @@ export async function listPricingAgreements(): Promise<PricingAgreement[]> {
 }
 
 export async function listCustomers(filters: CustomerListFilters = {}): Promise<Customer[]> {
-  if (isDemoMode()) {
-    let rows = getPhase01DemoState().customers;
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      rows = rows.filter(
-        (c) =>
-          c.displayName.toLowerCase().includes(q) ||
-          (c.phone?.includes(q) ?? false),
-      );
-    }
-    if (filters.villageId) rows = rows.filter((c) => c.villageId === filters.villageId);
-    if (filters.kind) rows = rows.filter((c) => c.kind === filters.kind);
-    if (filters.hasBalance !== undefined) {
-      rows = rows.filter((c) => Boolean(c.hasBalance) === filters.hasBalance);
-    }
-    return rows;
-  }
-
   const org = await getOrgContext();
   const supabase = await createClient();
   let query = supabase.from("customers").select("*").eq("organization_id", org.organizationId);
@@ -118,9 +89,6 @@ export async function listCustomers(filters: CustomerListFilters = {}): Promise<
 }
 
 export async function getCustomerById(id: string): Promise<Customer | null> {
-  if (isDemoMode()) {
-    return getPhase01DemoState().customers.find((c) => c.id === id) ?? null;
-  }
   const supabase = await createClient();
   const { data } = await supabase.from("customers").select("*").eq("id", id).maybeSingle();
   return data ? mapCustomerRow(data as Record<string, unknown>) : null;
@@ -138,56 +106,6 @@ export async function matchCustomerByPhone(phone: string): Promise<{
 
 export async function upsertCustomer(input: UpsertCustomerInput): Promise<ServiceResult<Customer>> {
   const org = await getOrgContext();
-  const now = new Date().toISOString();
-
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    const duplicate = state.customers.find(
-      (c) =>
-        c.phone &&
-        normalizePhone(c.phone) === normalizePhone(input.phone) &&
-        c.id !== input.id,
-    );
-    if (duplicate) {
-      return {
-        ok: false,
-        error: {
-          code: "DUPLICATE_PHONE",
-          message: `Phone already used by ${duplicate.displayName}. Merge flow coming soon.`,
-        },
-      };
-    }
-    if (input.id) {
-      const idx = state.customers.findIndex((c) => c.id === input.id);
-      if (idx === -1) return { ok: false, error: { code: "NOT_FOUND", message: "Customer not found" } };
-      const updated: Customer = {
-        ...state.customers[idx]!,
-        ...input,
-        organizationId: org.organizationId,
-        updatedAt: now,
-      };
-      state.customers[idx] = updated;
-      return { ok: true, data: updated };
-    }
-    const created: Customer = {
-      id: newDemoId("c"),
-      organizationId: org.organizationId,
-      kind: input.kind,
-      displayName: input.displayName,
-      phone: input.phone,
-      whatsappPhone: input.whatsappPhone ?? null,
-      villageId: input.villageId ?? null,
-      farmerGroupId: input.farmerGroupId ?? null,
-      languagePreference: input.languagePreference,
-      notes: input.notes ?? null,
-      createdAt: now,
-      updatedAt: now,
-      hasBalance: false,
-    };
-    state.customers.push(created);
-    return { ok: true, data: created };
-  }
-
   const supabase = await createClient();
   const row = {
     organization_id: org.organizationId,
@@ -214,12 +132,6 @@ export async function listFields(filters: {
   customerId?: string;
   villageId?: string;
 } = {}): Promise<Field[]> {
-  if (isDemoMode()) {
-    let rows = getPhase01DemoState().fields;
-    if (filters.customerId) rows = rows.filter((f) => f.customerId === filters.customerId);
-    if (filters.villageId) rows = rows.filter((f) => f.villageId === filters.villageId);
-    return rows;
-  }
   const org = await getOrgContext();
   const supabase = await createClient();
   let query = supabase.from("fields").select("*").eq("organization_id", org.organizationId);
@@ -234,7 +146,6 @@ export async function upsertFieldWithConversion(
   input: UpsertFieldInput,
 ): Promise<ServiceResult<Field>> {
   const org = await getOrgContext();
-  const now = new Date().toISOString();
   let areaAcres = input.areaAcres ?? null;
   let enteredUnit: string | null = null;
   let enteredValue: number | null = null;
@@ -249,44 +160,6 @@ export async function upsertFieldWithConversion(
 
   if (areaAcres == null || areaAcres <= 0) {
     return { ok: false, error: { code: "INVALID_AREA", message: "Provide bigha or acres" } };
-  }
-
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    if (input.id) {
-      const idx = state.fields.findIndex((f) => f.id === input.id);
-      if (idx === -1) return { ok: false, error: { code: "NOT_FOUND", message: "Field not found" } };
-      const updated: Field = {
-        ...state.fields[idx]!,
-        customerId: input.customerId,
-        villageId: input.villageId ?? null,
-        label: input.label ?? null,
-        areaAcres,
-        enteredUnit,
-        enteredValue,
-        bighaFactorUsed,
-        cropSeason: input.cropSeason ?? null,
-        updatedAt: now,
-      };
-      state.fields[idx] = updated;
-      return { ok: true, data: updated };
-    }
-    const created: Field = {
-      id: newDemoId("f"),
-      organizationId: org.organizationId,
-      customerId: input.customerId,
-      villageId: input.villageId ?? null,
-      label: input.label ?? null,
-      areaAcres,
-      enteredUnit,
-      enteredValue,
-      bighaFactorUsed,
-      cropSeason: input.cropSeason ?? null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    state.fields.push(created);
-    return { ok: true, data: created };
   }
 
   const supabase = await createClient();
@@ -400,7 +273,7 @@ function mapFieldRow(row: Record<string, unknown>): Field {
     organizationId: String(row.organization_id),
     customerId: String(row.customer_id),
     villageId: (row.village_id as string) ?? null,
-    label: (labelNullable(row.label)),
+    label: labelNullable(row.label),
     areaAcres: Number(row.area_acres),
     enteredUnit: (row.entered_unit as string) ?? null,
     enteredValue: row.entered_value != null ? Number(row.entered_value) : null,

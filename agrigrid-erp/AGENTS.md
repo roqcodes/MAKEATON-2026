@@ -2,6 +2,14 @@
 
 Authoritative rules for human developers and AI coding agents working in `agrigrid-erp`.
 
+## Core product scope
+
+AgriGrid is an agricultural equipment rental ERP. Active navigation is eight domains: Overview, Customers, Bookings, Operations, Fleet, Workforce, Finance, Settings. See `docs/CORE_ERP_AUDIT.md`.
+
+Do not add AI agents, digital twin, marketplace, or extra dashboards to primary navigation. Deferred work lives in `docs/FUTURE_ROADMAP.md`.
+
+Supabase is the only source of operational records. Pages load an organization snapshot on each request and write mutations through server actions. Do not add a second in-memory business database, demo dataset, or silent mock fallback.
+
 ## Before you change anything
 
 1. Read `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, and the phase prompt for your assignment (`docs/prompts/0x_*.md`).

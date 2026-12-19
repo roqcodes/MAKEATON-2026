@@ -12,17 +12,17 @@ export function FilterBar({ children, className, title = "Search & filters" }: F
   return (
     <div
       className={cn(
-        "min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/60 bg-canvas p-4 shadow-soft md:p-5",
+        "min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/60 bg-canvas p-3 shadow-soft md:p-4",
         className,
       )}
     >
-      <div className="mb-4 flex items-center gap-2.5">
+      <div className="mb-3 flex items-center gap-2">
         <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <SlidersHorizontal className="size-4" aria-hidden />
         </span>
         <span className="font-display text-sm font-semibold tracking-tight">{title}</span>
       </div>
-      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         {children}
       </div>
     </div>

@@ -1,54 +1,48 @@
 import { View } from "react-native";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
 import { AppText, Button, Card } from "@/components/ui";
-import type { FarmField } from "@/stores/useFarmStore";
-import {
-  getActiveSeasonForField,
-  getCurrentStage,
-  useFarmStore,
-} from "@/stores/useFarmStore";
+import type { CropSeason, FarmField } from "@/lib/types/farm";
+import { getActiveSeasonForField, getCurrentStage, seasonProgress } from "@/lib/farm-utils";
 import { formatArea } from "@/lib/field-units";
 import { useAppStore } from "@/stores/useAppStore";
 import { useCopy } from "@/hooks/useCopy";
-import { getCatalogItem } from "@/data/seed/catalog";
+import { resolveCatalogItem } from "@/lib/api/catalog";
 import { useBookingDraftStore } from "@/stores/useBookingDraftStore";
-import { colors } from "@/constants/theme";
 
 type FieldFarmCardProps = {
   field: FarmField;
+  seasons: CropSeason[];
 };
 
-export function FieldFarmCard({ field }: FieldFarmCardProps) {
+export function FieldFarmCard({ field, seasons }: FieldFarmCardProps) {
   const router = useRouter();
   const copy = useCopy();
   const lang = useAppStore((s) => s.language);
-  const seasons = useFarmStore((s) => s.seasons);
   const startFromEquipment = useBookingDraftStore((s) => s.startFromEquipment);
 
   const season = getActiveSeasonForField(seasons, field.id);
   const stage = getCurrentStage(season);
+  const progress = season ? seasonProgress(season) : 0;
 
   const bookStage = () => {
-    const eqId = stage?.catalogEquipmentId;
-    const item = eqId ? getCatalogItem(eqId) : undefined;
-    if (item) {
-      startFromEquipment(item);
-      router.push("/booking/request");
-    } else {
+    void (async () => {
+      const eqId = stage?.catalogEquipmentId;
+      if (eqId) {
+        const item = await resolveCatalogItem(eqId);
+        if (item) {
+          startFromEquipment(item);
+          router.push("/booking/request");
+          return;
+        }
+      }
       router.push("/(tabs)/equipment");
-    }
+    })();
   };
 
   return (
-    <Card className="overflow-hidden p-0">
-      <Image
-        source={{ uri: field.imageUrl }}
-        style={{ width: "100%", height: 176 }}
-        contentFit="cover"
-        onTouchEnd={() => router.push(`/fields/${field.id}`)}
-      />
+    <Card className="overflow-hidden border-2 border-border p-0" onPress={() => router.push(`/fields/${field.id}`)}>
+      <Image source={{ uri: field.imageUrl }} style={{ width: "100%", height: 160 }} contentFit="cover" />
       <View className="gap-3 p-5">
         <View>
           <AppText variant="subtitle">{field.label}</AppText>
@@ -57,31 +51,30 @@ export function FieldFarmCard({ field }: FieldFarmCardProps) {
           </AppText>
         </View>
 
-        {stage ? (
-          <AppText variant="label" className="text-primary">
-            {stage.title.replace(/^\d+\.\s*/, "Next: ")}
-          </AppText>
+        {season ? (
+          <View>
+            <View className="h-2 overflow-hidden rounded-full bg-border">
+              <View className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
+            </View>
+            <AppText variant="caption" className="mt-2 text-primary">
+              {stage?.title.replace(/^\d+\.\s*/, "") ?? season.title}
+            </AppText>
+          </View>
         ) : (
           <AppText variant="caption" muted>
             Add a crop season for machinery reminders
           </AppText>
         )}
 
-        <View className="flex-row items-center gap-2">
-          {stage?.catalogEquipmentId ? (
-            <Button title={copy("book")} className="flex-1" onPress={bookStage} />
-          ) : null}
-          {season ? (
-            <Button
-              title={copy("timeline")}
-              variant="ghost"
-              onPress={() => router.push(`/crops/${season.id}`)}
-              textClassName="text-primary"
-              className="flex-row items-center gap-1 px-2"
-            />
-          ) : (
-            <ChevronRight size={20} color={colors.primary} />
-          )}
+        <View className="flex-row gap-2">
+          <Button title={copy("book")} className="flex-1" size="sm" onPress={bookStage} />
+          <Button
+            title="View"
+            variant="secondary"
+            size="sm"
+            className="flex-1"
+            onPress={() => router.push(`/fields/${field.id}`)}
+          />
         </View>
       </View>
     </Card>

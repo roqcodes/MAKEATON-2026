@@ -31,7 +31,7 @@ type ToolCheckoutWizardProps = {
   onOpenChange: (open: boolean) => void;
   customers: CustomerRef[];
   tools: ToolItem[];
-  onSubmit: (input: CheckoutToolInput) => boolean;
+  onSubmit: (input: CheckoutToolInput) => boolean | Promise<boolean>;
 };
 
 export function ToolCheckoutWizard({
@@ -73,7 +73,7 @@ export function ToolCheckoutWizard({
     setNotes("");
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     const parsed = checkoutToolSchema.safeParse({
       customerId,
       toolId,
@@ -86,7 +86,7 @@ export function ToolCheckoutWizard({
       setError(parsed.error.issues[0]?.message ?? "Please verify all fields.");
       return;
     }
-    const ok = onSubmit(parsed.data);
+    const ok = await onSubmit(parsed.data);
     if (ok) {
       reset();
       onOpenChange(false);
@@ -104,12 +104,7 @@ export function ToolCheckoutWizard({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tool Checkout Wizard</DialogTitle>
-          <DialogDescription>
-            Step {step} of 2 —{" "}
-            {step === 1
-              ? "Select customer, tool SKU, and return due date."
-              : "Record held deposit and checkout condition."}
-          </DialogDescription>
+          <DialogDescription>Step {step} of 2</DialogDescription>
         </DialogHeader>
 
         {error ? (
@@ -167,7 +162,7 @@ export function ToolCheckoutWizard({
           <div className="grid gap-4 py-2">
             <div className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
               Issuing <strong className="text-foreground">{selectedTool?.name}</strong> (SKU:{" "}
-              {selectedTool?.sku}). Deposit header is held here and settled in Phase 05 Finance.
+              {selectedTool?.sku}).
             </div>
 
             <div className="grid gap-1.5">

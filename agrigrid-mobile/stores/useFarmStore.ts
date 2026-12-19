@@ -1,9 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { acresFromBigha, bighaFromAcres, DEFAULT_BIGHA_FACTOR } from "@/lib/field-units";
-import { soybeanKharifStages, type CropStage } from "@/data/seed/lifecycle";
-import { seedFields, seedSeasons } from "@/data/seed/fields";
+import { acresFromBigha, DEFAULT_BIGHA_FACTOR } from "@/lib/field-units";
+import type { CropStage } from "@/data/seed/lifecycle";
 
 export type FarmField = {
   id: string;
@@ -30,7 +29,7 @@ export type CropSeason = {
 type FarmState = {
   fields: FarmField[];
   seasons: CropSeason[];
-  addField: (input: Omit<FarmField, "id">) => string;
+  addField: (input: Omit<FarmField, "id"> & { id?: string }) => string;
   updateField: (id: string, patch: Partial<FarmField>) => void;
   removeField: (id: string) => void;
   addSeason: (input: Omit<CropSeason, "id" | "stages"> & { stages?: CropStage[] }) => string;
@@ -53,11 +52,12 @@ export function getCurrentStage(season?: CropSeason): CropStage | undefined {
 export const useFarmStore = create<FarmState>()(
   persist(
     (set, get) => ({
-      fields: seedFields,
-      seasons: seedSeasons,
+      fields: [],
+      seasons: [],
       addField: (input) => {
-        const id = `fld-${Date.now()}`;
-        set({ fields: [...get().fields, { ...input, id }] });
+        const id = input.id ?? `fld-${Date.now()}`;
+        const { id: _ignored, ...rest } = input;
+        set({ fields: [...get().fields, { ...rest, id }] });
         return id;
       },
       updateField: (id, patch) =>
@@ -77,7 +77,7 @@ export const useFarmStore = create<FarmState>()(
           title: input.title,
           crop: input.crop,
           season: input.season,
-          stages: input.stages ?? soybeanKharifStages,
+          stages: input.stages ?? [],
         };
         set({ seasons: [...get().seasons, season] });
         return id;
@@ -95,7 +95,7 @@ export const useFarmStore = create<FarmState>()(
       },
     }),
     {
-      name: "agrigrid-farm",
+      name: "agrigrid-farm-v2",
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),

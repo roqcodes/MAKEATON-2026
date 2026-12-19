@@ -27,7 +27,7 @@ export function EquipmentFeedCard({ item }: EquipmentFeedCardProps) {
   };
 
   return (
-    <Card className="overflow-hidden p-0" onPress={openDetail}>
+    <Card className="overflow-hidden border-2 border-border p-0" onPress={openDetail}>
       <Image
         source={{ uri: item.imageUrl }}
         style={{ width: "100%", height: 192 }}
@@ -47,7 +47,7 @@ export function EquipmentFeedCard({ item }: EquipmentFeedCardProps) {
             tone={item.available ? "success" : "warning"}
           />
         </View>
-        <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-row items-center justify-between gap-3 pt-1">
           <AppText variant="subtitle" className="tabular-nums">
             ₹{item.priceInr.toLocaleString("en-IN")}
             <AppText variant="caption" muted>
@@ -59,7 +59,6 @@ export function EquipmentFeedCard({ item }: EquipmentFeedCardProps) {
             size="sm"
             disabled={!item.available}
             onPress={onBook}
-            className="px-6"
           />
         </View>
       </View>

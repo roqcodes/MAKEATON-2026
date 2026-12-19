@@ -55,11 +55,11 @@ export default function PaymentsPage() {
   const [defDate, setDefDate] = React.useState("2027-03-20");
   const [cropNote, setCropNote] = React.useState("Post-Rabi wheat harvest sale");
 
-  const handlePay = (e: React.FormEvent) => {
+  const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
     const inv = state.invoices.find((i) => i.id === invoiceId);
     if (!inv) return;
-    const ok = recordPayment({
+    const ok = await recordPayment({
       customerId: inv.customerId,
       customerName: inv.customerName,
       invoiceId: inv.id,
@@ -73,9 +73,9 @@ export default function PaymentsPage() {
     }
   };
 
-  const handleDeferred = (e: React.FormEvent) => {
+  const handleDeferred = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = recordDeferredPromise({
+    const ok = await recordDeferredPromise({
       invoiceId: defInvoiceId,
       promisedAmountInr: Number(defAmount) || 0,
       promiseDate: defDate,
@@ -104,7 +104,7 @@ export default function PaymentsPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <Tabs defaultValue="payments" className="space-y-4">
           <TabsList>
             <TabsTrigger value="payments">Payments ({state.payments.length})</TabsTrigger>
@@ -190,7 +190,6 @@ export default function PaymentsPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Record & Allocate Payment</DialogTitle>
-            <DialogDescription>Sum of allocations is strictly bounded by payment amount in integer paise.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handlePay} className="grid gap-4 py-2">
             <div className="grid gap-1.5">
@@ -244,7 +243,6 @@ export default function PaymentsPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Log Deferred Harvest Promise</DialogTitle>
-            <DialogDescription>Tracks promise date and aging without marking the invoice paid.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleDeferred} className="grid gap-4 py-2">
             <div className="grid gap-1.5">

@@ -8,8 +8,6 @@ export async function updateSession(request: NextRequest) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const demoMode = process.env.NEXT_PUBLIC_AGRIGRID_DEMO_MODE === "true";
-
   if (!url || !anonKey) {
     return supabaseResponse;
   }
@@ -38,7 +36,6 @@ export async function updateSession(request: NextRequest) {
       pathname: request.nextUrl.pathname,
       hasUser: Boolean(user),
       supabaseConfigured: true,
-      demoMode,
     })
   ) {
     const loginUrl = request.nextUrl.clone();

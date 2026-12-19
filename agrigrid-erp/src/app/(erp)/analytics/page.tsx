@@ -45,11 +45,11 @@ export default function AnalyticsPage() {
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
-        title="Operational analytics"
-        description="Read-only machine profitability (revenue − fuel − maintenance − EMI slice), village receivables aging, and utilization by category."
+        title="Performance"
+        description="Machine profitability, village receivables, and fleet utilization."
         crumbs={[
-          { label: "Intelligence" },
-          { label: "Operational analytics" },
+          { label: "Overview", href: "/overview" },
+          { label: "Performance" },
         ]}
         actions={
           <Button variant="outline" nativeButton={false} render={<Link href="/finance/operators" />}>
@@ -58,7 +58,7 @@ export default function AnalyticsPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <Tabs defaultValue="pnl" className="space-y-4">
           <TabsList>
             <TabsTrigger value="pnl">Machine profitability ({pnl.length})</TabsTrigger>
@@ -66,11 +66,7 @@ export default function AnalyticsPage() {
             <TabsTrigger value="utilization">Utilization by category</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="pnl" className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              Formula: <code>net_margin = revenue − fuel_cost − maintenance_opex − emi_slice</code>.
-              Machines with EMI obligations and no billed revenue yet display a negative margin clearly.
-            </p>
+          <TabsContent value="pnl">
             <MachinePnlTable rows={pnl} />
           </TabsContent>
 

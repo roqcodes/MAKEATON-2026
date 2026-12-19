@@ -34,10 +34,10 @@ export default function DepositsPage() {
   const [deductionInr, setDeductionInr] = React.useState("0");
   const [reason, setReason] = React.useState("");
 
-  const handleSettle = (e: React.FormEvent) => {
+  const handleSettle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!target) return;
-    const ok = settleDeposit({
+    const ok = await settleDeposit({
       depositId: target.id,
       deductionInr: Number(deductionInr) || 0,
       reason,
@@ -52,7 +52,7 @@ export default function DepositsPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Deposits & refunds"
-        description="Settle held tool rental deposits from Phase 04: apply damage deductions and issue refund balances."
+        description="Settle held tool rental deposits, deductions, and refunds."
         crumbs={[{ label: "Finance" }, { label: "Deposits & refunds" }]}
       />
 
@@ -111,7 +111,7 @@ export default function DepositsPage() {
           <DialogHeader>
             <DialogTitle>Settle Deposit ({target?.toolRentalNo})</DialogTitle>
             <DialogDescription>
-              Held: {target ? formatPaise(target.amountPaise) : "₹0"}. Refund = deposit − deductions.
+              Held deposit: {target ? formatPaise(target.amountPaise) : "₹0"}.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSettle} className="grid gap-4 py-2">

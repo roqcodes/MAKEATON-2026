@@ -13,7 +13,6 @@ describe("Phase 07 — Integration & QA", () => {
         pathname: "/bookings",
         hasUser: false,
         supabaseConfigured: true,
-        demoMode: false,
       }),
     ).toBe(true);
 
@@ -22,16 +21,6 @@ describe("Phase 07 — Integration & QA", () => {
         pathname: "/login",
         hasUser: false,
         supabaseConfigured: true,
-        demoMode: false,
-      }),
-    ).toBe(false);
-
-    expect(
-      shouldRedirectToLogin({
-        pathname: "/bookings",
-        hasUser: false,
-        supabaseConfigured: true,
-        demoMode: true,
       }),
     ).toBe(false);
   });

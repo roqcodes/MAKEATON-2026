@@ -1,11 +1,10 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import { ClockAlert, PackagePlus, Undo2 } from "lucide-react";
 
-import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +16,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConditionReportForm } from "@/features/fleet/components/condition-report-form";
-import { StatStrip } from "@/components/erp/stat";
-import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
+import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
+import { FleetPanel } from "@/features/fleet/components/fleet-panel";
 import { ToolCheckoutWizard } from "@/features/fleet/components/tool-checkout-wizard";
 import { useFleet } from "@/features/fleet/fleet-store";
+import { formatHeldDeposits } from "@/features/fleet/lib/fleet-metrics";
 import { formatInr, type ToolRental } from "@/lib/domain/fleet";
 import type { ToolRentalStatus } from "@/lib/domain/status";
 
@@ -51,36 +51,38 @@ export default function ToolRentalsPage() {
     state.deposits.find((d) => d.toolRentalId === rentalId);
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title="Tool rentals"
-        description="Check out small tools with held deposits, run overdue detection, and record return condition reports with damage codes (settlement completes in Phase 05)."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Fleet & assets" },
-          { label: "Tool rentals" },
-        ]}
-        actions={
-          <>
-            <Button variant="outline" onClick={() => runOverdueCheck()}>
-              <ClockAlert className="mr-1.5 size-4" />
-              Run overdue check
-            </Button>
-            <Button onClick={() => setCheckoutOpen(true)}>
-              <PackagePlus className="mr-1.5 size-4" />
-              Checkout tool
-            </Button>
-          </>
-        }
-      />
+    <FleetPageShell
+      title="Tool rentals"
+      actions={
+        <>
+          <Button variant="outline" onClick={() => runOverdueCheck()}>
+            <ClockAlert className="mr-1.5 size-4" />
+            Overdue check
+          </Button>
+          <Button variant="harvest" onClick={() => setCheckoutOpen(true)}>
+            <PackagePlus className="mr-1.5 size-4" />
+            Checkout
+          </Button>
+        </>
+      }
+    >
+      <StatStrip>
+        <Stat compact label="Active checkouts" value={String(activeCount)} />
+        <Stat
+          compact
+          label="Overdue"
+          value={String(overdueCount)}
+          tone={overdueCount > 0 ? "danger" : "success"}
+        />
+        <Stat
+          compact
+          label="Deposits held"
+          value={formatHeldDeposits(heldDepositTotal)}
+          tone="warning"
+        />
+      </StatStrip>
 
-      <div className="erp-page-body space-y-6">
-        <StatStrip>
-          <FleetStatusCard label="Active checkouts" count={activeCount} />
-          <FleetStatusCard label="Overdue rentals" count={overdueCount} tone={overdueCount > 0 ? "danger" : "success"} />
-          <FleetStatusCard label="Deposits held (INR)" count={heldDepositTotal} tone="warning" />
-        </StatStrip>
-
+      <FleetPanel title="Open and closed rentals" flushBody>
         <ErpTable>
           <Table>
             <TableHeader>
@@ -138,7 +140,7 @@ export default function ToolRentalsPage() {
                       {r.status === "checked_out" || r.status === "overdue" ? (
                         <Button size="sm" variant="outline" onClick={() => setReturnTarget(r)}>
                           <Undo2 className="mr-1.5 size-3.5" />
-                          Return tool
+                          Return
                         </Button>
                       ) : (
                         <span className="text-xs text-muted-foreground">Closed</span>
@@ -148,8 +150,9 @@ export default function ToolRentalsPage() {
                 );
               })}
             </TableBody>
-          </Table></ErpTable>
-      </div>
+          </Table>
+        </ErpTable>
+      </FleetPanel>
 
       <ToolCheckoutWizard
         open={checkoutOpen}
@@ -166,6 +169,6 @@ export default function ToolRentalsPage() {
         toolName={returnTarget ? getToolName(returnTarget.toolId) : ""}
         onSubmit={returnTool}
       />
-    </div>
+    </FleetPageShell>
   );
 }

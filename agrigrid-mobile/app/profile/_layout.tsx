@@ -5,11 +5,11 @@ export default function ProfileStackLayout() {
   return (
     <Stack
       screenOptions={{
-        headerShown: true,
-        headerTintColor: colors.primary,
-        headerStyle: { backgroundColor: colors.background },
+        headerShown: false,
         contentStyle: { backgroundColor: colors.background },
       }}
-    />
+    >
+      <Stack.Screen name="index" />
+    </Stack>
   );
 }

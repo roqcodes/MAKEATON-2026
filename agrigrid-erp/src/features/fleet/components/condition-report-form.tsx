@@ -33,7 +33,7 @@ type ConditionReportFormProps = {
   onOpenChange: (open: boolean) => void;
   rental: ToolRental | null;
   toolName: string;
-  onSubmit: (input: ReturnToolInput) => boolean;
+  onSubmit: (input: ReturnToolInput) => boolean | Promise<boolean>;
 };
 
 export function ConditionReportForm({
@@ -71,9 +71,9 @@ export function ConditionReportForm({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = onSubmit({
+    const ok = await onSubmit({
       toolRentalId: rental.id,
       conditionGrade,
       damageCodes: selectedCodes,
@@ -90,7 +90,6 @@ export function ConditionReportForm({
           <DialogTitle>Return & Condition Report ({rental.rentalNo})</DialogTitle>
           <DialogDescription>
             Inspect <strong>{toolName}</strong>. Held deposit: {formatInr(rental.depositInr)}.
-            Deductions trigger the Phase 05 settlement workflow.
           </DialogDescription>
         </DialogHeader>
 
@@ -164,7 +163,7 @@ export function ConditionReportForm({
               <span className="tabular-nums font-semibold">{formatInr(calc.deductionInr)}</span>
             </div>
             <div className="mt-1 flex justify-between">
-              <span className="text-muted-foreground">Estimated deposit refund (Phase 05):</span>
+              <span className="text-muted-foreground">Estimated deposit refund:</span>
               <span className="tabular-nums font-semibold text-success">
                 {formatInr(calc.depositRefundInr)}
               </span>
@@ -174,8 +173,7 @@ export function ConditionReportForm({
                 <AlertTriangle className="size-4" />
                 <AlertTitle className="text-xs font-semibold">Deposit insufficient</AlertTitle>
                 <AlertDescription className="text-xs">
-                  Customer balance due: {formatInr(calc.customerBalanceDueInr)} (carried to customer
-                  account in Phase 05).
+                  Customer balance due: {formatInr(calc.customerBalanceDueInr)}.
                 </AlertDescription>
               </Alert>
             ) : null}

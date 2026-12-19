@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import { AppText, Card, StatusBadge } from "@/components/ui";
 import type { FarmerBooking } from "@/lib/booking-types";
@@ -30,7 +30,7 @@ export function BookingListCard({ booking, onPress }: BookingListCardProps) {
   const copy = useCopy();
 
   return (
-    <Card className="mb-3" onPress={onPress}>
+    <Card className="mb-3.5 border-2 border-border p-5" onPress={onPress}>
       <View className="flex-row items-start justify-between gap-2">
         <View className="flex-1">
           <AppText variant="subtitle">{booking.title}</AppText>
@@ -43,11 +43,11 @@ export function BookingListCard({ booking, onPress }: BookingListCardProps) {
             </AppText>
           ) : null}
           {booking.totalInr > 0 ? (
-            <AppText variant="caption" className="mt-1 tabular-nums">
+            <AppText variant="caption" className="mt-1 tabular-nums font-sans-medium text-foreground">
               ₹{booking.totalInr.toLocaleString("en-IN")}
             </AppText>
           ) : null}
-          <View className="mt-2 flex-row flex-wrap items-center gap-2">
+          <View className="mt-3 flex-row flex-wrap items-center gap-2">
             <StatusBadge
               label={copy(statusCopyKey[booking.status])}
               tone={statusTone[booking.status]}

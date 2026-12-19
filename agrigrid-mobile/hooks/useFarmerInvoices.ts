@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { seedInvoices, type FarmerInvoice } from "@/data/seed/invoices";
+import type { FarmerInvoice } from "@/lib/types/invoice";
 import { fetchLiveInvoices } from "@/lib/api/invoices-live";
 import { useLiveBackend } from "@/constants/app-config";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { supabase } from "@/lib/supabase";
 
 export function useFarmerInvoices() {
   const customerId = useAuthStore((s) => s.customerId);
-  const [invoices, setInvoices] = useState<FarmerInvoice[]>(seedInvoices);
-  const [source, setSource] = useState<"live" | "seed">("seed");
+  const [invoices, setInvoices] = useState<FarmerInvoice[]>([]);
+  const [source, setSource] = useState<"live" | "seed">("live");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!useLiveBackend || !customerId) {
-      setInvoices(seedInvoices);
-      setSource("seed");
+      setInvoices([]);
+      setSource("live");
       return;
     }
     setLoading(true);
@@ -28,6 +29,22 @@ export function useFarmerInvoices() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!useLiveBackend || !customerId || !client) return;
+    const channel = client
+      .channel(`farmer-invoices-${customerId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "invoices", filter: `customer_id=eq.${customerId}` },
+        () => void reload(),
+      )
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [customerId, reload]);
 
   const outstandingInr = useMemo(
     () =>

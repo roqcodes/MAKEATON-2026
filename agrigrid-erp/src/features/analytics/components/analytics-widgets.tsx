@@ -19,7 +19,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPaise } from "@/lib/domain/finance";
 import type { Machine } from "@/lib/domain/fleet";
-import { isDemoMode } from "@/lib/data/runtime";
 import type {
   QueueDepthRow,
   VillageReceivableRow,
@@ -30,15 +29,12 @@ import { cn } from "@/lib/utils";
 export function ChartCard({
   title,
   description,
-  isDemo,
   children,
 }: {
   title: string;
   description?: string;
-  isDemo?: boolean;
   children: React.ReactNode;
 }) {
-  const demo = isDemo ?? isDemoMode();
   return (
     <Card className="border-border/80 shadow-sm">
       <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
@@ -46,11 +42,6 @@ export function ChartCard({
           <CardTitle className="text-base">{title}</CardTitle>
           {description ? <CardDescription className="text-xs">{description}</CardDescription> : null}
         </div>
-        {demo ? (
-          <Badge variant="outline" className="text-[10px] text-muted-foreground">
-            Sample data
-          </Badge>
-        ) : null}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

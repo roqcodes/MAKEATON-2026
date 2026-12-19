@@ -7,6 +7,9 @@ import { AppText } from "@/components/ui";
 import { colors } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
 
+const FAB_SIZE = 56;
+const FAB_LIFT = 22;
+
 const tabs = [
   { name: "index", label: "Home", Icon: Home },
   { name: "equipment", label: "Equipment", Icon: Cog },
@@ -34,7 +37,7 @@ export function MainTabBar({ state, navigateToTab }: BottomTabBarProps) {
         accessibilityRole="button"
         accessibilityState={{ selected: focused }}
         onPress={() => route && navigateToTab(route.key)}
-        className="min-w-[72px] flex-1 items-center py-2"
+        className="min-h-[52px] flex-1 items-center justify-end pb-1 pt-2"
       >
         <tab.Icon size={22} color={color} />
         <AppText variant="caption" className={focused ? "text-primary" : "text-muted"}>
@@ -47,19 +50,31 @@ export function MainTabBar({ state, navigateToTab }: BottomTabBarProps) {
   return (
     <View
       className="border-t border-border bg-surface"
-      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+      style={{
+        paddingBottom: Math.max(insets.bottom, 8),
+        paddingTop: FAB_LIFT,
+      }}
     >
-      <View className="flex-row items-end justify-between px-2 pt-2">
+      <View className="flex-row items-end px-1">
         {tabs.slice(0, 2).map(renderTab)}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open AgriGrid assistant"
-          onPress={openAssistant}
-          className="-mt-6 h-14 w-14 items-center justify-center rounded-full bg-primary"
+        <View
+          className="items-center justify-end pb-1"
+          style={{ width: 80, marginTop: -FAB_LIFT }}
         >
-          <Mic size={26} color={colors.primaryForeground} />
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ask assistant"
+            onPress={openAssistant}
+            className="items-center justify-center rounded-full bg-primary active:opacity-90"
+            style={{ width: FAB_SIZE, height: FAB_SIZE }}
+          >
+            <Mic size={24} color={colors.primaryForeground} />
+          </Pressable>
+          <AppText variant="caption" className="mt-1 text-muted">
+            AI
+          </AppText>
+        </View>
 
         {tabs.slice(2).map(renderTab)}
       </View>

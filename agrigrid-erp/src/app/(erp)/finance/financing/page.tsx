@@ -27,11 +27,11 @@ export default function FinancingPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Financing & subsidies"
-        description="Track equipment EMI obligations with overdue flags and government subsidy claim workflows separately from farmer invoices."
+        description="Equipment loans, EMI installments, and subsidy claims."
         crumbs={[{ label: "Finance" }, { label: "Financing & subsidies" }]}
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <Tabs defaultValue="emi" className="space-y-4">
           <TabsList>
             <TabsTrigger value="emi">Equipment EMI ({state.loans.length})</TabsTrigger>

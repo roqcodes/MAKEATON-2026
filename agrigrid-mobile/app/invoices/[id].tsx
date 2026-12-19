@@ -8,7 +8,6 @@ import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { useFarmerInvoices } from "@/hooks/useFarmerInvoices";
 import { useCopy } from "@/hooks/useCopy";
 import { useAppStore } from "@/stores/useAppStore";
-import { useBookingsStore } from "@/stores/useBookingsStore";
 import { cn } from "@/lib/utils";
 
 export default function InvoiceDetailScreen() {
@@ -19,9 +18,6 @@ export default function InvoiceDetailScreen() {
   const language = useAppStore((s) => s.language);
   const { getById, loading } = useFarmerInvoices();
   const invoice = id ? getById(id) : undefined;
-  const hasBooking = useBookingsStore((s) =>
-    invoice?.bookingId ? s.getBooking(invoice.bookingId) : undefined,
-  );
 
   if (loading && !invoice) {
     return (
@@ -73,6 +69,7 @@ export default function InvoiceDetailScreen() {
       </View>
 
       <AppScrollView
+        className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingBottom: insets.bottom + 24,
@@ -80,7 +77,7 @@ export default function InvoiceDetailScreen() {
       >
         <View
           className={cn(
-            "rounded-lg border bg-surface p-5",
+            "rounded-2xl border-2 bg-surface p-5",
             invoice.status === "overdue" ? "border-danger" : "border-border",
           )}
         >
@@ -103,7 +100,7 @@ export default function InvoiceDetailScreen() {
           </View>
         </View>
 
-        <View className="mt-6 gap-2 rounded-lg border border-border bg-surface p-4">
+        <View className="mt-6 gap-2 rounded-2xl border-2 border-border bg-surface p-5">
           {invoice.lineItems.map((line) => (
             <View key={line.label} className="flex-row justify-between gap-3">
               <AppText variant="caption" className="flex-1">
@@ -135,7 +132,7 @@ export default function InvoiceDetailScreen() {
           </AppText>
         </View>
 
-        {invoice.bookingId && hasBooking ? (
+        {invoice.bookingId ? (
           <Button
             title={copy("yourBooking")}
             variant="ghost"

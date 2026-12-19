@@ -105,7 +105,7 @@ export default function PayrollPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <StatStrip>
           <Stat label="Active headcount" value={String(headcount)} />
           <Stat label="Total net" value={formatPaise(grossNet)} tone="success" />
@@ -175,19 +175,19 @@ export default function PayrollPage() {
                   className="w-full"
                   disabled={!adjEmployeeId || !adjLabel || adjAmount <= 0}
                   onClick={() => {
-                    if (
-                      addAdjustment({
-                        employeeId: adjEmployeeId,
-                        year,
-                        month,
-                        kind: adjKind,
-                        label: adjLabel,
-                        amountInr: adjAmount,
-                      })
-                    ) {
-                      setAdjLabel("");
-                      setAdjAmount(500);
-                    }
+                    void addAdjustment({
+                      employeeId: adjEmployeeId,
+                      year,
+                      month,
+                      kind: adjKind,
+                      label: adjLabel,
+                      amountInr: adjAmount,
+                    }).then((ok) => {
+                      if (ok) {
+                        setAdjLabel("");
+                        setAdjAmount(500);
+                      }
+                    });
                   }}
                 >
                   Add

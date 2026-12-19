@@ -51,8 +51,8 @@ export function VillagesPage({
     <>
       <PageHeader
         title="Villages & groups"
-        description={`${villages.length} villages near Indore with travel minutes from yard. Farmer groups carry seasonal pricing for Phase 02 quotes.`}
-        crumbs={[{ label: "Customers & demand", href: "/villages" }, { label: "Villages & groups" }]}
+        description={`${villages.length} villages with travel time from yard and seasonal group pricing.`}
+        crumbs={[{ label: "Customers", href: "/customers" }, { label: "Villages & groups" }]}
       />
       <div className="erp-page-body">
         <Tabs defaultValue="villages">

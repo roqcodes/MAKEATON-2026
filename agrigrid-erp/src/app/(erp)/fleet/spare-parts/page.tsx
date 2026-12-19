@@ -1,10 +1,10 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
+import { Boxes } from "lucide-react";
 
-import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,9 +25,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { StatStrip } from "@/components/erp/stat";
-import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
+import { FleetPanel } from "@/features/fleet/components/fleet-panel";
+import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/fleet-tabs";
 import { PartsStockTable } from "@/features/fleet/components/parts-stock-table";
 import { useFleet } from "@/features/fleet/fleet-store";
 import { isLowStock, type SparePart } from "@/lib/domain/fleet";
@@ -44,7 +45,7 @@ export default function SparePartsPage() {
     isLowStock(p.quantityOnHand, p.reorderLevel),
   ).length;
 
-  const handleAdjust = (e: React.FormEvent) => {
+  const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!target) return;
     const parsed = adjustPartsStockSchema.safeParse({
@@ -56,7 +57,7 @@ export default function SparePartsPage() {
       setError(parsed.error.issues[0]?.message ?? "Check adjustment values.");
       return;
     }
-    const ok = adjustPartsStock(parsed.data);
+    const ok = await adjustPartsStock(parsed.data);
     if (ok) {
       setTarget(null);
       setReason("");
@@ -65,33 +66,28 @@ export default function SparePartsPage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title="Spare parts"
-        description="Track consumables stock on hand, low-stock reorder badges, and every movement linked to maintenance or repairs."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Fleet & assets" },
-          { label: "Spare parts" },
-        ]}
-      />
+    <FleetPageShell title="Spare parts">
+      <StatStrip>
+        <Stat compact icon={Boxes} label="SKUs" value={String(state.spareParts.length)} />
+        <Stat
+          compact
+          label="Low stock"
+          value={String(lowCount)}
+          tone={lowCount > 0 ? "warning" : "success"}
+        />
+        <Stat compact label="Movements" value={String(state.inventoryMovements.length)} />
+      </StatStrip>
 
-      <div className="erp-page-body space-y-6">
-        <StatStrip>
-          <FleetStatusCard label="Total SKUs" count={state.spareParts.length} />
-          <FleetStatusCard label="Low-stock alerts" count={lowCount} tone={lowCount > 0 ? "warning" : "success"} />
-          <FleetStatusCard label="Movements logged" count={state.inventoryMovements.length} />
-        </StatStrip>
+      <Tabs defaultValue="stock" className="space-y-3">
+        <FleetTabsList>
+          <FleetTabTrigger value="stock">Stock ({state.spareParts.length})</FleetTabTrigger>
+          <FleetTabTrigger value="movements">
+            Ledger ({state.inventoryMovements.length})
+          </FleetTabTrigger>
+        </FleetTabsList>
 
-        <Tabs defaultValue="stock" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="stock">Stock on hand ({state.spareParts.length})</TabsTrigger>
-            <TabsTrigger value="movements">
-              Movements ledger ({state.inventoryMovements.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="stock">
+        <TabsContent value="stock">
+          <FleetPanel flushBody>
             <PartsStockTable
               parts={state.spareParts}
               onAdjust={(part) => {
@@ -101,9 +97,11 @@ export default function SparePartsPage() {
                 setError(null);
               }}
             />
-          </TabsContent>
+          </FleetPanel>
+        </TabsContent>
 
-          <TabsContent value="movements">
+        <TabsContent value="movements">
+          <FleetPanel title="Inventory movements" flushBody>
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -145,18 +143,19 @@ export default function SparePartsPage() {
                     );
                   })}
                 </TableBody>
-              </Table></ErpTable>
-          </TabsContent>
-        </Tabs>
-      </div>
+              </Table>
+            </ErpTable>
+          </FleetPanel>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={!!target} onOpenChange={(open) => !open && setTarget(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Adjust Stock</DialogTitle>
+            <DialogTitle>Adjust stock</DialogTitle>
             <DialogDescription>
               {target?.name} — currently {target?.quantityOnHand} {target?.unit}. Use negative
-              values for repair consumption.
+              values for consumption.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAdjust} className="grid gap-4 py-2">
@@ -178,7 +177,7 @@ export default function SparePartsPage() {
               <Label htmlFor="adj-reason">Reason</Label>
               <Input
                 id="adj-reason"
-                placeholder="e.g. Restock from Indore supplier"
+                placeholder="e.g. Restock from supplier"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
@@ -187,11 +186,13 @@ export default function SparePartsPage() {
               <Button type="button" variant="outline" onClick={() => setTarget(null)}>
                 Cancel
               </Button>
-              <Button type="submit">Apply adjustment</Button>
+              <Button type="submit" variant="harvest">
+                Apply
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </FleetPageShell>
   );
 }

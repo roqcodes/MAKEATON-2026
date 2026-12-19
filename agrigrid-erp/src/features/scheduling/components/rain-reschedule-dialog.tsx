@@ -21,7 +21,7 @@ type RainRescheduleDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedBookingIds: string[];
-  onSubmit: (input: RainRescheduleInput) => boolean;
+  onSubmit: (input: RainRescheduleInput) => boolean | Promise<boolean>;
 };
 
 export function RainRescheduleDialog({
@@ -34,13 +34,13 @@ export function RainRescheduleDialog({
   const [weatherNote, setWeatherNote] = React.useState("50 mm Kharif rain forecast — field wet");
   const [error, setError] = React.useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!weatherNote.trim() || weatherNote.trim().length < 4) {
       setError("Please enter a short weather note.");
       return;
     }
-    const ok = onSubmit({
+    const ok = await onSubmit({
       bookingIds: selectedBookingIds,
       shiftDays: Math.max(1, Number(shiftDays) || 1),
       weatherNote: weatherNote.trim(),
@@ -60,10 +60,6 @@ export function RainRescheduleDialog({
             Rain Reschedule ({selectedBookingIds.length} booking
             {selectedBookingIds.length === 1 ? "" : "s"})
           </DialogTitle>
-          <DialogDescription>
-            Atomically shifts selected bookings and their reservations forward, preserving booking
-            IDs and logging `rain_delay` events.
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="grid gap-4 py-2">

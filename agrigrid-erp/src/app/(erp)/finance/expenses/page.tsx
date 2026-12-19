@@ -56,9 +56,9 @@ export default function ExpensesPage() {
     .filter((e) => e.category !== "fuel")
     .reduce((sum, e) => sum + e.amountPaise, 0);
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = addExpense({
+    const ok = await addExpense({
       category,
       machineName,
       amountInr: Number(amountInr) || 0,
@@ -85,7 +85,7 @@ export default function ExpensesPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <StatStrip>
           <Stat compact icon={Fuel} tone="warning" label="Fuel spend" value={formatPaise(fuelTotal)} />
           <Stat compact icon={Wrench} label="Maintenance & opex" value={formatPaise(nonFuelTotal)} />
@@ -125,7 +125,6 @@ export default function ExpensesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Log Expense / Fuel Entry</DialogTitle>
-            <DialogDescription>Feeds `v_machine_cost_components` for Phase 06 profitability.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAdd} className="grid gap-4 py-2">
             <div className="grid grid-cols-2 gap-3">

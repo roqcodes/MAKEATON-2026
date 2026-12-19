@@ -87,8 +87,8 @@ export default function EmployeeProfilePage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
-        <div className="flex flex-wrap items-start gap-6 rounded-2xl border border-border/60 bg-canvas p-4 shadow-soft md:p-6">
+      <div className="erp-page-body">
+        <div className="flex flex-wrap items-start gap-4 rounded-2xl border border-border/60 bg-canvas p-3 shadow-soft md:p-4">
           <EmployeeAvatar name={employee.fullName} src={employee.avatarDataUrl} className="size-20" />
           <ContactBlock employee={employee} />
         </div>

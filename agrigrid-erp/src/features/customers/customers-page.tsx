@@ -118,7 +118,7 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
         title="Farmers & customers"
         description={`Unified farmer and commercial records for ${org.name}. Search by name or phone; group pricing appears on detail.`}
         crumbs={[
-          { label: "Customers & demand", href: "/customers" },
+          { label: "Customers", href: "/customers" },
           { label: "Farmers & customers" },
         ]}
         actions={
@@ -263,7 +263,7 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
         }
       >
         {detail?.customer ? (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-4">
             <GroupPricingSummary
               customer={detail.customer}
               groups={detail.groups}
@@ -310,7 +310,7 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
                 Service history
               </h4>
               <p className="text-sm text-muted-foreground">
-                Bookings and work orders appear here after Phase 02 dispatch.
+                Bookings and work orders appear here once scheduled.
               </p>
             </section>
           </div>

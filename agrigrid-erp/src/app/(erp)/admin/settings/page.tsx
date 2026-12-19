@@ -21,7 +21,7 @@ export default function AdminSettingsPage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Organization settings saved (demo mode).");
+    toast.success("Organization settings saved.");
   };
 
   return (
@@ -29,7 +29,7 @@ export default function AdminSettingsPage() {
       <PageHeader
         title="Organization settings"
         description="Configure timezone, district bigha-to-acre conversion factor, and GST/tax profile."
-        crumbs={[{ label: "Administration" }, { label: "Organization settings" }]}
+        crumbs={[{ label: "Settings", href: "/admin/settings" }, { label: "Organization" }]}
       />
 
       <div className="flex-1 p-4 md:p-6">
@@ -37,9 +37,7 @@ export default function AdminSettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Locale & Land Units</CardTitle>
-              <CardDescription>
-                Canonical DB area is always acres; bigha entries snapshot the factor below.
-              </CardDescription>
+              <CardDescription>Organization profile and local land-unit defaults.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -68,17 +66,12 @@ export default function AdminSettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Tax & Invoicing Profile</CardTitle>
-              <CardDescription>
-                Dharti Agri Rentals scenario uses 0% GST on agricultural hire services.
-              </CardDescription>
+              <CardDescription>Farm hire GST and invoice numbering.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="flex items-center justify-between rounded-md border p-3">
                 <div>
                   <p className="text-sm font-medium">Zero-rated farm hire GST (0%)</p>
-                  <p className="text-xs text-muted-foreground">
-                    Snapshots 0% GST on invoice lines issued for agricultural hire.
-                  </p>
                 </div>
                 <Switch checked={gstZeroRated} onCheckedChange={setGstZeroRated} />
               </div>

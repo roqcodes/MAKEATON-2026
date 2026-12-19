@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, CalendarDays, Gauge, Menu, Tractor, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, Gauge, Menu, Tractor, Users } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const tabs = [
   { href: "/overview", label: "Home", icon: Gauge },
-  { href: "/analytics", label: "Insights", icon: BarChart3 },
   { href: "/bookings", label: "Bookings", icon: CalendarDays },
+  { href: "/work-orders", label: "Jobs", icon: ClipboardList },
   { href: "/fleet/machinery", label: "Fleet", icon: Tractor },
-  { href: "/customers", label: "People", icon: Users },
+  { href: "/customers", label: "Farmers", icon: Users },
 ] as const;
 
 type MobileBottomNavProps = {

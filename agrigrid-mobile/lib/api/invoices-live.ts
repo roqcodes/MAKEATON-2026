@@ -1,7 +1,5 @@
 import { useLiveBackend } from "@/constants/app-config";
-import type { FarmerInvoice, InvoiceStatus } from "@/data/seed/invoices";
-import { seedInvoices } from "@/data/seed/invoices";
-import { seedIds } from "@/data/seed/ids";
+import type { FarmerInvoice, InvoiceStatus } from "@/lib/types/invoice";
 import { humanizeSupabaseError } from "@/lib/api/errors";
 import { supabase } from "@/lib/supabase";
 
@@ -12,6 +10,7 @@ type InvoiceRow = {
   issue_date: string;
   due_date: string | null;
   total_inr: number;
+  booking_id: string | null;
 };
 
 function formatDateLabel(iso: string | null | undefined): string {
@@ -50,21 +49,21 @@ export type InvoicesResult = {
 
 export async function fetchLiveInvoices(customerId: string): Promise<InvoicesResult> {
   if (!useLiveBackend || !supabase) {
-    return { invoices: seedInvoices, source: "seed" };
+    return { invoices: [], source: "live", error: "Supabase is not configured" };
   }
 
   const { data, error } = await supabase
     .from("invoices")
-    .select("id, invoice_no, status, issue_date, due_date, total_inr")
+    .select("id, invoice_no, status, issue_date, due_date, total_inr, booking_id")
     .eq("customer_id", customerId)
     .order("issue_date", { ascending: false });
 
-  if (error || !data?.length) {
-    return {
-      invoices: seedInvoices,
-      source: "seed",
-      error: error ? humanizeSupabaseError(error.message) : undefined,
-    };
+  if (error) {
+    return { invoices: [], source: "live", error: humanizeSupabaseError(error.message) };
+  }
+
+  if (!data?.length) {
+    return { invoices: [], source: "live" };
   }
 
   const ids = data.map((r) => r.id);
@@ -94,12 +93,7 @@ export async function fetchLiveInvoices(customerId: string): Promise<InvoicesRes
     const status = mapStatus(row);
     return {
       id: row.id,
-      bookingId:
-        row.id === seedIds.invoices.rotavation
-          ? seedIds.bookings.rotavatorConfirmed
-          : row.id === seedIds.invoices.sprayerOverdue
-            ? seedIds.bookings.strawPending
-            : "",
+      bookingId: row.booking_id ?? "",
       number: row.invoice_no,
       title: lineItems[0]?.label ?? row.invoice_no,
       amountInr: Number(row.total_inr),

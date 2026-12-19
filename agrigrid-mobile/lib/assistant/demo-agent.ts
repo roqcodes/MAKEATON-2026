@@ -1,8 +1,8 @@
-import { seedIds } from "@/data/seed/ids";
-import { getCatalogItemByCode } from "@/data/seed/catalog";
 import type { AppLanguage } from "@/constants/i18n";
 import type { FarmerProfile } from "@/stores/useAppStore";
-import type { FarmField } from "@/stores/useFarmStore";
+import type { FarmField } from "@/lib/types/farm";
+import { resolveCatalogItemByCode } from "@/lib/api/catalog";
+import { TIME_WINDOWS, nextBookingDates } from "@/lib/booking-schedule";
 
 export type AssistantPhase =
   | "ready"
@@ -22,7 +22,11 @@ export type VoiceBookingDraft = {
   fieldAcres: number;
   dateLabel: string;
   timeLabel: string;
+  preferredDateIso: string;
+  preferredTimeWindow: string;
   estimatedTotalInr: number;
+  pricingUnit: string;
+  agreedRateInr: number;
 };
 
 type AgentContext = {
@@ -81,10 +85,10 @@ const copy = {
   },
 };
 
-export function runDemoVoiceFlow(
+export async function runVoiceFlow(
   ctx: AgentContext,
   userPhrase?: string,
-): AgentResult {
+): Promise<AgentResult> {
   const field =
     ctx.fields.find((f) => f.label.toLowerCase().includes("bicholi")) ??
     ctx.fields[0];
@@ -111,16 +115,38 @@ export function runDemoVoiceFlow(
     };
   }
 
-  const seedDrill = getCatalogItemByCode("SEED_DRILL");
+  const seedDrill = await resolveCatalogItemByCode("SEED_DRILL");
+  if (!seedDrill) {
+    return {
+      phase: "clarifying",
+      badge: ctx.language === "hi" ? "कैटलॉग खाली" : "Catalogue empty",
+      primary:
+        ctx.language === "hi"
+          ? "यार्ड कैटलॉग अभी खाली है।"
+          : "The yard catalogue has no machines yet.",
+      secondary:
+        ctx.language === "hi"
+          ? "उपकरण सूची से बुक करें जब रेट जुड़ जाएँ।"
+          : "Book from Equipment once the yard adds rates.",
+    };
+  }
+  const slot = nextBookingDates(1)[0];
+  const morning = TIME_WINDOWS[0];
   const bookingDraft: VoiceBookingDraft = {
-    equipmentId: seedDrill?.id ?? seedIds.catalog.seedDrill,
-    equipmentName: seedDrill?.name ?? "Seed Drill",
+    equipmentId: seedDrill.id,
+    equipmentName: seedDrill.name,
     fieldId: field.id,
     fieldLabel: `${field.label} · ${field.areaAcres} Acres`,
     fieldAcres: field.areaAcres,
-    dateLabel: "24 Jun",
-    timeLabel: "7:00 AM",
-    estimatedTotalInr: Math.round((seedDrill?.priceInr ?? 900) * field.areaAcres * 0.92),
+    dateLabel: slot?.label ?? "Tomorrow",
+    timeLabel: morning?.label ?? "Morning",
+    preferredDateIso: slot?.iso ?? new Date().toISOString().slice(0, 10),
+    preferredTimeWindow: morning?.id ?? "morning",
+    agreedRateInr: seedDrill.priceInr,
+    pricingUnit: seedDrill.unit === "day" ? "day" : "acre",
+    estimatedTotalInr: Math.round(
+      seedDrill.unit === "day" ? seedDrill.priceInr : seedDrill.priceInr * field.areaAcres,
+    ),
   };
 
   if (ctx.language === "ml") {

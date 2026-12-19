@@ -1,18 +1,16 @@
 import { useState } from "react";
-import { View, Pressable } from "react-native";
+import { View } from "react-native";
 import { AppScrollView } from "@/components/ui/AppScrollView";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeft, AudioLines, X, Mic } from "lucide-react-native";
+import { ArrowLeft, AudioLines, X } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-import { AppText, Button, IconButton } from "@/components/ui";
+import { AppText, Button, IconButton, Banner } from "@/components/ui";
 import { useAssistantStore } from "@/stores/useAssistantStore";
-import { useBookingsStore } from "@/stores/useBookingsStore";
-import { useBookingDraftStore } from "@/stores/useBookingDraftStore";
-import { getCatalogItem } from "@/data/seed/catalog";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { requestBookingViaRpc } from "@/lib/api/bookings-live";
 import { assistantColors } from "@/constants/assistant-theme";
 import { ScreenRoot } from "@/components/layout/ScreenRoot";
-import { colors } from "@/constants/theme";
 import { useCopy } from "@/hooks/useCopy";
 
 export default function AssistantBookingSummaryScreen() {
@@ -21,17 +19,13 @@ export default function AssistantBookingSummaryScreen() {
   const copy = useCopy();
   const voiceDraft = useAssistantStore((s) => s.voiceDraft);
   const resetAssistant = useAssistantStore((s) => s.reset);
-  const addBooking = useBookingsStore((s) => s.addBooking);
-  const startFromEquipment = useBookingDraftStore((s) => s.startFromEquipment);
-  const patchDraft = useBookingDraftStore((s) => s.patch);
+  const customerId = useAuthStore((s) => s.customerId);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!voiceDraft) {
     return (
-      <View
-        className="flex-1 items-center justify-center"
-        style={{ backgroundColor: assistantColors.surface }}
-      >
+      <View className="flex-1 items-center justify-center" style={{ backgroundColor: assistantColors.surface }}>
         <AppText style={{ color: assistantColors.onSurface }}>No voice draft</AppText>
         <Button title="Back" className="mt-4" onPress={() => router.back()} />
       </View>
@@ -39,115 +33,88 @@ export default function AssistantBookingSummaryScreen() {
   }
 
   const confirm = async () => {
+    if (!customerId) {
+      setError("Sign in to confirm this booking");
+      return;
+    }
     setLoading(true);
-    const item = getCatalogItem(voiceDraft.equipmentId);
-    if (item) startFromEquipment(item);
-    patchDraft({
+    setError(null);
+    const idempotencyKey = `assistant-${voiceDraft.equipmentId}-${voiceDraft.fieldId}-${voiceDraft.preferredDateIso}`;
+    const result = await requestBookingViaRpc({
+      customerId,
+      serviceCatalogItemId: voiceDraft.equipmentId,
       fieldId: voiceDraft.fieldId,
-      fieldLabel: voiceDraft.fieldLabel,
-      fieldAcres: voiceDraft.fieldAcres,
-      preferredDateLabel: voiceDraft.dateLabel,
-      preferredTime: voiceDraft.timeLabel,
-      estimatedTotalInr: voiceDraft.estimatedTotalInr,
+      pricingUnit: voiceDraft.pricingUnit,
+      agreedRateInr: voiceDraft.agreedRateInr,
+      estimatedQuantity: voiceDraft.pricingUnit === "acre" ? voiceDraft.fieldAcres : undefined,
+      preferredDate: voiceDraft.preferredDateIso,
+      preferredTimeWindow: voiceDraft.preferredTimeWindow,
+      source: "assistant",
+      notes: "Requested via voice assistant",
+      idempotencyKey,
     });
-    addBooking({
-      title: `${voiceDraft.equipmentName} (AI)`,
-      status: "pending",
-      dateLabel: `${voiceDraft.dateLabel}, ${voiceDraft.timeLabel}`,
-      scheduleShort: `${voiceDraft.dateLabel}, ${voiceDraft.timeLabel}`,
-      totalInr: voiceDraft.estimatedTotalInr,
-      fieldLabel: voiceDraft.fieldLabel,
-    });
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await new Promise((r) => setTimeout(r, 400));
     setLoading(false);
+    if (result.error || !result.bookingId) {
+      setError(result.error ?? "Could not create booking");
+      return;
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     resetAssistant();
-    router.replace("/(tabs)/bookings");
+    router.replace({ pathname: "/booking/[id]", params: { id: result.bookingId } });
   };
 
   return (
     <ScreenRoot topInsetColor={assistantColors.surface}>
-    <View className="flex-1" style={{ backgroundColor: assistantColors.surface }}>
-      <View className="flex-row items-center justify-between px-5 pb-3">
-        <IconButton
-          icon={ArrowLeft}
-          variant="default"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-        />
-        <View
-          className="flex-row items-center gap-2 rounded-full px-3 py-1.5"
-          style={{ backgroundColor: assistantColors.primaryContainer }}
-        >
-          <AudioLines size={16} color={assistantColors.onPrimaryContainer} />
-          <AppText variant="caption" style={{ color: assistantColors.onPrimaryContainer }}>
-            {copy("aiPrepared")}
-          </AppText>
-        </View>
-        <IconButton
-          icon={X}
-          variant="default"
-          accessibilityLabel="Close"
-          onPress={() => {
-            resetAssistant();
-            router.back();
-          }}
-        />
-      </View>
-
-      <AppScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 }}
-      >
-        <AppText variant="title" style={{ color: assistantColors.onSurface }}>
-          {copy("readyToBook")}
-        </AppText>
-        <AppText variant="caption" className="mt-2" style={{ color: assistantColors.onSurfaceVariant }}>
-          {copy("checkVoiceRequest")}
-        </AppText>
-
-        <View className="mt-6 gap-4 rounded-lg border border-border bg-surface p-5">
-          <View className="border-b border-border pb-4">
-            <AppText variant="subtitle">{voiceDraft.equipmentName}</AppText>
-            <AppText variant="caption" muted className="mt-1">
-              Driver & tractor included
-            </AppText>
-          </View>
-          <View className="flex-row justify-between">
-            <AppText muted>{copy("field")}</AppText>
-            <AppText variant="label">{voiceDraft.fieldLabel}</AppText>
-          </View>
-          <View className="flex-row justify-between">
-            <AppText muted>{copy("dateTime")}</AppText>
-            <AppText variant="label" className="tabular-nums">
-              {voiceDraft.dateLabel}, {voiceDraft.timeLabel}
-            </AppText>
-          </View>
-          <View className="flex-row justify-between border-t border-border pt-4">
-            <AppText variant="label">{copy("estimatedTotal")}</AppText>
-            <AppText variant="subtitle" className="text-primary tabular-nums">
-              ₹{voiceDraft.estimatedTotalInr.toLocaleString("en-IN")}
-            </AppText>
-          </View>
-          <Pressable
-            onPress={() => router.back()}
-            className="flex-row items-center gap-2 self-start rounded-full bg-background px-4 py-2"
+      <View className="flex-1" style={{ backgroundColor: assistantColors.surface }}>
+        <View className="flex-row items-center justify-between px-5 pb-3">
+          <IconButton icon={ArrowLeft} variant="default" accessibilityLabel="Back" onPress={() => router.back()} />
+          <View
+            className="flex-row items-center gap-2 rounded-full px-3 py-1.5"
+            style={{ backgroundColor: assistantColors.primaryContainer }}
           >
-            <Mic size={18} color={colors.primary} />
-            <AppText variant="label" className="text-primary">
-              {copy("speakToChange")}
+            <AudioLines size={16} color={assistantColors.onPrimaryContainer} />
+            <AppText variant="caption" style={{ color: assistantColors.onPrimaryContainer }}>
+              {copy("aiPrepared")}
             </AppText>
-          </Pressable>
+          </View>
+          <IconButton
+            icon={X}
+            variant="default"
+            accessibilityLabel="Close"
+            onPress={() => {
+              resetAssistant();
+              router.back();
+            }}
+          />
         </View>
-      </AppScrollView>
 
-      <View className="px-5 pb-6" style={{ paddingBottom: insets.bottom + 16 }}>
-        <Button
-          title={copy("confirmBooking")}
-          loading={loading}
-          onPress={confirm}
-        />
+        <AppScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 }}>
+          <AppText variant="title" style={{ color: assistantColors.onSurface }}>
+            {voiceDraft.equipmentName}
+          </AppText>
+          <AppText variant="body" className="mt-2" style={{ color: assistantColors.onSurfaceVariant }}>
+            {voiceDraft.fieldLabel}
+          </AppText>
+          <AppText variant="caption" className="mt-1 tabular-nums" style={{ color: assistantColors.onSurfaceVariant }}>
+            {voiceDraft.dateLabel} · {voiceDraft.timeLabel}
+          </AppText>
+          <AppText variant="subtitle" className="mt-4 tabular-nums" style={{ color: assistantColors.primary }}>
+            ₹{voiceDraft.estimatedTotalInr.toLocaleString("en-IN")} est.
+          </AppText>
+
+          {error ? <Banner title="Booking failed" message={error} className="mt-6" /> : null}
+
+          <Button title={copy("confirmBooking")} size="lg" className="mt-8" loading={loading} onPress={confirm} />
+
+          <Button
+            title="Re-record request"
+            variant="ghost"
+            size="md"
+            className="mt-4 w-full"
+            onPress={() => router.push("/assistant")}
+          />
+        </AppScrollView>
       </View>
-    </View>
     </ScreenRoot>
   );
 }

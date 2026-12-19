@@ -3,8 +3,9 @@ import { fetchLiveBookings } from "@/lib/api/bookings-live";
 import { useLiveBackend } from "@/constants/app-config";
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { FarmerBooking } from "@/lib/booking-types";
+import { supabase } from "@/lib/supabase";
 
-export function useFarmerBookings(localBookings: FarmerBooking[]) {
+export function useFarmerBookings() {
   const customerId = useAuthStore((s) => s.customerId);
   const [liveBookings, setLiveBookings] = useState<FarmerBooking[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -26,10 +27,26 @@ export function useFarmerBookings(localBookings: FarmerBooking[]) {
     void reload();
   }, [reload]);
 
+  useEffect(() => {
+    const client = supabase;
+    if (!useLiveBackend || !customerId || !client) return;
+    const channel = client
+      .channel(`farmer-bookings-${customerId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "bookings", filter: `customer_id=eq.${customerId}` },
+        () => void reload(),
+      )
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [customerId, reload]);
+
   const usingLive =
     useLiveBackend && Boolean(customerId && liveBookings !== null && !error);
 
-  const bookings = usingLive ? liveBookings! : localBookings;
+  const bookings = useLiveBackend ? (liveBookings ?? []) : [];
 
   return { bookings, loading, error, reload, usingLive };
 }

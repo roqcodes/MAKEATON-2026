@@ -1,0 +1,986 @@
+"use server";
+
+import { buildHindiBookingConfirmation } from "@/lib/domain/messages/hi";
+import type { ServiceResult } from "@/lib/services/interfaces";
+import { getOrgContext } from "@/lib/services/org";
+import { createClient } from "@/lib/supabase/server";
+import type { AddExpenseInput, DeferredPromiseInput, RecordPaymentInput, SettleDepositInput, UpsertRateCardInput } from "@/lib/validation/finance";
+import type { AdjustPartsStockInput, CheckoutToolInput, CompleteMaintenanceInput, RegisterMachineInput, ReportBreakdownInput, ReturnToolInput } from "@/lib/validation/fleet";
+import type { CompleteOnboardingInput } from "@/lib/validation/hr";
+import type { FarmerConfirmationInput, FuelEntryInput, JobMeasurementInput, MeterReadingInput } from "@/lib/validation/operations";
+import type { AllocateScheduleInput, CreateOperatorInput, OperatorLeaveInput, RainRescheduleInput, ReorderQueueInput } from "@/lib/validation/orchestration";
+
+type Ok = ServiceResult<{ saved: true }>;
+
+async function db() {
+  const org = await getOrgContext();
+  const supabase = await createClient();
+  return { orgId: org.organizationId, supabase };
+}
+
+function fail(message: string): Ok {
+  return { ok: false, error: { code: "DB_ERROR", message } };
+}
+
+function saved(): Ok {
+  return { ok: true, data: { saved: true } };
+}
+
+function rpcMessage(error: { message: string }): string {
+  const text = error.message;
+  const known = text.split(":");
+  return known.length > 1 ? known.slice(1).join(":").trim() : text;
+}
+
+export async function confirmBookingRecord(bookingId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: booking, error } = await supabase
+    .from("bookings")
+    .select("id, status, booking_no, estimated_quantity, season, customers(display_name), villages(name), service_catalog_items(name)")
+    .eq("id", bookingId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (error || !booking) return fail(error?.message ?? "Booking not found.");
+  const row = booking as Record<string, unknown>;
+  if (!["draft", "quoted"].includes(String(row.status))) {
+    return fail(`Cannot confirm a booking that is ${String(row.status)}.`);
+  }
+  const customer = Array.isArray(row.customers) ? row.customers[0] : row.customers;
+  const village = Array.isArray(row.villages) ? row.villages[0] : row.villages;
+  const service = Array.isArray(row.service_catalog_items) ? row.service_catalog_items[0] : row.service_catalog_items;
+  const message = buildHindiBookingConfirmation({
+    farmerName: String((customer as { display_name?: string } | null)?.display_name ?? "किसान"),
+    serviceName: String((service as { name?: string } | null)?.name ?? "सेवा"),
+    villageName: String((village as { name?: string } | null)?.name ?? ""),
+    acres: Number(row.estimated_quantity ?? 0),
+    preferredDate: String(row.season ?? ""),
+    bookingNo: String(row.booking_no),
+    yardPhone: "9826010000",
+  });
+  const now = new Date().toISOString();
+  const { error: updateError } = await supabase
+    .from("bookings")
+    .update({ status: "confirmed", confirmed_at: now, hindi_confirmation_sent_at: now })
+    .eq("id", bookingId)
+    .eq("organization_id", orgId);
+  if (updateError) return fail(updateError.message);
+  await supabase.from("booking_confirmations").insert({
+    organization_id: orgId,
+    booking_id: bookingId,
+    locale: "hi",
+    channel: "whatsapp_manual",
+    message_text: message,
+  });
+  await supabase.from("booking_status_history").insert({
+    organization_id: orgId,
+    booking_id: bookingId,
+    from_status: row.status,
+    to_status: "confirmed",
+    reason: "Confirmed with Hindi message",
+  });
+  return saved();
+}
+
+export async function enqueueBookingRecord(bookingId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: current } = await supabase
+    .from("bookings")
+    .select("status")
+    .eq("id", bookingId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (!current || (current as { status: string }).status !== "confirmed") {
+    return fail("Only a confirmed booking can enter the queue.");
+  }
+  const { data: queued } = await supabase
+    .from("bookings")
+    .select("queue_position")
+    .eq("organization_id", orgId)
+    .eq("status", "queued");
+  const next = Math.max(0, ...((queued ?? []) as { queue_position: number | null }[]).map((r) => r.queue_position ?? 0)) + 1;
+  const { error } = await supabase
+    .from("bookings")
+    .update({ status: "queued", queue_position: next, queue_entered_at: new Date().toISOString() })
+    .eq("id", bookingId);
+  if (error) return fail(error.message);
+  await supabase.from("booking_status_history").insert({
+    organization_id: orgId,
+    booking_id: bookingId,
+    from_status: "confirmed",
+    to_status: "queued",
+    reason: `Fair queue position ${next}`,
+  });
+  return saved();
+}
+
+export async function reorderQueueRecord(input: ReorderQueueInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase
+    .from("bookings")
+    .update({ queue_position: input.newPosition })
+    .eq("id", input.bookingId)
+    .eq("organization_id", orgId)
+    .eq("status", "queued");
+  if (error) return fail(error.message);
+  await supabase.from("booking_status_history").insert({
+    organization_id: orgId,
+    booking_id: input.bookingId,
+    from_status: "queued",
+    to_status: "queued",
+    reason: input.reason,
+  });
+  return saved();
+}
+
+export async function allocateScheduleRecord(input: AllocateScheduleInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.rpc("allocate_booking_resources", {
+    p_booking_id: input.bookingId,
+    p_machine_id: input.machineId,
+    p_implement_id: input.implementId ?? null,
+    p_operator_id: input.operatorId ?? null,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+    p_travel_buffer_minutes: input.travelBufferMinutes,
+  });
+  if (error) return fail(rpcMessage(error));
+
+  const { data: existing } = await supabase
+    .from("work_orders")
+    .select("id")
+    .eq("booking_id", input.bookingId)
+    .maybeSingle();
+  if (!existing) {
+    const workOrderNo = `WO-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+    const { error: woError } = await supabase.from("work_orders").insert({
+      organization_id: orgId,
+      work_order_no: workOrderNo,
+      booking_id: input.bookingId,
+      status: "assigned",
+      assigned_operator_id: input.operatorId ?? null,
+    });
+    if (woError) return fail(woError.message);
+  }
+  return saved();
+}
+
+export async function releaseReservationsRecord(bookingId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  await supabase.from("booking_resources").delete().eq("booking_id", bookingId).eq("organization_id", orgId);
+  const { error } = await supabase
+    .from("bookings")
+    .update({ status: "confirmed", scheduled_start: null, scheduled_end: null })
+    .eq("id", bookingId)
+    .eq("organization_id", orgId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function rescheduleForRainRecord(input: RainRescheduleInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  for (const bookingId of input.bookingIds) {
+    const { data } = await supabase
+      .from("bookings")
+      .select("scheduled_start, scheduled_end, status")
+      .eq("id", bookingId)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    const row = data as { scheduled_start: string | null; scheduled_end: string | null; status: string } | null;
+    if (!row?.scheduled_start || !row.scheduled_end) {
+      return fail("Rain reschedule needs a booking that already has a schedule.");
+    }
+    const shift = input.shiftDays * 24 * 60 * 60 * 1000;
+    const { error } = await supabase
+      .from("bookings")
+      .update({
+        scheduled_start: new Date(new Date(row.scheduled_start).getTime() + shift).toISOString(),
+        scheduled_end: new Date(new Date(row.scheduled_end).getTime() + shift).toISOString(),
+        weather_note: input.weatherNote,
+        status: "queued",
+      })
+      .eq("id", bookingId);
+    if (error) return fail(error.message);
+    await supabase.from("booking_resources").delete().eq("booking_id", bookingId);
+    await supabase.from("booking_status_history").insert({
+      organization_id: orgId,
+      booking_id: bookingId,
+      from_status: row.status,
+      to_status: "queued",
+      reason: input.weatherNote,
+    });
+  }
+  return saved();
+}
+
+export async function addOperatorRecord(input: CreateOperatorInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("operators").insert({
+    organization_id: orgId,
+    display_name: input.displayName,
+    phone: input.phone,
+    home_village_id: input.homeVillageId,
+    hourly_rate_inr: input.hourlyRateInr,
+    skills: input.skills,
+    is_active: true,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function addOperatorLeaveRecord(input: OperatorLeaveInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("operator_availability").insert({
+    organization_id: orgId,
+    operator_id: input.operatorId,
+    unavailable_range: `[${input.startsAt},${input.endsAt})`,
+    reason: input.reason,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+async function workOrderAsset(workOrderId: string, orgId: string) {
+  const { supabase } = await db();
+  const { data } = await supabase
+    .from("work_orders")
+    .select("booking_id, assigned_operator_id, status")
+    .eq("id", workOrderId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  const row = data as { booking_id: string; assigned_operator_id: string | null; status: string } | null;
+  if (!row) return null;
+  const { data: resource } = await supabase
+    .from("booking_resources")
+    .select("asset_id")
+    .eq("booking_id", row.booking_id)
+    .eq("role", "primary")
+    .maybeSingle();
+  return {
+    status: row.status,
+    operatorId: row.assigned_operator_id,
+    assetId: (resource as { asset_id: string } | null)?.asset_id ?? null,
+    bookingId: row.booking_id,
+  };
+}
+
+export async function startWorkOrderRecord(workOrderId: string, meterStart?: number): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const current = await workOrderAsset(workOrderId, orgId);
+  if (!current) return fail("Work order not found.");
+  if (!["assigned", "scheduled", "paused"].includes(current.status)) {
+    return fail(`Cannot start a work order that is ${current.status}.`);
+  }
+  const { error } = await supabase
+    .from("work_orders")
+    .update({ status: "in_progress", started_at: new Date().toISOString() })
+    .eq("id", workOrderId);
+  if (error) return fail(error.message);
+  await supabase.from("bookings").update({ status: "in_service" }).eq("id", current.bookingId);
+  if (meterStart != null && current.assetId) {
+    await supabase.from("meter_readings").insert({
+      organization_id: orgId,
+      work_order_id: workOrderId,
+      asset_id: current.assetId,
+      reading_type: "start",
+      engine_hours: meterStart,
+    });
+  }
+  return saved();
+}
+
+export async function pauseWorkOrderRecord(workOrderId: string, reason: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("work_orders").update({ status: "paused" }).eq("id", workOrderId).eq("organization_id", orgId);
+  if (error) return fail(error.message);
+  await supabase.from("work_order_events").insert({
+    organization_id: orgId,
+    work_order_id: workOrderId,
+    event_type: "paused",
+    payload: { reason },
+  });
+  return saved();
+}
+
+export async function recordMeterRecord(input: MeterReadingInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const current = await workOrderAsset(input.workOrderId, orgId);
+  if (!current?.assetId) return fail("Assign a machine before recording the meter.");
+  const { error } = await supabase.from("meter_readings").insert({
+    organization_id: orgId,
+    work_order_id: input.workOrderId,
+    asset_id: current.assetId,
+    reading_type: input.readingType,
+    engine_hours: input.engineHours,
+  });
+  if (error) return fail(error.message);
+  if (input.readingType === "end") {
+    await supabase.from("assets").update({ engine_hours: input.engineHours }).eq("id", current.assetId);
+  }
+  return saved();
+}
+
+export async function recordMeasurementRecord(input: JobMeasurementInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("field_measurements").insert({
+    organization_id: orgId,
+    work_order_id: input.workOrderId,
+    area_acres: input.areaAcres,
+    idle_minutes: input.idleMinutes,
+    farmer_claimed_acres: input.farmerClaimedAcres ?? null,
+    operator_measured_acres: input.areaAcres,
+    is_disputed: input.isDisputed,
+  });
+  if (error) return fail(error.message);
+  if (input.isDisputed) {
+    await supabase.from("work_orders").update({ status: "disputed", disputed_reason: input.notes ?? "Acreage disputed" }).eq("id", input.workOrderId);
+  }
+  return saved();
+}
+
+export async function resolveDisputeRecord(workOrderId: string, agreedAcres: number): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase
+    .from("field_measurements")
+    .update({ area_acres: agreedAcres, is_disputed: false, operator_measured_acres: agreedAcres })
+    .eq("work_order_id", workOrderId)
+    .eq("organization_id", orgId);
+  if (error) return fail(error.message);
+  await supabase.from("work_orders").update({ status: "in_progress", disputed_reason: null }).eq("id", workOrderId);
+  return saved();
+}
+
+export async function recordFuelRecord(input: FuelEntryInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const current = await workOrderAsset(input.workOrderId, orgId);
+  if (!current?.assetId) return fail("Assign a machine before logging fuel.");
+  const cost = Math.round(input.liters * input.ratePerLiterInr * 100) / 100;
+  const { error } = await supabase.from("fuel_transactions").insert({
+    organization_id: orgId,
+    asset_id: current.assetId,
+    work_order_id: input.workOrderId,
+    liters: input.liters,
+    cost_inr: cost,
+  });
+  if (error) return fail(error.message);
+  await supabase.from("operational_expenses").insert({
+    organization_id: orgId,
+    category: "fuel",
+    amount_inr: cost,
+    asset_id: current.assetId,
+    work_order_id: input.workOrderId,
+    notes: `${input.liters} L`,
+  });
+  return saved();
+}
+
+export async function confirmFarmerRecord(input: FarmerConfirmationInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: wo } = await supabase.from("work_orders").select("booking_id").eq("id", input.workOrderId).maybeSingle();
+  const bookingId = (wo as { booking_id: string } | null)?.booking_id;
+  const { data: booking } = bookingId
+    ? await supabase.from("bookings").select("customer_id").eq("id", bookingId).maybeSingle()
+    : { data: null };
+  const { error } = await supabase.from("farmer_confirmations").insert({
+    organization_id: orgId,
+    work_order_id: input.workOrderId,
+    confirmed_by_customer_id: (booking as { customer_id: string } | null)?.customer_id ?? null,
+    farmer_name: input.farmerName,
+    method: input.method,
+    otp_verified: input.otpVerified,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function completeWorkOrderRecord(workOrderId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: wo, error } = await supabase
+    .from("work_orders")
+    .select("id, status, booking_id, assigned_operator_id, work_order_no, bookings(customer_id, agreed_rate_inr, pricing_unit, season, service_catalog_items(name))")
+    .eq("id", workOrderId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (error || !wo) return fail(error?.message ?? "Work order not found.");
+  const row = wo as Record<string, unknown>;
+  if (row.status === "disputed") return fail("Resolve the acreage dispute before completing the job.");
+  const { data: confirmation } = await supabase.from("farmer_confirmations").select("id").eq("work_order_id", workOrderId).maybeSingle();
+  if (!confirmation) return fail("Farmer confirmation is required before completion.");
+  const { data: measure } = await supabase
+    .from("field_measurements")
+    .select("area_acres, is_disputed")
+    .eq("work_order_id", workOrderId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const measurement = measure as { area_acres: number; is_disputed: boolean } | null;
+  if (!measurement) return fail("Record the acres worked before completing the job.");
+  if (measurement.is_disputed) return fail("Resolve the acreage dispute before completing the job.");
+
+  const { error: updateError } = await supabase
+    .from("work_orders")
+    .update({ status: "completed", completed_at: new Date().toISOString() })
+    .eq("id", workOrderId);
+  if (updateError) return fail(updateError.message);
+  await supabase.from("bookings").update({ status: "completed" }).eq("id", row.booking_id as string);
+
+  const booking = (Array.isArray(row.bookings) ? row.bookings[0] : row.bookings) as {
+    customer_id: string;
+    agreed_rate_inr: number;
+    pricing_unit: string;
+    season: string;
+    service_catalog_items: { name: string } | { name: string }[] | null;
+  } | null;
+  if (booking) {
+    const service = Array.isArray(booking.service_catalog_items)
+      ? booking.service_catalog_items[0]
+      : booking.service_catalog_items;
+    const qty = Number(measurement.area_acres);
+    const rate = Number(booking.agreed_rate_inr);
+    const total = Math.round(qty * rate * 100) / 100;
+    const invoiceNo = `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+    const { data: invoice, error: invoiceError } = await supabase
+      .from("invoices")
+      .insert({
+        organization_id: orgId,
+        invoice_no: invoiceNo,
+        customer_id: booking.customer_id,
+        status: "draft",
+        season: booking.season,
+        subtotal_inr: total,
+        tax_inr: 0,
+        total_inr: total,
+        gst_zero_rated: true,
+      })
+      .select("id")
+      .single();
+    if (!invoiceError && invoice) {
+      await supabase.from("invoice_items").insert({
+        organization_id: orgId,
+        invoice_id: (invoice as { id: string }).id,
+        description: service?.name ?? "Agricultural service",
+        quantity: qty,
+        unit: booking.pricing_unit,
+        unit_price_inr: rate,
+        line_total_inr: total,
+        tax_rate_pct: 0,
+        work_order_id: workOrderId,
+      });
+    }
+  }
+
+  if (row.assigned_operator_id) {
+    const { data: operator } = await supabase
+      .from("operators")
+      .select("hourly_rate_inr")
+      .eq("id", row.assigned_operator_id as string)
+      .maybeSingle();
+    const { data: meters } = await supabase
+      .from("meter_readings")
+      .select("reading_type, engine_hours")
+      .eq("work_order_id", workOrderId);
+    const list = (meters ?? []) as { reading_type: string; engine_hours: number }[];
+    const start = list.find((m) => m.reading_type === "start");
+    const end = list.find((m) => m.reading_type === "end");
+    const hours = start && end ? Math.max(end.engine_hours - start.engine_hours, 0.5) : 1;
+    const rate = Number((operator as { hourly_rate_inr: number } | null)?.hourly_rate_inr ?? 0);
+    await supabase.from("operator_time_entries").insert({
+      organization_id: orgId,
+      operator_id: row.assigned_operator_id,
+      work_order_id: workOrderId,
+      hours,
+      rate_inr: rate,
+      total_inr: Math.round(hours * rate * 100) / 100,
+      status: "pending",
+    });
+  }
+  return saved();
+}
+
+export async function markFollowUpRecord(followUpId: string): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase.from("straw_reaper_followups").update({ status: "booked" }).eq("id", followUpId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function registerMachineRecord(input: RegisterMachineInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const kind = input.category === "tractor" ? "tractor" : "harvester";
+  const name = input.category === "straw_reaper" ? `${input.name} straw reaper` : input.name;
+  const { error } = await supabase.from("assets").insert({
+    organization_id: orgId,
+    kind,
+    name,
+    registration_no: input.registrationNo,
+    status: input.status,
+    engine_hours: input.engineHours,
+    service_interval_hours: input.serviceIntervalHours,
+    last_service_engine_hours: 0,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function updateHourMeterRecord(machineId: string, hours: number): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase.from("assets").update({ engine_hours: hours }).eq("id", machineId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function toggleCompatibilityRecord(machineId: string, implementId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data } = await supabase
+    .from("asset_compatibility")
+    .select("id")
+    .eq("tractor_asset_id", machineId)
+    .eq("implement_asset_id", implementId)
+    .maybeSingle();
+  if (data) {
+    const { error } = await supabase.from("asset_compatibility").delete().eq("id", (data as { id: string }).id);
+    if (error) return fail(error.message);
+    return saved();
+  }
+  const { error } = await supabase.from("asset_compatibility").insert({
+    organization_id: orgId,
+    tractor_asset_id: machineId,
+    implement_asset_id: implementId,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function checkoutToolRecord(input: CheckoutToolInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: tool } = await supabase.from("assets").select("status, deposit_inr").eq("id", input.toolId).maybeSingle();
+  const asset = tool as { status: string; deposit_inr: number | null } | null;
+  if (!asset || asset.status !== "available") return fail("That tool is not available.");
+  const { data: rental, error } = await supabase
+    .from("tool_rentals")
+    .insert({
+      organization_id: orgId,
+      asset_id: input.toolId,
+      customer_id: input.customerId,
+      status: "checked_out",
+      daily_rate_inr: 0,
+      deposit_inr: input.depositInr,
+      checked_out_at: new Date().toISOString(),
+      due_back_at: input.dueBackAt,
+    })
+    .select("id")
+    .single();
+  if (error || !rental) return fail(error?.message ?? "Checkout failed.");
+  await supabase.from("assets").update({ status: "allocated" }).eq("id", input.toolId);
+  await supabase.from("deposits").insert({
+    organization_id: orgId,
+    tool_rental_id: (rental as { id: string }).id,
+    amount_inr: input.depositInr,
+    status: "held",
+  });
+  await supabase.from("tool_condition_records").insert({
+    organization_id: orgId,
+    tool_rental_id: (rental as { id: string }).id,
+    phase: "checkout",
+    condition_notes: input.notes || input.conditionGrade,
+  });
+  return saved();
+}
+
+export async function returnToolRecord(input: ReturnToolInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: rental } = await supabase
+    .from("tool_rentals")
+    .select("id, asset_id, deposit_inr")
+    .eq("id", input.toolRentalId)
+    .maybeSingle();
+  const row = rental as { id: string; asset_id: string; deposit_inr: number } | null;
+  if (!row) return fail("Rental not found.");
+  const deduction = input.manualDeductionInr;
+  const { error } = await supabase
+    .from("tool_rentals")
+    .update({ status: "returned", returned_at: new Date().toISOString() })
+    .eq("id", row.id);
+  if (error) return fail(error.message);
+  await supabase.from("assets").update({ status: "available" }).eq("id", row.asset_id);
+  await supabase.from("tool_condition_records").insert({
+    organization_id: orgId,
+    tool_rental_id: row.id,
+    phase: "return",
+    condition_notes: input.notes || input.conditionGrade,
+    damage_deduction_inr: deduction,
+  });
+  const refund = Math.max(0, Number(row.deposit_inr) - deduction);
+  const { data: deposit } = await supabase.from("deposits").select("id").eq("tool_rental_id", row.id).maybeSingle();
+  if (deposit) {
+    await supabase
+      .from("deposits")
+      .update({ status: refund <= 0 ? "forfeited" : deduction > 0 ? "partially_refunded" : "refunded" })
+      .eq("id", (deposit as { id: string }).id);
+    if (refund > 0) {
+      await supabase.from("refunds").insert({
+        organization_id: orgId,
+        deposit_id: (deposit as { id: string }).id,
+        amount_inr: refund,
+      });
+    }
+  }
+  return saved();
+}
+
+export async function runOverdueCheckRecord(): Promise<ServiceResult<{ markedCount: number }>> {
+  const { orgId, supabase } = await db();
+  const now = new Date().toISOString();
+  const { data } = await supabase
+    .from("tool_rentals")
+    .select("id")
+    .eq("organization_id", orgId)
+    .eq("status", "checked_out")
+    .lt("due_back_at", now);
+  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+  if (ids.length === 0) return { ok: true, data: { markedCount: 0 } };
+  const { error } = await supabase.from("tool_rentals").update({ status: "overdue" }).in("id", ids);
+  if (error) return { ok: false, error: { code: "DB_ERROR", message: error.message } };
+  return { ok: true, data: { markedCount: ids.length } };
+}
+
+export async function completeMaintenanceRecord(input: CompleteMaintenanceInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: schedule } = await supabase
+    .from("maintenance_schedules")
+    .select("asset_id, task_name")
+    .eq("id", input.scheduleId)
+    .maybeSingle();
+  const row = schedule as { asset_id: string; task_name: string } | null;
+  if (!row) return fail("Maintenance schedule not found.");
+  const { data: asset } = await supabase.from("assets").select("engine_hours").eq("id", row.asset_id).maybeSingle();
+  const hours = Number((asset as { engine_hours: number } | null)?.engine_hours ?? 0);
+  const { error } = await supabase.from("maintenance_records").insert({
+    organization_id: orgId,
+    asset_id: row.asset_id,
+    engine_hours_at_service: hours,
+    cost_inr: input.costInr,
+    notes: input.notes || row.task_name,
+  });
+  if (error) return fail(error.message);
+  await supabase
+    .from("assets")
+    .update({ status: "available", last_service_engine_hours: hours })
+    .eq("id", row.asset_id);
+  return saved();
+}
+
+export async function reportBreakdownRecord(input: ReportBreakdownInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("breakdown_incidents").insert({
+    organization_id: orgId,
+    asset_id: input.machineId,
+    description: `${input.severity}: ${input.description}`,
+    mechanic_notified_at: new Date().toISOString(),
+  });
+  if (error) return fail(error.message);
+  await supabase.from("assets").update({ status: "breakdown" }).eq("id", input.machineId);
+  await supabase.from("notifications").insert({
+    organization_id: orgId,
+    channel: "in_app",
+    title: "Breakdown reported",
+    body: input.description,
+  });
+  return saved();
+}
+
+export async function resolveBreakdownRecord(incidentId: string): Promise<Ok> {
+  const { supabase } = await db();
+  const { data } = await supabase.from("breakdown_incidents").select("asset_id").eq("id", incidentId).maybeSingle();
+  const assetId = (data as { asset_id: string } | null)?.asset_id;
+  if (!assetId) return fail("Breakdown not found.");
+  const { error } = await supabase.from("breakdown_incidents").update({ resolved_at: new Date().toISOString() }).eq("id", incidentId);
+  if (error) return fail(error.message);
+  const { data: open } = await supabase
+    .from("breakdown_incidents")
+    .select("id")
+    .eq("asset_id", assetId)
+    .is("resolved_at", null);
+  if (!open || open.length === 0) {
+    await supabase.from("assets").update({ status: "available" }).eq("id", assetId);
+  }
+  return saved();
+}
+
+export async function adjustPartsRecord(input: AdjustPartsStockInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data } = await supabase.from("spare_parts").select("quantity_on_hand").eq("id", input.sparePartId).maybeSingle();
+  const current = Number((data as { quantity_on_hand: number } | null)?.quantity_on_hand ?? 0);
+  const next = current + input.quantityDelta;
+  if (next < 0) return fail("Stock cannot go below zero.");
+  const { error } = await supabase.from("spare_parts").update({ quantity_on_hand: next }).eq("id", input.sparePartId);
+  if (error) return fail(error.message);
+  await supabase.from("inventory_movements").insert({
+    organization_id: orgId,
+    spare_part_id: input.sparePartId,
+    quantity_delta: input.quantityDelta,
+    reason: input.reason,
+  });
+  return saved();
+}
+
+export async function issueInvoiceRecord(invoiceId: string, managerOverride = false): Promise<Ok> {
+  const { supabase } = await db();
+  const { data: invoice } = await supabase.from("invoices").select("status").eq("id", invoiceId).maybeSingle();
+  if (!invoice) return fail("Invoice not found.");
+  if ((invoice as { status: string }).status !== "draft") return fail("Invoice is already issued.");
+  const { data: items } = await supabase.from("invoice_items").select("work_order_id").eq("invoice_id", invoiceId);
+  const workOrderId = ((items ?? []) as { work_order_id: string | null }[]).find((i) => i.work_order_id)?.work_order_id;
+  if (workOrderId && !managerOverride) {
+    const { data: confirmation } = await supabase.from("farmer_confirmations").select("id").eq("work_order_id", workOrderId).maybeSingle();
+    if (!confirmation) return fail("Farmer confirmation is required before issuing the invoice.");
+    const { data: measure } = await supabase
+      .from("field_measurements")
+      .select("is_disputed")
+      .eq("work_order_id", workOrderId)
+      .eq("is_disputed", true)
+      .limit(1);
+    if (measure && measure.length > 0) return fail("Resolve the acreage dispute before issuing the invoice.");
+  }
+  const { error } = await supabase
+    .from("invoices")
+    .update({ status: "issued", issued_at: new Date().toISOString() })
+    .eq("id", invoiceId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function recordPaymentRecord(input: RecordPaymentInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: invoice } = await supabase
+    .from("invoices")
+    .select("status, total_inr, paid_inr, customer_id")
+    .eq("id", input.invoiceId)
+    .maybeSingle();
+  const row = invoice as { status: string; total_inr: number; paid_inr: number; customer_id: string } | null;
+  if (!row) return fail("Invoice not found.");
+  if (!["issued", "partially_paid"].includes(row.status)) return fail("Issue the invoice before recording a payment.");
+  const outstanding = Number(row.total_inr) - Number(row.paid_inr);
+  const allocated = Math.min(input.amountInr, outstanding);
+  const { data: payment, error } = await supabase
+    .from("payments")
+    .insert({
+      organization_id: orgId,
+      customer_id: row.customer_id,
+      invoice_id: input.invoiceId,
+      amount_inr: input.amountInr,
+      method: input.method,
+      reference_no: input.referenceNo,
+      notes: input.notes ?? null,
+    })
+    .select("id")
+    .single();
+  if (error || !payment) return fail(error?.message ?? "Payment failed.");
+  if (allocated > 0) {
+    const { error: allocError } = await supabase.rpc("apply_payment_allocation", {
+      p_payment_id: (payment as { id: string }).id,
+      p_invoice_id: input.invoiceId,
+      p_amount_inr: allocated,
+    });
+    if (allocError) return fail(rpcMessage(allocError));
+  }
+  return saved();
+}
+
+export async function recordDeferredPromiseRecord(input: DeferredPromiseInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: invoice } = await supabase.from("invoices").select("customer_id").eq("id", input.invoiceId).maybeSingle();
+  const customerId = (invoice as { customer_id: string } | null)?.customer_id;
+  if (!customerId) return fail("Invoice not found.");
+  const { error } = await supabase.from("deferred_payment_promises").insert({
+    organization_id: orgId,
+    customer_id: customerId,
+    invoice_id: input.invoiceId,
+    promised_amount_inr: input.promisedAmountInr,
+    promise_date: input.promiseDate,
+    crop_note: input.cropNote,
+    status: "open",
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function settleDepositRecord(input: SettleDepositInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data } = await supabase.from("deposits").select("amount_inr").eq("id", input.depositId).maybeSingle();
+  const amount = Number((data as { amount_inr: number } | null)?.amount_inr ?? 0);
+  const refund = Math.max(0, amount - input.deductionInr);
+  const status = refund <= 0 ? "forfeited" : input.deductionInr > 0 ? "partially_refunded" : "refunded";
+  const { error } = await supabase.from("deposits").update({ status }).eq("id", input.depositId);
+  if (error) return fail(error.message);
+  if (refund > 0) {
+    await supabase.from("refunds").insert({ organization_id: orgId, deposit_id: input.depositId, amount_inr: refund });
+  }
+  return saved();
+}
+
+export async function upsertRateCardRecord(input: UpsertRateCardInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("rate_cards").insert({
+    organization_id: orgId,
+    sku: input.sku,
+    label: input.label,
+    unit: input.unit,
+    rate_inr: input.rateInr,
+    tax_rate_pct: input.taxRatePct,
+    is_active: true,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function addExpenseRecord(input: AddExpenseInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("operational_expenses").insert({
+    organization_id: orgId,
+    category: input.category,
+    amount_inr: input.amountInr,
+    notes: input.notes,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function approveTimeEntryRecord(entryId: string): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase.from("operator_time_entries").update({ status: "approved" }).eq("id", entryId).eq("status", "pending");
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function markTimeEntriesPaidRecord(entryIds: string[]): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase.from("operator_time_entries").update({ status: "paid" }).in("id", entryIds);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function createOperatorPayoutRecord(operatorName: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: operator } = await supabase
+    .from("operators")
+    .select("id")
+    .eq("organization_id", orgId)
+    .eq("display_name", operatorName)
+    .maybeSingle();
+  const operatorId = (operator as { id: string } | null)?.id;
+  if (!operatorId) return fail("Operator not found.");
+  const { data: entries } = await supabase
+    .from("operator_time_entries")
+    .select("id, total_inr")
+    .eq("operator_id", operatorId)
+    .eq("status", "approved");
+  const list = (entries ?? []) as { id: string; total_inr: number }[];
+  const total = list.reduce((sum, row) => sum + Number(row.total_inr), 0);
+  if (total <= 0) return fail("No approved time to pay.");
+  const { error } = await supabase.from("operator_payouts").insert({
+    organization_id: orgId,
+    operator_id: operatorId,
+    batch_ref: `PAY-${Date.now()}`,
+    amount_inr: total,
+    method: "upi",
+  });
+  if (error) return fail(error.message);
+  await supabase.from("operator_time_entries").update({ status: "paid" }).in("id", list.map((row) => row.id));
+  return saved();
+}
+
+export async function recordLoanPaymentRecord(installmentId: string): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase
+    .from("loan_installments")
+    .update({ status: "paid", paid_at: new Date().toISOString() })
+    .eq("id", installmentId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function advanceSubsidyRecord(subsidyId: string): Promise<Ok> {
+  const { supabase } = await db();
+  const { data } = await supabase.from("subsidy_claims").select("status").eq("id", subsidyId).maybeSingle();
+  const order = ["pending", "draft", "submitted", "approved", "received"];
+  const current = String((data as { status: string } | null)?.status ?? "pending");
+  const next = order[Math.min(order.indexOf(current) + 1, order.length - 1)] ?? "received";
+  const { error } = await supabase.from("subsidy_claims").update({ status: next }).eq("id", subsidyId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function onboardEmployeeRecord(input: CompleteOnboardingInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const code = `EMP-${String(Date.now()).slice(-6)}`;
+  const { data, error } = await supabase
+    .from("employees")
+    .insert({
+      organization_id: orgId,
+      employee_code: code,
+      full_name: input.fullName,
+      email: input.email || null,
+      phone: input.phone,
+      role: input.role,
+      employment_status: "onboarding",
+      joining_date: input.joiningDate,
+      avatar_data_url: input.avatarDataUrl ?? null,
+      base_salary_inr: input.baseSalaryInr,
+      overtime_rate_inr: input.overtimeRateInr,
+      bank_account_last4: input.bankAccountLast4 || null,
+      upi_id: input.upiId || null,
+      role_details: input.roleDetails,
+      onboarding_checklist: input.onboardingChecklist,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return fail(error?.message ?? "Could not save the employee.");
+  if (input.payComponents.length > 0) {
+    await supabase.from("employee_pay_components").insert(
+      input.payComponents.map((component) => ({
+        organization_id: orgId,
+        employee_id: (data as { id: string }).id,
+        kind: component.kind,
+        code: component.code,
+        label: component.label,
+        amount_inr: component.amountInr,
+      })),
+    );
+  }
+  return saved();
+}
+
+export async function updateChecklistRecord(employeeId: string, checklist: Record<string, boolean>): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase.from("employees").update({ onboarding_checklist: checklist }).eq("id", employeeId);
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function addAdjustmentRecord(input: { employeeId: string; year: number; month: number; kind: "bonus" | "deduction"; label: string; amountInr: number }): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("payroll_adjustments").insert({
+    organization_id: orgId,
+    employee_id: input.employeeId,
+    payroll_year: input.year,
+    payroll_month: input.month,
+    kind: input.kind,
+    label: input.label,
+    amount_inr: input.amountInr,
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function markPayrollPaidRecord(year: number, month: number): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("payroll_runs").insert({
+    organization_id: orgId,
+    payroll_year: year,
+    payroll_month: month,
+    status: "paid",
+    paid_at: new Date().toISOString(),
+  });
+  if (error) return fail(error.message);
+  return saved();
+}

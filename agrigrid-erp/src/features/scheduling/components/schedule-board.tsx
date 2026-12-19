@@ -156,7 +156,7 @@ export function ScheduleBoard({
                           size="sm"
                           variant="outline"
                           onClick={() => onCreateWo(res.bookingId)}
-                          title="Create Work Order draft for Phase 03"
+                          title="Create work order"
                         >
                           <ClipboardPlus className="mr-1 size-3.5" />
                           WO draft

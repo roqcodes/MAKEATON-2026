@@ -41,7 +41,7 @@ export default function PeopleDirectoryPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <StatStrip>
           <Stat label="Active" value={String(active)} tone="success" />
           <Stat label="Onboarding" value={String(onboarding)} tone="warning" />

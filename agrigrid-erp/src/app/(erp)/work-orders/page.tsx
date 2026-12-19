@@ -103,7 +103,7 @@ export default function WorkOrdersPage() {
         ]}
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <StatStrip>
           <Stat compact icon={Play} label="Work orders" value={String(state.workOrders.length)} />
           <Stat
@@ -256,7 +256,7 @@ export default function WorkOrdersPage() {
                     </p>
                     {fu.status === "suggested" ? (
                       <Button size="sm" onClick={() => markFollowUpBooked(fu.id)}>
-                        Spawn booking (Phase 02)
+                        Create booking
                       </Button>
                     ) : null}
                   </CardContent>
@@ -358,7 +358,7 @@ export default function WorkOrdersPage() {
                       nativeButton={false}
                       render={<Link href="/finance/invoices" />}
                     >
-                      Create invoice (Phase 05)
+                      Create invoice
                     </Button>
                   ) : null}
                 </div>

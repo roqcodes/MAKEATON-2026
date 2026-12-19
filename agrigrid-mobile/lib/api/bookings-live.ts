@@ -10,6 +10,9 @@ type BookingRow = {
   agreed_rate_inr: number;
   estimated_quantity: number | null;
   scheduled_start: string | null;
+  preferred_date: string | null;
+  preferred_time_window: string | null;
+  gate_note: string | null;
   notes: string | null;
   service_catalog_item_id: string;
   field_id: string | null;
@@ -27,6 +30,53 @@ const statusMap: Record<string, FarmerBooking["status"]> = {
   no_show: "pending",
 };
 
+const bookingSelect =
+  "id, booking_no, status, agreed_rate_inr, estimated_quantity, scheduled_start, preferred_date, preferred_time_window, gate_note, notes, service_catalog_item_id, field_id, service_catalog_items(name), fields(label)";
+
+function mapBookingRow(row: unknown): FarmerBooking {
+  const r = row as BookingRow & {
+    service_catalog_items?: { name: string } | { name: string }[] | null;
+    fields?: { label: string } | { label: string }[] | null;
+  };
+  const serviceName = Array.isArray(r.service_catalog_items)
+    ? r.service_catalog_items[0]?.name
+    : r.service_catalog_items?.name;
+  const fieldLabelJoined = Array.isArray(r.fields) ? r.fields[0]?.label : r.fields?.label;
+  const title = serviceName ?? "Booking";
+  const fieldLabel = fieldLabelJoined ?? undefined;
+  const status = statusMap[r.status] ?? "pending";
+  const total =
+    r.estimated_quantity != null
+      ? Number(r.agreed_rate_inr) * Number(r.estimated_quantity)
+      : Number(r.agreed_rate_inr);
+  let dateLabel = "Awaiting schedule";
+  if (r.scheduled_start) {
+    dateLabel = new Date(r.scheduled_start).toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  } else if (r.preferred_date) {
+    const d = new Date(r.preferred_date);
+    dateLabel = `${d.toLocaleDateString("en-IN", { dateStyle: "medium" })}${r.preferred_time_window ? ` · ${r.preferred_time_window}` : ""}`;
+  }
+  const logLines: string[] = [];
+  if (r.gate_note) logLines.push(`Gate note: ${r.gate_note}`);
+  if (r.notes) logLines.push(r.notes);
+
+  return enrichBooking({
+    id: r.id,
+    title,
+    status,
+    dateLabel,
+    scheduleShort: dateLabel,
+    totalInr: Math.round(total),
+    fieldLabel,
+    bookingRef: r.booking_no,
+    logLines: logLines.length ? logLines : undefined,
+    paymentStatus: status === "completed" ? "balance_due" : "awaiting_confirm",
+  });
+}
+
 export async function fetchLiveBookings(customerId: string): Promise<{
   bookings: FarmerBooking[];
   error?: string;
@@ -35,9 +85,7 @@ export async function fetchLiveBookings(customerId: string): Promise<{
 
   const { data, error } = await supabase
     .from("bookings")
-    .select(
-      "id, booking_no, status, agreed_rate_inr, estimated_quantity, scheduled_start, notes, service_catalog_item_id, field_id, service_catalog_items(name), fields(label)",
-    )
+    .select(bookingSelect)
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false });
 
@@ -45,47 +93,70 @@ export async function fetchLiveBookings(customerId: string): Promise<{
     return { bookings: [], error: humanizeSupabaseError(error.message) };
   }
 
-  const bookings = (data ?? []).map((row) => {
-    const r = row as unknown as BookingRow & {
-      service_catalog_items?: { name: string } | { name: string }[] | null;
-      fields?: { label: string } | { label: string }[] | null;
-    };
-    const serviceName = Array.isArray(r.service_catalog_items)
-      ? r.service_catalog_items[0]?.name
-      : r.service_catalog_items?.name;
-    const fieldLabelJoined = Array.isArray(r.fields)
-      ? r.fields[0]?.label
-      : r.fields?.label;
-    const title = serviceName ?? "Booking";
-    const fieldLabel = fieldLabelJoined ?? undefined;
-    const status = statusMap[r.status] ?? "pending";
-    const total =
-      r.estimated_quantity != null
-        ? Number(r.agreed_rate_inr) * Number(r.estimated_quantity)
-        : Number(r.agreed_rate_inr);
-    const dateLabel = r.scheduled_start
-      ? new Date(r.scheduled_start).toLocaleString("en-IN", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })
-      : "Awaiting schedule";
-
-    return enrichBooking({
-      id: r.id,
-      title,
-      status,
-      dateLabel,
-      scheduleShort: dateLabel,
-      totalInr: Math.round(total),
-      fieldLabel,
-      bookingRef: r.booking_no,
-      paymentStatus: status === "completed" ? "balance_due" : "awaiting_confirm",
-    });
-  });
-
-  return { bookings };
+  return { bookings: (data ?? []).map(mapBookingRow) };
 }
 
+export async function fetchLiveBookingById(bookingId: string): Promise<{
+  booking?: FarmerBooking;
+  error?: string;
+}> {
+  if (!useLiveBackend || !supabase) return { error: "Supabase is not configured" };
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(bookingSelect)
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (error) return { error: humanizeSupabaseError(error.message) };
+  if (!data) return { error: "Booking not found" };
+  return { booking: mapBookingRow(data) };
+}
+
+export async function requestBookingViaRpc(params: {
+  customerId: string;
+  serviceCatalogItemId: string;
+  fieldId?: string;
+  pricingUnit: string;
+  agreedRateInr: number;
+  estimatedQuantity?: number;
+  preferredDate?: string;
+  preferredTimeWindow?: string;
+  gateNote?: string;
+  notes?: string;
+  source?: string;
+  idempotencyKey: string;
+}): Promise<{ bookingId?: string; error?: string }> {
+  if (!useLiveBackend || !supabase) return { error: "Supabase is not configured" };
+
+  const { data, error } = await supabase.rpc("request_booking", {
+    p_customer_id: params.customerId,
+    p_service_catalog_item_id: params.serviceCatalogItemId,
+    p_field_id: params.fieldId ?? null,
+    p_pricing_unit: params.pricingUnit,
+    p_agreed_rate_inr: params.agreedRateInr,
+    p_estimated_quantity: params.estimatedQuantity ?? null,
+    p_preferred_date: params.preferredDate ?? null,
+    p_preferred_time_window: params.preferredTimeWindow ?? null,
+    p_gate_note: params.gateNote ?? null,
+    p_notes: params.notes ?? null,
+    p_source: params.source ?? "mobile",
+    p_idempotency_key: params.idempotencyKey,
+  });
+
+  if (error) return { error: humanizeSupabaseError(error.message) };
+  return { bookingId: data as string };
+}
+
+export async function cancelBooking(bookingId: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: "Supabase is not configured" };
+  const { error } = await supabase
+    .from("bookings")
+    .update({ status: "cancelled", updated_at: new Date().toISOString() })
+    .eq("id", bookingId);
+  if (error) return { error: humanizeSupabaseError(error.message) };
+  return {};
+}
+
+/** @deprecated use requestBookingViaRpc */
 export async function createLiveBookingRequest(params: {
   customerId: string;
   serviceCatalogItemId: string;
@@ -96,35 +167,12 @@ export async function createLiveBookingRequest(params: {
   notes?: string;
   idempotencyKey: string;
 }): Promise<{ bookingId?: string; error?: string }> {
-  if (!useLiveBackend || !supabase) {
-    return { error: "Live backend disabled" };
-  }
-
-  const bookingNo = `M${Date.now().toString(36).toUpperCase()}`;
-
-  const { data, error } = await supabase
-    .from("bookings")
-    .insert({
-      organization_id: organizationId,
-      booking_no: bookingNo,
-      customer_id: params.customerId,
-      field_id: params.fieldId ?? null,
-      service_catalog_item_id: params.serviceCatalogItemId,
-      status: "draft",
-      pricing_unit: params.pricingUnit,
-      agreed_rate_inr: params.agreedRateInr,
-      estimated_quantity: params.estimatedQuantity ?? null,
-      notes: params.notes ?? null,
-      client_idempotency_key: params.idempotencyKey,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    return { error: humanizeSupabaseError(error.message) };
-  }
-
-  return { bookingId: data.id as string };
+  return requestBookingViaRpc({
+    ...params,
+    gateNote: undefined,
+    preferredDate: undefined,
+    preferredTimeWindow: undefined,
+  });
 }
 
 export function mapLocalBookingToInput(

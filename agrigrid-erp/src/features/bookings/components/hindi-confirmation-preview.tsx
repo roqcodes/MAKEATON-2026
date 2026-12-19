@@ -33,7 +33,7 @@ export function HindiConfirmationPreview({
             Hindi Confirmation ({confirmation.bookingNo})
           </DialogTitle>
           <DialogDescription>
-            Logged in `booking_confirmations` ({confirmation.channel.replace("_", " ")}) on{" "}
+            Sent via {confirmation.channel.replace("_", " ")} on{" "}
             {new Date(confirmation.sentAt).toLocaleString("en-IN")}.
           </DialogDescription>
         </DialogHeader>

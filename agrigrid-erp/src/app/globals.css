@@ -217,7 +217,7 @@
   }
 
   .erp-page-body {
-    @apply flex min-w-0 flex-1 flex-col gap-4 bg-background p-4 md:gap-6 md:p-6;
+    @apply flex min-w-0 flex-1 flex-col gap-3 bg-background p-4 md:gap-4 md:p-5;
   }
 
   .erp-scroll-x {

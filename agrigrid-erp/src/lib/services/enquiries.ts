@@ -1,7 +1,5 @@
-import { getPhase01DemoState, newDemoId } from "@/lib/dev/phase01-store";
 import type { ServiceRequest } from "@/lib/domain/customers/types";
 import type { CommunicationRecord, Enquiry, EnquiryChannel } from "@/lib/domain/enquiries/types";
-import { isDemoMode } from "@/lib/data/runtime";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getActiveGroupRate, getCustomerById, matchCustomerByPhone } from "@/lib/services/customers";
 import { getOrgContext } from "@/lib/services/org";
@@ -35,11 +33,6 @@ export type ConvertToServiceRequestInput = {
 };
 
 export async function listEnquiries(): Promise<Enquiry[]> {
-  if (isDemoMode()) {
-    return [...getPhase01DemoState().enquiries].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
-  }
   const org = await getOrgContext();
   const supabase = await createClient();
   const { data } = await supabase
@@ -52,20 +45,12 @@ export async function listEnquiries(): Promise<Enquiry[]> {
 }
 
 export async function getEnquiryById(id: string): Promise<Enquiry | null> {
-  if (isDemoMode()) {
-    return getPhase01DemoState().enquiries.find((e) => e.id === id) ?? null;
-  }
   const supabase = await createClient();
   const { data } = await supabase.from("enquiries").select("*").eq("id", id).maybeSingle();
   return data ? mapEnquiryRow(data as Record<string, unknown>) : null;
 }
 
 export async function listCommunicationRecords(enquiryId: string): Promise<CommunicationRecord[]> {
-  if (isDemoMode()) {
-    return getPhase01DemoState().communications
-      .filter((c) => c.enquiryId === enquiryId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }
   const supabase = await createClient();
   const { data } = await supabase
     .from("communication_records")
@@ -85,27 +70,6 @@ export async function createEnquiry(input: CreateEnquiryInput): Promise<ServiceR
   if (!customerId && input.phone) {
     const { matches } = await matchCustomerByPhone(input.phone);
     if (matches.length === 1) customerId = matches[0]!.id;
-  }
-
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    const created: Enquiry = {
-      id: newDemoId("e"),
-      organizationId: org.organizationId,
-      channel: input.channel,
-      status: "open",
-      customerId,
-      phone: input.phone ?? null,
-      villageId: input.villageId ?? null,
-      requestedService: input.requestedService ?? null,
-      preferredDate: input.preferredDate ?? null,
-      notes: input.notes ?? null,
-      missedCallAt,
-      createdAt: now,
-      updatedAt: now,
-    };
-    state.enquiries.unshift(created);
-    return { ok: true, data: created };
   }
 
   const supabase = await createClient();
@@ -130,31 +94,6 @@ export async function addCommunicationRecord(
   input: AddCommunicationInput,
 ): Promise<ServiceResult<CommunicationRecord>> {
   const org = await getOrgContext();
-  const now = new Date().toISOString();
-
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    const created: CommunicationRecord = {
-      id: newDemoId("cr"),
-      organizationId: org.organizationId,
-      enquiryId: input.enquiryId,
-      bookingId: null,
-      channel: input.channel,
-      direction: input.direction,
-      body: input.body,
-      locale: input.locale ?? "hi",
-      deliveryStatus: "logged",
-      createdAt: now,
-    };
-    state.communications.push(created);
-    const enquiry = state.enquiries.find((e) => e.id === input.enquiryId);
-    if (enquiry && enquiry.status === "open") {
-      enquiry.status = "qualified";
-      enquiry.updatedAt = now;
-    }
-    return { ok: true, data: created };
-  }
-
   const supabase = await createClient();
   const row = {
     organization_id: org.organizationId,
@@ -192,32 +131,6 @@ export async function convertToServiceRequest(
   }
 
   const rate = await getActiveGroupRate(input.customerId, input.serviceCatalogItemId);
-
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    state.bookingCounter += 1;
-    const serviceRequest: ServiceRequest = {
-      id: newDemoId("sr"),
-      organizationId: org.organizationId,
-      enquiryId: input.enquiryId,
-      customerId: input.customerId,
-      serviceCatalogItemId: input.serviceCatalogItemId,
-      fieldId: input.fieldId ?? null,
-      estimatedQuantity: input.estimatedQuantity ?? null,
-      preferredDate: input.preferredDate ?? enquiry.preferredDate,
-      status: "draft",
-      createdAt: now,
-    };
-    state.serviceRequests.push(serviceRequest);
-    const enq = state.enquiries.find((e) => e.id === input.enquiryId);
-    if (enq) {
-      enq.status = "converted";
-      enq.updatedAt = now;
-      enq.customerId = input.customerId;
-    }
-    void rate;
-    return { ok: true, data: serviceRequest };
-  }
 
   const supabase = await createClient();
   const bookingNo = `DH-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;

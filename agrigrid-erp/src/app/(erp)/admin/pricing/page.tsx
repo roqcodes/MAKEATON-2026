@@ -45,9 +45,9 @@ export default function PricingAdminPage() {
   const [rateInr, setRateInr] = React.useState("1000");
   const [taxRatePct, setTaxRatePct] = React.useState("0");
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = upsertRateCard({
+    const ok = await upsertRateCard({
       sku,
       label,
       unit,
@@ -65,9 +65,9 @@ export default function PricingAdminPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Pricing & rate cards"
-        description="Hourly, per-acre, and daily service rate cards. Org tax profile defaults to 0% GST (zero-rated farm hire for Dharti)."
+        description="Service rate cards by hour, acre, or day."
         crumbs={[
-          { label: "Administration" },
+          { label: "Settings", href: "/admin/settings" },
           { label: "Pricing" },
         ]}
         actions={
@@ -78,7 +78,7 @@ export default function PricingAdminPage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <ErpTable>
           <Table>
             <TableHeader>
@@ -87,7 +87,7 @@ export default function PricingAdminPage() {
                 <TableHead>Service</TableHead>
                 <TableHead>Unit</TableHead>
                 <TableHead className="text-right">Rate (INR)</TableHead>
-                <TableHead className="text-right">GST snapshot</TableHead>
+                <TableHead className="text-right">GST</TableHead>
                 <TableHead>Effective from</TableHead>
               </TableRow>
             </TableHeader>
@@ -122,7 +122,6 @@ export default function PricingAdminPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Save Rate Card</DialogTitle>
-            <DialogDescription>All amounts are stored in exact integer paise / numeric(14,2).</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSave} className="grid gap-4 py-2">
             <div className="grid grid-cols-2 gap-3">

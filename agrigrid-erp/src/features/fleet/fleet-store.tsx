@@ -1,22 +1,24 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createInitialFleetState } from "@/lib/dev/fleet-data";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import type { FleetState } from "@/lib/domain/fleet";
+import type { ServiceResult } from "@/lib/services/interfaces";
 import {
-  adjustPartsStock as adjustPartsStockSvc,
-  checkoutTool as checkoutToolSvc,
-  completeMaintenance as completeMaintenanceSvc,
-  registerMachine as registerMachineSvc,
-  reportBreakdown as reportBreakdownSvc,
-  resolveBreakdown as resolveBreakdownSvc,
-  returnTool as returnToolSvc,
-  runOverdueCheck as runOverdueCheckSvc,
-  toggleCompatibility as toggleCompatibilitySvc,
-  updateHourMeterSnapshot as updateHourMeterSnapshotSvc,
-} from "@/lib/services/fleet-service";
+  adjustPartsRecord,
+  checkoutToolRecord,
+  completeMaintenanceRecord,
+  registerMachineRecord,
+  reportBreakdownRecord,
+  resolveBreakdownRecord,
+  returnToolRecord,
+  runOverdueCheckRecord,
+  toggleCompatibilityRecord,
+  updateHourMeterRecord,
+} from "@/lib/server/workspace-mutate";
 import type {
   AdjustPartsStockInput,
   CheckoutToolInput,
@@ -28,105 +30,64 @@ import type {
 
 type FleetContextValue = {
   state: FleetState;
-  registerMachine: (input: RegisterMachineInput) => boolean;
-  updateHourMeterSnapshot: (machineId: string, newEngineHours: number) => boolean;
-  toggleCompatibility: (machineId: string, implementId: string) => boolean;
-  checkoutTool: (input: CheckoutToolInput) => boolean;
-  returnTool: (input: ReturnToolInput) => boolean;
-  runOverdueCheck: () => number;
-  completeMaintenance: (input: CompleteMaintenanceInput) => boolean;
-  reportBreakdown: (input: ReportBreakdownInput) => boolean;
-  resolveBreakdown: (incidentId: string, resolutionNotes?: string) => boolean;
-  adjustPartsStock: (input: AdjustPartsStockInput) => boolean;
+  registerMachine: (input: RegisterMachineInput) => Promise<boolean>;
+  updateHourMeterSnapshot: (machineId: string, newEngineHours: number) => Promise<boolean>;
+  toggleCompatibility: (machineId: string, implementId: string) => Promise<boolean>;
+  checkoutTool: (input: CheckoutToolInput) => Promise<boolean>;
+  returnTool: (input: ReturnToolInput) => Promise<boolean>;
+  runOverdueCheck: () => Promise<number>;
+  completeMaintenance: (input: CompleteMaintenanceInput) => Promise<boolean>;
+  reportBreakdown: (input: ReportBreakdownInput) => Promise<boolean>;
+  resolveBreakdown: (incidentId: string, resolutionNotes?: string) => Promise<boolean>;
+  adjustPartsStock: (input: AdjustPartsStockInput) => Promise<boolean>;
   markNotificationRead: (notificationId: string) => void;
 };
 
 const FleetContext = React.createContext<FleetContextValue | null>(null);
 
 export function FleetProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<FleetState>(() => createInitialFleetState());
+  const initial = useWorkspace().fleet;
+  const router = useRouter();
+  const [state, setState] = React.useState(initial);
+  React.useEffect(() => setState(initial), [initial]);
 
-  const apply = React.useCallback(
-    <T,>(
-      res: { ok: true; data: { state: FleetState; result: T } } | { ok: false; error: { code: string; message: string } },
-      onSuccess: (result: T) => void,
-    ): boolean => {
+  const persist = React.useCallback(
+    async (pending: Promise<ServiceResult<unknown>>, success: string) => {
+      const res = await pending;
       if (!res.ok) {
         toast.error(res.error.message);
         return false;
       }
-      setState(res.data.state);
-      onSuccess(res.data.result);
+      toast.success(success);
+      router.refresh();
       return true;
     },
-    [],
+    [router],
   );
 
   const value = React.useMemo<FleetContextValue>(
     () => ({
       state,
-      registerMachine: (input) =>
-        apply(registerMachineSvc(state, input), (machine) => {
-          toast.success(`Registered ${machine.name} (${machine.registrationNo})`);
-        }),
-      updateHourMeterSnapshot: (machineId, newEngineHours) =>
-        apply(updateHourMeterSnapshotSvc(state, machineId, newEngineHours), ({ engineHours }) => {
-          toast.success(`Hour meter snapshot updated to ${engineHours} hrs`);
-        }),
+      registerMachine: (input) => persist(registerMachineRecord(input), "Machine saved."),
+      updateHourMeterSnapshot: (id, hours) => persist(updateHourMeterRecord(id, hours), "Hour meter saved."),
       toggleCompatibility: (machineId, implementId) =>
-        apply(toggleCompatibilitySvc(state, machineId, implementId), ({ compatible }) => {
-          toast.success(compatible ? "Compatibility pair enabled" : "Compatibility pair removed");
-        }),
-      checkoutTool: (input) =>
-        apply(checkoutToolSvc(state, input), ({ rentalNo }) => {
-          toast.success(`Tool checked out — ${rentalNo} created & deposit held`);
-        }),
-      returnTool: (input) =>
-        apply(returnToolSvc(state, input), (res) => {
-          if (res.depositInsufficient) {
-            toast.warning(
-              `Returned with damage ₹${res.deductionInr}. Deposit insufficient — ₹${res.customerBalanceDueInr} balance logged for Phase 05.`,
-            );
-          } else if (res.deductionInr > 0) {
-            toast.success(
-              `Returned. Deduction ₹${res.deductionInr} recorded; ₹${res.depositRefundInr} refund queued for Phase 05.`,
-            );
-          } else {
-            toast.success("Tool returned in good condition — full deposit eligible for refund.");
-          }
-        }),
-      runOverdueCheck: () => {
-        const res = runOverdueCheckSvc(state);
-        if (!res.ok) return 0;
-        setState(res.data.state);
-        const count = res.data.result.markedCount;
-        if (count > 0) {
-          toast.warning(`Marked ${count} tool rental(s) overdue and notified dispatcher.`);
-        } else {
-          toast.info("All active tool rentals are within due date.");
+        persist(toggleCompatibilityRecord(machineId, implementId), "Compatibility updated."),
+      checkoutTool: (input) => persist(checkoutToolRecord(input), "Tool checked out."),
+      returnTool: (input) => persist(returnToolRecord(input), "Tool returned."),
+      runOverdueCheck: async () => {
+        const res = await runOverdueCheckRecord();
+        if (!res.ok) {
+          toast.error(res.error.message);
+          return 0;
         }
-        return count;
+        if (res.data.markedCount > 0) toast.warning(`${res.data.markedCount} rental(s) marked overdue.`);
+        router.refresh();
+        return res.data.markedCount;
       },
-      completeMaintenance: (input) =>
-        apply(completeMaintenanceSvc(state, input), ({ workOrderRef }) => {
-          toast.success(`Maintenance completed (${workOrderRef}) — hour counter reset.`);
-        }),
-      reportBreakdown: (input) =>
-        apply(reportBreakdownSvc(state, input), () => {
-          toast.warning("Breakdown logged — machine set DOWN & mechanic alerted.");
-        }),
-      resolveBreakdown: (incidentId, resolutionNotes) =>
-        apply(resolveBreakdownSvc(state, incidentId, resolutionNotes), ({ machineStatus }) => {
-          toast.success(
-            machineStatus === "available"
-              ? "Breakdown resolved — machine cleared to available."
-              : "Incident resolved (another open incident keeps machine DOWN).",
-          );
-        }),
-      adjustPartsStock: (input) =>
-        apply(adjustPartsStockSvc(state, input), ({ quantityOnHand }) => {
-          toast.success(`Stock updated — ${quantityOnHand} on hand.`);
-        }),
+      completeMaintenance: (input) => persist(completeMaintenanceRecord(input), "Maintenance recorded."),
+      reportBreakdown: (input) => persist(reportBreakdownRecord(input), "Breakdown recorded."),
+      resolveBreakdown: (id) => persist(resolveBreakdownRecord(id), "Breakdown resolved."),
+      adjustPartsStock: (input) => persist(adjustPartsRecord(input), "Stock updated."),
       markNotificationRead: (notificationId) => {
         setState((prev) => ({
           ...prev,
@@ -136,7 +97,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }));
       },
     }),
-    [state, apply],
+    [state, persist, router],
   );
 
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
@@ -144,8 +105,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
 
 export function useFleet(): FleetContextValue {
   const ctx = React.useContext(FleetContext);
-  if (!ctx) {
-    throw new Error("useFleet must be used inside FleetProvider");
-  }
+  if (!ctx) throw new Error("useFleet must be used inside FleetProvider");
   return ctx;
 }

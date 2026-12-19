@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createInitialFleetState } from "@/lib/dev/fleet-data";
+import { createInitialFleetState } from "./fixtures/fleet-data";
 import {
   calculateDamageDeduction,
   calculateMaintenanceDue,

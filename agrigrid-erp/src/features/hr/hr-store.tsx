@@ -1,92 +1,68 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { useFinance } from "@/features/finance/finance-store";
-import { createInitialHrState } from "@/lib/dev/hr-data";
-import { formatPaise } from "@/lib/domain/finance";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import type { HrState, OnboardingChecklist } from "@/lib/domain/hr";
+import { getPayrollPreview } from "@/lib/services/hr-service";
+import type { ServiceResult } from "@/lib/services/interfaces";
 import {
-  addPayrollAdjustment,
-  getPayrollPreview,
-  markPayrollMonthPaid,
-  onboardEmployee,
-  updateEmployeeChecklist,
-} from "@/lib/services/hr-service";
+  addAdjustmentRecord,
+  markPayrollPaidRecord,
+  onboardEmployeeRecord,
+  updateChecklistRecord,
+} from "@/lib/server/workspace-mutate";
 import type { CompleteOnboardingInput, PayrollAdjustmentInput } from "@/lib/validation/hr";
 
 type HrContextValue = {
   state: HrState;
-  onboardEmployee: (input: CompleteOnboardingInput) => boolean;
-  updateChecklist: (employeeId: string, checklist: OnboardingChecklist) => boolean;
-  addAdjustment: (input: PayrollAdjustmentInput) => boolean;
+  onboardEmployee: (input: CompleteOnboardingInput) => Promise<boolean>;
+  updateChecklist: (employeeId: string, checklist: OnboardingChecklist) => Promise<boolean>;
+  addAdjustment: (input: PayrollAdjustmentInput) => Promise<boolean>;
   payrollPreview: (year: number, month: number) => ReturnType<typeof getPayrollPreview>;
-  markMonthPaid: (year: number, month: number) => boolean;
+  markMonthPaid: (year: number, month: number) => Promise<boolean>;
   isMonthPaid: (year: number, month: number) => boolean;
 };
 
 const HrContext = React.createContext<HrContextValue | null>(null);
 
 export function HrProvider({ children }: { children: React.ReactNode }) {
-  const { state: financeState, syncFinanceState } = useFinance();
-  const [state, setState] = React.useState<HrState>(() => createInitialHrState());
+  const initial = useWorkspace().hr;
+  const router = useRouter();
+  const { state: financeState } = useFinance();
+  const [state, setState] = React.useState(initial);
+  React.useEffect(() => setState(initial), [initial]);
+
+  const persist = React.useCallback(
+    async (pending: Promise<ServiceResult<unknown>>, success: string) => {
+      const res = await pending;
+      if (!res.ok) {
+        toast.error(res.error.message);
+        return false;
+      }
+      toast.success(success);
+      router.refresh();
+      return true;
+    },
+    [router],
+  );
 
   const value = React.useMemo<HrContextValue>(
     () => ({
       state,
-      onboardEmployee: (input) => {
-        const res = onboardEmployee(state, input);
-        if (!res.ok) {
-          toast.error(res.error.message);
-          return false;
-        }
-        setState(res.data.hrState);
-        toast.success(`${input.fullName} added to People.`);
-        return true;
-      },
-      updateChecklist: (employeeId, checklist) => {
-        const res = updateEmployeeChecklist(state, employeeId, checklist);
-        if (!res.ok) {
-          toast.error(res.error.message);
-          return false;
-        }
-        setState(res.data.hrState);
-        return true;
-      },
-      addAdjustment: (input) => {
-        const res = addPayrollAdjustment(state, input);
-        if (!res.ok) {
-          toast.error(res.error.message);
-          return false;
-        }
-        setState(res.data.hrState);
-        toast.success("Payroll adjustment saved.");
-        return true;
-      },
+      onboardEmployee: (input) => persist(onboardEmployeeRecord(input), `${input.fullName} saved.`),
+      updateChecklist: (employeeId, checklist) =>
+        persist(updateChecklistRecord(employeeId, checklist), "Checklist saved."),
+      addAdjustment: (input) => persist(addAdjustmentRecord(input), "Payroll adjustment saved."),
       payrollPreview: (year, month) => getPayrollPreview(state, financeState, year, month),
       isMonthPaid: (year, month) =>
         state.payrollRuns.some((r) => r.year === year && r.month === month && r.status === "paid"),
-      markMonthPaid: (year, month) => {
-        const res = markPayrollMonthPaid(state, financeState, year, month);
-        if (!res.ok) {
-          toast.error(res.error.message);
-          return false;
-        }
-        setState(res.data.hrState);
-        if (res.data.financeState) {
-          syncFinanceState(res.data.financeState);
-        }
-        const totalNet = res.data.hrState.payrollRuns
-          .find((r) => r.year === year && r.month === month)
-          ?.lines.reduce((s, l) => s + l.netPaise, 0);
-        toast.success(
-          `Payroll marked paid${totalNet !== undefined ? ` — total ${formatPaise(totalNet)}` : ""}.`,
-        );
-        return true;
-      },
+      markMonthPaid: (year, month) => persist(markPayrollPaidRecord(year, month), "Payroll month marked paid."),
     }),
-    [state, financeState, syncFinanceState],
+    [state, financeState, persist],
   );
 
   return <HrContext.Provider value={value}>{children}</HrContext.Provider>;

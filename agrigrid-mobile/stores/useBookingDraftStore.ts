@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { CatalogItem } from "@/data/seed/catalog";
+import type { CatalogItem } from "@/lib/types/catalog";
 
 export type BookingDraft = {
   equipmentId: string;
@@ -7,7 +7,9 @@ export type BookingDraft = {
   fieldLabel: string;
   fieldAcres: number;
   preferredDateLabel: string;
+  preferredDateIso: string;
   preferredTime: string;
+  preferredTimeWindow: string;
   gateNote?: string;
   estimatedTotalInr: number;
 };

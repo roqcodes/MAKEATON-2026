@@ -15,9 +15,8 @@ import {
 import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { useCopy } from "@/hooks/useCopy";
 import { useBookingDraftStore } from "@/stores/useBookingDraftStore";
-import { useBookingsStore } from "@/stores/useBookingsStore";
 import { resolveCatalogItem } from "@/lib/api/catalog";
-import { createLiveBookingRequest } from "@/lib/api/bookings-live";
+import { requestBookingViaRpc } from "@/lib/api/bookings-live";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useLiveBackend } from "@/constants/app-config";
 import { estimateBookingTotal, isDraftComplete } from "@/lib/booking-pricing";
@@ -27,9 +26,9 @@ export default function BookingConfirmScreen() {
   const copy = useCopy();
   const insets = useSafeAreaInsets();
   const { draft, reset } = useBookingDraftStore();
-  const addBooking = useBookingsStore((s) => s.addBooking);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const customerId = useAuthStore((s) => s.customerId);
   const [item, setItem] = useState<Awaited<ReturnType<typeof resolveCatalogItem>>>(undefined);
@@ -69,38 +68,34 @@ export default function BookingConfirmScreen() {
   const pricing = estimateBookingTotal(item, draft.fieldAcres);
 
   const submit = async () => {
-    setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 400));
-    const idempotencyKey = `mobile-${Date.now()}`;
-    const fieldIsUuid =
-      draft.fieldId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draft.fieldId);
-    if (useLiveBackend && customerId && draft.equipmentId) {
-      const live = await createLiveBookingRequest({
-        customerId,
-        serviceCatalogItemId: draft.equipmentId,
-        fieldId: fieldIsUuid ? draft.fieldId : undefined,
-        pricingUnit: item.unit,
-        agreedRateInr: item.priceInr,
-        estimatedQuantity: draft.fieldAcres,
-        notes: draft.gateNote,
-        idempotencyKey,
-      });
-      if (live.error && __DEV__) console.warn("[AgriGrid] live booking failed", live.error);
+    if (!customerId) {
+      setSubmitError("Sign in to request a booking");
+      return;
     }
-    const id = addBooking({
-      title: item.name,
-      status: "pending",
-      dateLabel: `${draft.preferredDateLabel}, ${draft.preferredTime}`,
-      scheduleShort: `${draft.preferredDateLabel}, ${draft.preferredTime}`,
-      totalInr: draft.estimatedTotalInr,
-      fieldLabel: draft.fieldLabel,
+    setSubmitting(true);
+    setSubmitError(null);
+    const idempotencyKey = `mobile-${Date.now()}`;
+    const live = await requestBookingViaRpc({
+      customerId,
+      serviceCatalogItemId: draft.equipmentId!,
+      fieldId: draft.fieldId,
+      pricingUnit: item.unit,
+      agreedRateInr: item.priceInr,
+      estimatedQuantity: draft.fieldAcres,
+      preferredDate: draft.preferredDateIso,
+      preferredTimeWindow: draft.preferredTimeWindow ?? draft.preferredTime,
+      gateNote: draft.gateNote,
+      idempotencyKey,
     });
-    if (__DEV__) console.log("[AgriGrid] booking created", id);
+    setSubmitting(false);
+    if (!live.bookingId) {
+      setSubmitError(live.error ?? "Could not create booking");
+      return;
+    }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSubmitted(true);
-    setSubmitting(false);
     reset();
-    setTimeout(() => router.replace("/(tabs)/bookings"), 1200);
+    router.replace(`/booking/${live.bookingId}`);
   };
 
   return (
@@ -120,6 +115,7 @@ export default function BookingConfirmScreen() {
       </View>
 
       <AppScrollView
+        className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingBottom: insets.bottom + 24,
@@ -131,7 +127,7 @@ export default function BookingConfirmScreen() {
           {copy("confirmSubtitle")}
         </AppText>
 
-        <View className="mt-6 gap-4 rounded-lg border border-border bg-surface p-5">
+        <View className="mt-6 gap-4 rounded-2xl border-2 border-border bg-surface p-5">
           <View className="border-b border-border pb-4">
             <AppText variant="subtitle">{item.name}</AppText>
             <AppText variant="caption" className="mt-1" muted>
@@ -198,14 +194,15 @@ export default function BookingConfirmScreen() {
         </Collapsible>
 
         <View className="mt-auto pt-8">
+          {submitError ? (
+            <Banner title="Could not send" message={submitError} className="mb-4" />
+          ) : null}
           {submitted ? (
-            <Banner
-              title={copy("requestSent")}
-              message={copy("requestSentBody")}
-            />
+            <Banner title={copy("requestSent")} message={copy("requestSentBody")} />
           ) : (
             <Button
               title={copy("sendRequest")}
+              size="lg"
               loading={submitting}
               onPress={submit}
             />

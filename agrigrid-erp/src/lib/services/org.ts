@@ -1,5 +1,4 @@
-import { getPhase01DemoState } from "@/lib/dev/phase01-store";
-import { DHARTI_ORG_ID, DEFAULT_BIGHA_FACTOR, isDemoMode } from "@/lib/data/runtime";
+import { DEFAULT_BIGHA_FACTOR } from "@/lib/data/runtime";
 import { createClient } from "@/lib/supabase/server";
 
 export type OrgContext = {
@@ -9,43 +8,44 @@ export type OrgContext = {
   bighaDistrictLabel: string | null;
 };
 
-export async function getOrgContext(): Promise<OrgContext> {
-  if (isDemoMode()) {
-    const state = getPhase01DemoState();
-    return {
-      organizationId: DHARTI_ORG_ID,
-      name: "Dharti Agri Rentals",
-      bighaToAcreFactor: state.bighaToAcreFactor,
-      bighaDistrictLabel: "Indore (MP)",
-    };
-  }
+const ORG_SETUP_MESSAGE =
+  "No organization found. Create an organization and add your user as a member before using the ERP.";
 
+export async function getOrgContext(): Promise<OrgContext> {
+  const org = await tryGetOrgContext();
+  if (org) return org;
+  throw new Error(ORG_SETUP_MESSAGE);
+}
+
+export async function tryGetOrgContext(): Promise<OrgContext | null> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: membership } = await supabase
+    .from("organization_members")
+    .select("organization_id")
+    .eq("user_id", user.id)
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+
+  if (!membership?.organization_id) return null;
+
+  const { data: row } = await supabase
     .from("organizations")
     .select("id, name, bigha_to_acre_factor, bigha_district_label")
-    .limit(1)
-  .maybeSingle();
+    .eq("id", membership.organization_id)
+    .maybeSingle();
 
-  if (data) {
-    const row = data as {
-      id: string;
-      name: string;
-      bigha_to_acre_factor: number | null;
-      bigha_district_label: string | null;
-    };
-    return {
-      organizationId: row.id,
-      name: row.name,
-      bighaToAcreFactor: Number(row.bigha_to_acre_factor ?? DEFAULT_BIGHA_FACTOR),
-      bighaDistrictLabel: row.bigha_district_label,
-    };
-  }
+  if (!row) return null;
 
   return {
-    organizationId: DHARTI_ORG_ID,
-    name: "Dharti Agri Rentals",
-    bighaToAcreFactor: DEFAULT_BIGHA_FACTOR,
-    bighaDistrictLabel: "Indore (MP)",
+    organizationId: row.id,
+    name: row.name,
+    bighaToAcreFactor: Number(row.bigha_to_acre_factor ?? DEFAULT_BIGHA_FACTOR),
+    bighaDistrictLabel: row.bigha_district_label,
   };
 }

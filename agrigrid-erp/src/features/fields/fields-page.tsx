@@ -121,8 +121,8 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
     <>
       <PageHeader
         title="Fields"
-        description={`Field records with bigha entry and canonical acres (${org.bighaDistrictLabel ?? "MP"} factor ${org.bighaToAcreFactor}).`}
-        crumbs={[{ label: "Customers & demand", href: "/fields" }, { label: "Fields" }]}
+        description="Field sizes, villages, and linked farmers."
+        crumbs={[{ label: "Customers", href: "/customers" }, { label: "Fields" }]}
         actions={
           <Button size="sm" onClick={() => openForm()}>
             <Plus className="size-4" />
@@ -130,7 +130,7 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
           </Button>
         }
       />
-      <PageBody className="gap-4">
+      <PageBody>
         <FilterBar>
           <FilterField label="Customer">
             <Select value={customerFilter} onValueChange={(v) => v && setCustomerFilter(v)}>
@@ -174,7 +174,7 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
               <EmptyState
                 icon={Layers}
                 title="No fields"
-                description="Create a field with bigha — acres are computed for dispatch."
+                description="Add a field with size in bigha or acres."
                 action={{ label: "Add field", onClick: () => openForm() }}
               />
             ) : (
@@ -260,7 +260,6 @@ export function FieldsPage({ fields: initialFields, customers, villages, org }: 
           </FormField>
           <BighaAcreField
             factor={org.bighaToAcreFactor}
-            factorLabel={org.bighaDistrictLabel ?? undefined}
             defaultBigha={bigha ?? undefined}
             onBighaChange={(b, a) => {
               setBigha(b);

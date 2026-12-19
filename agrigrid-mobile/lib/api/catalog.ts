@@ -1,9 +1,4 @@
-import {
-  seedCatalog,
-  type CatalogItem,
-  type EquipmentCategory,
-  type PricingUnit,
-} from "@/data/seed/catalog";
+import type { CatalogItem, EquipmentCategory, PricingUnit } from "@/lib/types/catalog";
 import { organizationId, useLiveBackend } from "@/constants/app-config";
 import { humanizeSupabaseError } from "@/lib/api/errors";
 import { supabase } from "@/lib/supabase";
@@ -62,7 +57,7 @@ export type CatalogResult = {
 
 export async function fetchEquipmentCatalog(): Promise<CatalogResult> {
   if (!useLiveBackend || !supabase) {
-    return { items: seedCatalog, source: "seed" };
+    return { items: [], source: "live", error: "Supabase is not configured" };
   }
 
   const { data, error } = await supabase
@@ -72,22 +67,18 @@ export async function fetchEquipmentCatalog(): Promise<CatalogResult> {
     .eq("is_active", true)
     .order("name");
 
-  if (error || !data?.length) {
-    return {
-      items: seedCatalog,
-      source: "seed",
-      error: error ? humanizeSupabaseError(error.message) : "Empty catalogue",
-    };
+  if (error) {
+    return { items: [], source: "live", error: humanizeSupabaseError(error.message) };
   }
 
-  return { items: data.map((r) => mapRow(r as ServiceRow)), source: "live" };
+  const items = (data ?? []).map((r) => mapRow(r as ServiceRow));
+  for (const item of items) catalogCache.set(item.id, item);
+  return { items, source: "live" };
 }
 
 const catalogCache = new Map<string, CatalogItem>();
 
 export async function resolveCatalogItem(id: string): Promise<CatalogItem | undefined> {
-  const seedHit = seedCatalog.find((c) => c.id === id);
-  if (seedHit) return seedHit;
   if (catalogCache.has(id)) return catalogCache.get(id);
   if (!useLiveBackend || !supabase) return undefined;
   const { data } = await supabase
@@ -98,5 +89,22 @@ export async function resolveCatalogItem(id: string): Promise<CatalogItem | unde
   if (!data) return undefined;
   const item = mapRow(data as ServiceRow);
   catalogCache.set(id, item);
+  return item;
+}
+
+export async function resolveCatalogItemByCode(
+  code: string,
+): Promise<CatalogItem | undefined> {
+  if (!useLiveBackend || !supabase) return undefined;
+  const { data } = await supabase
+    .from("service_catalog_items")
+    .select("id, code, name, description, default_unit, default_rate_inr")
+    .eq("organization_id", organizationId)
+    .eq("code", code)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (!data) return undefined;
+  const item = mapRow(data as ServiceRow);
+  catalogCache.set(item.id, item);
   return item;
 }

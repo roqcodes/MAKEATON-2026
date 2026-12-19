@@ -12,6 +12,7 @@
       "backgroundColor": "#F7F8F3"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "statusBar": {
         "backgroundColor": "#F7F8F3",
         "barStyle": "dark-content"

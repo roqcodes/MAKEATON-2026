@@ -43,9 +43,11 @@ Previous Geist setup had a broken `--font-sans: var(--font-sans)` loop; always w
 
 ## Spacing & radius
 
+- Page rhythm: **12px (`gap-3`)** between major blocks on mobile, **16px (`md:gap-4`)** on desktop—via `.erp-page-body` only. Avoid stacking `space-y-*` on top of `erp-page-body` (double gaps).
+- Section grids: prefer `gap-4`; reserve `gap-6+` for rare marketing-style layouts.
 - Base `--radius`: `0.875rem`; interactive controls use `rounded-xl`.
 - Operational cards/tables: `rounded-xl` + `shadow-soft`.
-- Standard pages: `PageBody` / `erp-page-body` (`px-4 md:px-6`, `bg-background`).
+- Standard pages: `PageBody` / `erp-page-body` (`p-4 md:p-5`, `gap-3 md:gap-4`, `bg-background`).
 - Full-height ops pages: `Workspace` + `SplitLayout` with `min-h-0` flex chain for maps.
 
 ## Layout shell

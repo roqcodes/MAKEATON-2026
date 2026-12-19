@@ -1,8 +1,12 @@
 export { AppText } from "./AppText";
 export { Button } from "./Button";
 export { IconButton } from "./IconButton";
+export { ChoiceChip } from "./ChoiceChip";
 export { Screen } from "./Screen";
 export { ScreenHeader } from "./ScreenHeader";
+export { KpiStrip, type KpiItem } from "./KpiStrip";
+export { StackHeader } from "./StackHeader";
+export { Enter } from "./Enter";
 export { Input } from "./Input";
 export { Card } from "./Card";
 export { StatusBadge } from "./StatusBadge";
@@ -11,3 +15,4 @@ export { EmptyState } from "./EmptyState";
 export { Banner } from "./Banner";
 export { Collapsible } from "./Collapsible";
 export { AppScrollView } from "./AppScrollView";
+export { StateView } from "./StateView";

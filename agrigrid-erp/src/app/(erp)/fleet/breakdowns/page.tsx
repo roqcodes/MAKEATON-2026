@@ -1,14 +1,11 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
-import { Bell, CheckCircle2, Siren } from "lucide-react";
+import { Bell, CheckCircle2, Siren, TriangleAlert } from "lucide-react";
 
-import { PageHeader } from "@/components/erp/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -17,9 +14,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { BreakdownForm } from "@/features/fleet/components/breakdown-form";
-import { StatStrip } from "@/components/erp/stat";
-import { FleetStatusCard } from "@/features/fleet/components/fleet-status-card";
+import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
+import { FleetPanel } from "@/features/fleet/components/fleet-panel";
 import { useFleet } from "@/features/fleet/fleet-store";
 import type { BreakdownSeverity } from "@/lib/domain/status";
 
@@ -41,112 +39,107 @@ export default function BreakdownsPage() {
   const getMachineName = (id: string) => state.machines.find((m) => m.id === id)?.name ?? id;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title="Breakdowns"
-        description="Log field breakdown incidents, lock affected machines as DOWN until cleared, and notify the mechanic role immediately."
-        crumbs={[
-          { label: "Operations", href: "/overview" },
-          { label: "Fleet & assets" },
-          { label: "Breakdowns" },
-        ]}
-        actions={
-          <Button variant="destructive" onClick={() => setFormOpen(true)}>
-            <Siren className="mr-1.5 size-4" />
-            Report breakdown
-          </Button>
-        }
-      />
+    <FleetPageShell
+      title="Breakdowns"
+      actions={
+        <Button variant="destructive" onClick={() => setFormOpen(true)}>
+          <Siren className="mr-1.5 size-4" />
+          Report breakdown
+        </Button>
+      }
+    >
+      <StatStrip>
+        <Stat
+          compact
+          icon={TriangleAlert}
+          label="Open"
+          value={String(openIncidents.length)}
+          tone={openIncidents.length > 0 ? "danger" : "success"}
+        />
+        <Stat
+          compact
+          icon={Bell}
+          label="Unread alerts"
+          value={String(unreadAlerts)}
+          tone={unreadAlerts > 0 ? "warning" : "default"}
+        />
+        <Stat compact label="Resolved" value={String(state.breakdowns.length - openIncidents.length)} />
+      </StatStrip>
 
-      <div className="erp-page-body space-y-6">
-        <StatStrip>
-          <FleetStatusCard label="Open incidents" count={openIncidents.length} tone={openIncidents.length > 0 ? "danger" : "success"} />
-          <FleetStatusCard label="Unread mechanic alerts" count={unreadAlerts} tone={unreadAlerts > 0 ? "warning" : "default"} />
-          <FleetStatusCard label="Resolved incidents" count={state.breakdowns.length - openIncidents.length} />
-        </StatStrip>
-
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <ErpTable>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Incident</TableHead>
-                    <TableHead>Machine</TableHead>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {state.breakdowns.map((b) => (
-                    <TableRow key={b.id}>
-                      <TableCell className="font-mono text-xs font-medium">
-                        <div>{b.incidentNo}</div>
-                        {b.workOrderRef ? (
-                          <div className="text-[11px] text-muted-foreground">{b.workOrderRef}</div>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="font-medium">{getMachineName(b.machineId)}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={`capitalize ${severityStyles[b.severity]}`}>
-                          {b.severity}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)]">
+        <FleetPanel title="Incidents" flushBody>
+          <ErpTable>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Machine</TableHead>
+                  <TableHead>Severity</TableHead>
+                  <TableHead>Notes</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {state.breakdowns.map((b) => (
+                  <TableRow key={b.id}>
+                    <TableCell className="font-mono text-xs font-medium">
+                      <div>{b.incidentNo}</div>
+                      {b.workOrderRef ? (
+                        <div className="text-[11px] text-muted-foreground">{b.workOrderRef}</div>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="font-medium">{getMachineName(b.machineId)}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={`capitalize ${severityStyles[b.severity]}`}>
+                        {b.severity}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-w-xs text-xs text-muted-foreground">{b.description}</TableCell>
+                    <TableCell>
+                      {b.status === "resolved" ? (
+                        <Badge
+                          variant="outline"
+                          className="border-success/30 bg-success/15 text-success"
+                        >
+                          Resolved
                         </Badge>
-                      </TableCell>
-                      <TableCell className="max-w-xs text-xs text-muted-foreground">
-                        {b.description}
-                      </TableCell>
-                      <TableCell>
-                        {b.status === "resolved" ? (
-                          <Badge
-                            variant="outline"
-                            className="border-success/30 bg-success/15 text-success"
-                          >
-                            Resolved
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-destructive/30 bg-destructive/10 text-destructive"
-                          >
-                            Open — DOWN
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {b.status !== "resolved" ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => resolveBreakdown(b.id)}
-                          >
-                            <CheckCircle2 className="mr-1.5 size-3.5" />
-                            Clear machine
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Cleared</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table></ErpTable>
-          </div>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="border-destructive/30 bg-destructive/10 text-destructive"
+                        >
+                          Open
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {b.status !== "resolved" ? (
+                        <Button size="sm" variant="outline" onClick={() => resolveBreakdown(b.id)}>
+                          <CheckCircle2 className="mr-1.5 size-3.5" />
+                          Clear
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ErpTable>
+        </FleetPanel>
 
-          <Card className="border-border/80 shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Bell className="size-4 text-warning-foreground" />
-                Mechanic Notifications
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
+        <FleetPanel title="Mechanic alerts">
+          {mechanicAlerts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No mechanic notifications.</p>
+          ) : (
+            <ul className="space-y-2">
               {mechanicAlerts.map((n) => (
-                <div
+                <li
                   key={n.id}
-                  className={`rounded-md border p-3 text-xs ${
-                    n.read ? "bg-muted/30 text-muted-foreground" : "border-destructive/30 bg-destructive/5"
+                  className={`rounded-xl border p-3 text-xs ${
+                    n.read ? "border-border/60 bg-muted/30 text-muted-foreground" : "border-destructive/30 bg-destructive/5"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -158,16 +151,16 @@ export default function BreakdownsPage() {
                         className="h-6 px-2 text-[11px]"
                         onClick={() => markNotificationRead(n.id)}
                       >
-                        Mark read
+                        Read
                       </Button>
                     ) : null}
                   </div>
                   <p className="mt-1 leading-relaxed">{n.body}</p>
-                </div>
+                </li>
               ))}
-            </CardContent>
-          </Card>
-        </div>
+            </ul>
+          )}
+        </FleetPanel>
       </div>
 
       <BreakdownForm
@@ -176,6 +169,6 @@ export default function BreakdownsPage() {
         machines={state.machines}
         onSubmit={reportBreakdown}
       />
-    </div>
+    </FleetPageShell>
   );
 }

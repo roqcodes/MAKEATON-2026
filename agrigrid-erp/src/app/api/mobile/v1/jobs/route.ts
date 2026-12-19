@@ -1,28 +1,60 @@
 import { NextResponse } from "next/server";
 
-export async function GET() {
-  const demoJobs = [
-    {
-      id: "WO-1044",
-      bookingNo: "BK-1044",
-      customerName: "Rajesh Patidar",
-      village: "Bilawali",
-      service: "Seed Drill",
-      areaAcres: 6,
-      machine: "Tractor T-01",
-      status: "assigned",
-    },
-    {
-      id: "WO-1046",
-      bookingNo: "BK-1046",
-      customerName: "Indore Agro Trading Co.",
-      village: "Betma",
-      service: "Combine Harvester",
-      areaAcres: 22,
-      machine: "Combine C-01",
-      status: "in_progress",
-    },
-  ];
+import { createClient } from "@/lib/supabase/server";
+import { getOrgContext } from "@/lib/services/org";
 
-  return NextResponse.json({ ok: true, data: demoJobs });
+export async function GET() {
+  try {
+    const org = await getOrgContext();
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("work_orders")
+      .select(
+        `
+        id,
+        work_order_no,
+        status,
+        bookings (
+          booking_no,
+          estimated_quantity,
+          customers ( display_name ),
+          villages ( name ),
+          service_catalog_items ( name )
+        )
+      `,
+      )
+      .eq("organization_id", org.organizationId)
+      .in("status", ["assigned", "in_progress"])
+      .order("updated_at", { ascending: false })
+      .limit(50);
+
+    if (error) {
+      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    }
+
+    const jobs = (data ?? []).map((row) => {
+      const booking = row.bookings as {
+        booking_no?: string;
+        estimated_quantity?: number;
+        customers?: { display_name?: string };
+        villages?: { name?: string };
+        service_catalog_items?: { name?: string };
+      } | null;
+      return {
+        id: String(row.work_order_no ?? row.id),
+        bookingNo: booking?.booking_no ?? "",
+        customerName: booking?.customers?.display_name ?? "",
+        village: booking?.villages?.name ?? "",
+        service: booking?.service_catalog_items?.name ?? "",
+        areaAcres: Number(booking?.estimated_quantity ?? 0),
+        machine: "",
+        status: String(row.status),
+      };
+    });
+
+    return NextResponse.json({ ok: true, data: jobs });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to load jobs";
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  }
 }

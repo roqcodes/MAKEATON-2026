@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createInitialFinanceState } from "@/lib/dev/finance-data";
+import { createInitialFinanceState } from "./fixtures/finance-data";
 import {
   computeDepositSettlement,
   computeInvoiceLine,

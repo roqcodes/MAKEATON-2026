@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createInitialOperationsState } from "@/lib/dev/operations-data";
+import { createInitialOperationsState } from "./fixtures/operations-data";
 import { isValidWorkOrderTransition, isWorkOrderBillingReady } from "@/lib/domain/operations";
 import {
   completeWorkOrder,

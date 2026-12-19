@@ -53,7 +53,7 @@ export default function SchedulePage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Schedule & dispatch"
-        description="Conflict-free machine, implement, and operator allocations with village travel buffers, bulk rain rescheduling, and Phase 03 work order handoff."
+        description="Machine, implement, and operator scheduling with travel buffers and rain reschedule."
         crumbs={[
           { label: "Operations", href: "/overview" },
           { label: "Schedule & dispatch" },
@@ -70,7 +70,7 @@ export default function SchedulePage() {
         }
       />
 
-      <div className="erp-page-body space-y-6">
+      <div className="erp-page-body">
         <ConflictAlert message={lastConflict} onDismiss={clearConflict} />
 
         <StatStrip>
@@ -157,8 +157,8 @@ export default function SchedulePage() {
         open={rainOpen}
         onOpenChange={setRainOpen}
         selectedBookingIds={selectedIds}
-        onSubmit={(input) => {
-          const ok = rescheduleForRain(input);
+        onSubmit={async (input) => {
+          const ok = await rescheduleForRain(input);
           if (ok) setSelectedIds([]);
           return ok;
         }}
