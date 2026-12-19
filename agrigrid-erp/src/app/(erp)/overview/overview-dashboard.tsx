@@ -76,8 +76,8 @@ function OverviewPanel({
         className,
       )}
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="font-display text-[15px] font-semibold tracking-tight">{title}</h2>
+      <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <h2 className="min-w-0 font-display text-[15px] font-semibold tracking-tight">{title}</h2>
         {action}
       </div>
       {children}

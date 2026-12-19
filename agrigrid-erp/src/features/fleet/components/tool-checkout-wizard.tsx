@@ -209,7 +209,7 @@ export function ToolCheckoutWizard({
           </div>
         )}
 
-        <DialogFooter className="flex items-center justify-between gap-2 sm:justify-between">
+        <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           {step === 2 ? (
             <Button type="button" variant="outline" onClick={() => setStep(1)}>
               <ArrowLeft className="mr-1.5 size-4" />

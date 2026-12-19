@@ -6,7 +6,22 @@ import { AnimatePresence, motion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useIsMobile } from "@/hooks/use-mobile";
+
+const SPLIT_BREAKPOINT = 1024;
+
+function useIsCompactSplit() {
+  const [isCompact, setIsCompact] = React.useState(false);
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${SPLIT_BREAKPOINT - 1}px)`);
+    const onChange = () => setIsCompact(window.innerWidth < SPLIT_BREAKPOINT);
+    mql.addEventListener("change", onChange);
+    setIsCompact(window.innerWidth < SPLIT_BREAKPOINT);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return isCompact;
+}
 
 type SplitLayoutProps = {
   left?: React.ReactNode;
@@ -30,35 +45,35 @@ export function SplitLayout({
   defaultLeftOpen = true,
   defaultRightOpen = true,
 }: SplitLayoutProps) {
-  const isMobile = useIsMobile();
+  const isCompact = useIsCompactSplit();
   const [leftOpen, setLeftOpen] = React.useState(defaultLeftOpen);
   const [rightOpen, setRightOpen] = React.useState(defaultRightOpen);
-  const [mobilePane, setMobilePane] = React.useState<"left" | "right" | null>(null);
+  const [drawerPane, setDrawerPane] = React.useState<"left" | "right" | null>(null);
 
   React.useEffect(() => {
-    if (isMobile) {
+    if (isCompact) {
       setLeftOpen(false);
       setRightOpen(false);
     } else {
       setLeftOpen(defaultLeftOpen);
       setRightOpen(defaultRightOpen);
-      setMobilePane(null);
+      setDrawerPane(null);
     }
-  }, [isMobile, defaultLeftOpen, defaultRightOpen]);
+  }, [isCompact, defaultLeftOpen, defaultRightOpen]);
 
-  const showLeft = !isMobile && left && leftOpen;
-  const showRight = !isMobile && right && rightOpen;
+  const showLeft = !isCompact && left && leftOpen;
+  const showRight = !isCompact && right && rightOpen;
 
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       {(left || right) && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2 md:hidden">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2 lg:hidden">
           {left ? (
             <Button
               type="button"
-              variant={mobilePane === "left" ? "secondary" : "outline"}
+              variant={drawerPane === "left" ? "secondary" : "outline"}
               size="sm"
-              onClick={() => setMobilePane((p) => (p === "left" ? null : "left"))}
+              onClick={() => setDrawerPane((p) => (p === "left" ? null : "left"))}
             >
               <PanelLeft className="size-3.5" />
               {leftLabel}
@@ -69,9 +84,9 @@ export function SplitLayout({
           {right ? (
             <Button
               type="button"
-              variant={mobilePane === "right" ? "secondary" : "outline"}
+              variant={drawerPane === "right" ? "secondary" : "outline"}
               size="sm"
-              onClick={() => setMobilePane((p) => (p === "right" ? null : "right"))}
+              onClick={() => setDrawerPane((p) => (p === "right" ? null : "right"))}
             >
               {rightLabel}
               <PanelRight className="size-3.5" />
@@ -80,13 +95,13 @@ export function SplitLayout({
         </div>
       )}
 
-      <div className="flex min-h-[min(48vh,560px)] min-w-0 flex-1 md:min-h-0 md:h-full">
+      <div className="flex min-h-[min(48vh,560px)] min-w-0 flex-1 lg:h-full lg:min-h-0">
         {showLeft ? (
-          <aside className="hidden w-[280px] min-h-0 shrink-0 flex-col overflow-hidden border-r border-border/60 bg-canvas md:flex lg:w-[300px]">
+          <aside className="hidden min-h-0 w-[235px] shrink-0 flex-col overflow-hidden border-r border-border/60 bg-canvas lg:flex xl:w-[280px]">
             {left}
           </aside>
         ) : left ? (
-          <div className="hidden shrink-0 flex-col border-r border-border/60 md:flex">
+          <div className="hidden shrink-0 flex-col border-r border-border/60 lg:flex">
             <Button
               type="button"
               variant="ghost"
@@ -100,10 +115,10 @@ export function SplitLayout({
           </div>
         ) : null}
 
-        <main className="relative flex min-h-[280px] min-w-0 flex-1 flex-col md:min-h-0">{center}</main>
+        <main className="relative flex min-h-[280px] min-w-0 flex-1 flex-col lg:min-h-0">{center}</main>
 
         {showRight ? (
-          <aside className="hidden w-[320px] min-h-0 shrink-0 flex-col overflow-hidden border-l border-border/60 bg-canvas md:flex lg:w-[360px] xl:w-[400px]">
+          <aside className="hidden min-h-0 w-[265px] shrink-0 flex-col overflow-hidden border-l border-border/60 bg-canvas lg:flex xl:w-[340px] 2xl:w-[400px]">
             <motion.div
               initial={{ opacity: 0, x: 12 }}
               animate={{ opacity: 1, x: 0 }}
@@ -114,7 +129,7 @@ export function SplitLayout({
             </motion.div>
           </aside>
         ) : right ? (
-          <div className="hidden shrink-0 flex-col border-l border-border/60 md:flex">
+          <div className="hidden shrink-0 flex-col border-l border-border/60 lg:flex">
             <Button
               type="button"
               variant="ghost"
@@ -130,44 +145,44 @@ export function SplitLayout({
       </div>
 
       <AnimatePresence>
-        {isMobile && mobilePane && (mobilePane === "left" ? left : right) ? (
+        {isCompact && drawerPane && (drawerPane === "left" ? left : right) ? (
           <motion.div
-            key={mobilePane}
+            key={drawerPane}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[78vh] flex-col rounded-t-2xl border border-border/60 bg-canvas shadow-soft md:hidden"
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[82dvh] flex-col rounded-t-2xl border border-border/60 bg-canvas pb-[env(safe-area-inset-bottom)] shadow-drop lg:hidden"
             role="dialog"
-            aria-label={mobilePane === "left" ? leftLabel : rightLabel}
+            aria-label={drawerPane === "left" ? leftLabel : rightLabel}
           >
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-              <span className="text-sm font-semibold font-display">
-                {mobilePane === "left" ? leftLabel : rightLabel}
+            <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-3">
+              <span className="font-display text-sm font-semibold">
+                {drawerPane === "left" ? leftLabel : rightLabel}
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Close panel"
-                onClick={() => setMobilePane(null)}
+                onClick={() => setDrawerPane(null)}
               >
                 <X className="size-4" />
               </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {mobilePane === "left" ? left : right}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+              {drawerPane === "left" ? left : right}
             </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
 
-      {isMobile && mobilePane ? (
+      {isCompact && drawerPane ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-foreground/20 md:hidden"
+          className="fixed inset-0 z-40 bg-foreground/20 lg:hidden"
           aria-label="Close panel overlay"
-          onClick={() => setMobilePane(null)}
+          onClick={() => setDrawerPane(null)}
         />
       ) : null}
     </div>

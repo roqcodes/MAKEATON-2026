@@ -127,7 +127,7 @@ export default function ExpensesPage() {
             <DialogTitle>Log Expense / Fuel Entry</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAdd} className="grid gap-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="exp-cat">Category</Label>
                 <Select value={category} onValueChange={(v) => v && setCategory(v as typeof category)}>
@@ -146,7 +146,7 @@ export default function ExpensesPage() {
                 <Input id="exp-machine" value={machineName} onChange={(e) => setMachineName(e.target.value)} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="exp-amt">Amount (INR)</Label>
                 <Input id="exp-amt" type="number" min={1} value={amountInr} onChange={(e) => setAmountInr(e.target.value)} />

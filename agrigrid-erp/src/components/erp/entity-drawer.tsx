@@ -34,10 +34,14 @@ export function EntityDrawer({
 }: EntityDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className={cn("flex w-full flex-col gap-0 sm:max-w-lg", className)} side="right">
-        <SheetHeader className="border-b pb-4">
+      <SheetContent
+        className={cn("flex w-full max-w-[100vw] flex-col gap-0 sm:max-w-lg", className)}
+        side="right"
+        showCloseButton={false}
+      >
+        <SheetHeader className="shrink-0 border-b pb-4">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 pr-8">
+            <div className="min-w-0 space-y-1">
               <SheetTitle>{title}</SheetTitle>
               {description ? <SheetDescription>{description}</SheetDescription> : null}
             </div>
@@ -52,8 +56,12 @@ export function EntityDrawer({
             </Button>
           </div>
         </SheetHeader>
-        <ScrollArea className="flex-1 px-4 py-4">{children}</ScrollArea>
-        {footer ? <div className="border-t p-4">{footer}</div> : null}
+        <ScrollArea className="min-h-0 flex-1 px-4 py-4">{children}</ScrollArea>
+        {footer ? (
+          <div className="shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

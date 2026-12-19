@@ -235,7 +235,7 @@ export default function MachineryPage() {
 
         <TabsContent value="machines" className="mt-0 data-[state=inactive]:hidden">
           {view === "grid" ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {filteredMachines.map((m) => {
                   const due = calculateMaintenanceDue(
                     m.engineHours,
@@ -312,7 +312,7 @@ export default function MachineryPage() {
       />
 
       <Dialog open={!!detailMachine} onOpenChange={(open) => !open && setSelectedId(null)}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+        <DialogContent className="gap-0 overflow-y-auto p-0 sm:max-w-md">
           <DialogHeader className="sr-only">
             <DialogTitle>{detailMachine?.name ?? "Machine"}</DialogTitle>
           </DialogHeader>
@@ -638,7 +638,7 @@ function RegisterDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label htmlFor="m-year">Year</Label>
               <Input

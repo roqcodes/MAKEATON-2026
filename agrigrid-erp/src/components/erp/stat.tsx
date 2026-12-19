@@ -40,8 +40,8 @@ export function Stat({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-border/60 bg-canvas shadow-soft",
-        compact ? "px-3 py-2.5" : "px-4 py-3",
+        "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border/60 bg-canvas shadow-soft sm:gap-3",
+        compact ? "px-3 py-2.5" : "px-3 py-2.5 sm:px-4 sm:py-3",
         className,
       )}
     >
@@ -65,7 +65,7 @@ export function Stat({
           transition={{ duration: 0.2 }}
           className={cn(
             "tabular-nums font-semibold tracking-tight text-foreground",
-            compact ? "text-base md:text-lg" : "text-lg md:text-xl",
+            compact ? "text-base md:text-lg" : "text-base sm:text-lg md:text-xl",
           )}
         >
           {value}

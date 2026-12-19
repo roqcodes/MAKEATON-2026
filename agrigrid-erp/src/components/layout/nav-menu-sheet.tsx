@@ -53,11 +53,11 @@ type NavMenuSheetProps = {
 export function NavMenuSheet({ open, onOpenChange }: NavMenuSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-[min(100vw,320px)] gap-0 p-0">
-        <SheetHeader className="border-b border-border/60 px-4 py-4 text-left">
+      <SheetContent side="left" className="w-[min(88vw,320px)] gap-0 p-0">
+        <SheetHeader className="shrink-0 border-b border-border/60 px-4 py-4 pr-12 text-left">
           <SheetTitle className="font-display text-lg tracking-tight">Modules</SheetTitle>
         </SheetHeader>
-        <div className="overflow-y-auto px-2 py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {erpNavigation.map((group) => (
             <div key={group.label} className="mb-4">
               <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

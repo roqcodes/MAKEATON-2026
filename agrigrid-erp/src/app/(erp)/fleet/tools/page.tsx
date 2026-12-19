@@ -226,7 +226,7 @@ export default function ToolsPage() {
                 className="rounded-xl"
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="tool-qty">Units in stock</Label>
                 <Input

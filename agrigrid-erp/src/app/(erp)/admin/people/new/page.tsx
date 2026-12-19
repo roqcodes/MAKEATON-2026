@@ -213,7 +213,7 @@ export default function OnboardEmployeePage() {
             <div className="mt-4 space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Allowances</p>
               {payComponents.map((pc, idx) => (
-                <div key={idx} className="grid gap-2 md:grid-cols-4">
+                <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   <Input
                     className={erpControlClass}
                     placeholder="Code"

@@ -207,7 +207,7 @@ export default function PaymentsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="pay-amt">Amount (INR)</Label>
                 <Input id="pay-amt" type="number" min={1} value={amountInr} onChange={(e) => setAmountInr(e.target.value)} />
@@ -260,7 +260,7 @@ export default function PaymentsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="def-amt">Promised INR</Label>
                 <Input id="def-amt" type="number" min={1} value={defAmount} onChange={(e) => setDefAmount(e.target.value)} />

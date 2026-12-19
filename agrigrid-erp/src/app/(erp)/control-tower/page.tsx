@@ -196,7 +196,7 @@ export default function ControlTowerPage() {
       />
 
       <WorkspaceBody>
-        <div className="shrink-0 border-b border-border/60 bg-background px-4 py-3 md:px-6">
+        <div className="shrink-0 border-b border-border/60 bg-background px-3 py-2.5 sm:px-4 md:px-6 md:py-3">
           <StatStrip scroll className="w-full">
             <Stat compact icon={CalendarCheck} label="Active bookings" value={String(metrics.activeBookings)} />
             <Stat compact icon={Layers3} tone="info" label="Queued" value={String(metrics.totalQueued)} />
@@ -235,11 +235,11 @@ export default function ControlTowerPage() {
       </WorkspaceBody>
 
       <Dialog open={showReceivables} onOpenChange={setShowReceivables}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-hidden p-0">
-          <DialogHeader className="border-b border-border/60 px-6 py-4">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-hidden p-0 sm:max-w-4xl">
+          <DialogHeader className="border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <DialogTitle className="font-display">Village receivables</DialogTitle>
           </DialogHeader>
-          <div className="max-h-[70vh] overflow-auto p-4 md:p-6">
+          <div className="max-h-[calc(100dvh-8rem)] overflow-auto p-3 sm:p-4 md:p-6">
             <VillageReceivablesTable rows={metrics.villageReceivables} />
           </div>
         </DialogContent>

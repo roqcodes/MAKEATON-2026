@@ -167,10 +167,12 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    overflow-x: clip;
     font-feature-settings: "ss01" 1, "tnum" 1, "lnum" 1;
   }
   html {
     @apply font-sans;
+    overflow-x: clip;
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums lining-nums;
@@ -217,7 +219,7 @@
   }
 
   .erp-page-body {
-    @apply flex min-w-0 flex-1 flex-col gap-3 bg-background p-4 md:gap-4 md:p-5;
+    @apply flex min-w-0 flex-1 flex-col gap-3 bg-background p-3 sm:p-4 md:gap-4 md:p-5;
   }
 
   .erp-scroll-x {

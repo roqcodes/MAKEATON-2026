@@ -79,7 +79,7 @@ export default function AnalyticsPage() {
               {utilization.map((u) => {
                 const Icon = utilizationIcon(u.category);
                 return (
-                  <div key={u.category} className="min-w-[200px] flex-1 space-y-2">
+                  <div key={u.category} className="min-w-0 flex-1 space-y-2 sm:min-w-[200px]">
                     <Stat
                       compact
                       icon={Icon}

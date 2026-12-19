@@ -26,21 +26,25 @@ export function PageHeader({ title, actions, className, meta, toolbar }: PageHea
   return (
     <div
       className={cn(
-        "flex min-w-0 shrink-0 flex-col gap-2 overflow-hidden border-b border-border/60 bg-canvas px-4 py-3 md:flex-row md:items-center md:justify-between md:px-5 md:py-3.5",
+        "flex min-w-0 shrink-0 flex-col gap-2.5 overflow-hidden border-b border-border/60 bg-canvas px-3 py-3 sm:px-4 md:flex-row md:items-center md:justify-between md:px-5 md:py-3.5",
         className,
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="truncate font-display text-2xl font-semibold tracking-tight text-foreground md:text-[1.65rem]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4">
+          <h1 className="min-w-0 truncate font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl md:text-[1.65rem]">
             {title}
           </h1>
-          {toolbar ? <div className="flex shrink-0 items-center">{toolbar}</div> : null}
+          {toolbar ? (
+            <div className="flex max-w-full shrink-0 items-center overflow-x-auto">{toolbar}</div>
+          ) : null}
         </div>
-        {meta ? <div className="mt-1.5">{meta}</div> : null}
+        {meta ? <div className="mt-1.5 min-w-0">{meta}</div> : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-start gap-2 md:justify-end">
+          {actions}
+        </div>
       ) : null}
     </div>
   );

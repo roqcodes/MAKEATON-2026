@@ -32,10 +32,10 @@ export function FleetSubnav() {
 
   return (
     <nav
-      className="shrink-0 border-b border-border/60 bg-canvas/80 px-4 py-2 backdrop-blur-sm md:px-5"
+      className="shrink-0 border-b border-border/60 bg-canvas/80 px-3 py-2 backdrop-blur-sm sm:px-4 md:px-5"
       aria-label="Fleet sections"
     >
-      <div className="flex gap-1 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-1 overflow-x-auto overscroll-x-contain pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {links.map((link) => {
           const active =
             link.href === "/fleet"

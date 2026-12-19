@@ -124,7 +124,7 @@ export default function PricingAdminPage() {
             <DialogTitle>Save Rate Card</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="grid gap-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="rc-sku">SKU</Label>
                 <Input id="rc-sku" placeholder="ROTAVATOR_PRO" value={sku} onChange={(e) => setSku(e.target.value)} required />
@@ -148,7 +148,7 @@ export default function PricingAdminPage() {
               <Label htmlFor="rc-label">Label</Label>
               <Input id="rc-label" placeholder="Service description" value={label} onChange={(e) => setLabel(e.target.value)} required />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="rc-rate">Rate (INR)</Label>
                 <Input id="rc-rate" type="number" min={0} value={rateInr} onChange={(e) => setRateInr(e.target.value)} />

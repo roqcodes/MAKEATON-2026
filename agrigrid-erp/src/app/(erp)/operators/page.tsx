@@ -54,9 +54,21 @@ export default function OperatorsPage() {
 
   const [displayName, setDisplayName] = React.useState("");
   const [phone, setPhone] = React.useState("");
-  const [homeVillageId, setHomeVillageId] = React.useState(state.villages[0]?.id ?? "v1");
+  const [homeVillageId, setHomeVillageId] = React.useState(state.villages[0]?.id ?? "");
   const [hourlyRateInr, setHourlyRateInr] = React.useState("180");
   const [skills, setSkills] = React.useState<OperatorSkill[]>(["seed-drill"]);
+
+  React.useEffect(() => {
+    if (state.villages.length === 0) return;
+    if (!state.villages.some((v) => v.id === homeVillageId)) {
+      setHomeVillageId(state.villages[0]!.id);
+    }
+  }, [state.villages, homeVillageId]);
+
+  const resolvedVillageId = state.villages.some((v) => v.id === homeVillageId)
+    ? homeVillageId
+    : (state.villages[0]?.id ?? "");
+  const resolvedVillageName = state.villages.find((v) => v.id === resolvedVillageId)?.name;
 
   const [leaveStart, setLeaveStart] = React.useState("2026-12-22T00:00");
   const [leaveEnd, setLeaveEnd] = React.useState("2026-12-22T23:59");
@@ -72,11 +84,11 @@ export default function OperatorsPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (skills.length === 0) return;
+    if (skills.length === 0 || !resolvedVillageId) return;
     const ok = await addOperator({
       displayName,
       phone,
-      homeVillageId,
+      homeVillageId: resolvedVillageId,
       hourlyRateInr: Number(hourlyRateInr) || 180,
       skills,
     });
@@ -226,7 +238,7 @@ export default function OperatorsPage() {
                 required
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="op-phone">Phone</Label>
                 <Input
@@ -249,9 +261,15 @@ export default function OperatorsPage() {
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="op-village">Home village</Label>
-              <Select value={homeVillageId} onValueChange={(v) => v && setHomeVillageId(v)}>
-                <SelectTrigger id="op-village">
-                  <SelectValue />
+              <Select
+                value={resolvedVillageId}
+                onValueChange={(v) => v && setHomeVillageId(v)}
+                disabled={state.villages.length === 0}
+              >
+                <SelectTrigger id="op-village" className="w-full">
+                  <SelectValue placeholder="Select village">
+                    {resolvedVillageName}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {state.villages.map((v) => (
@@ -261,6 +279,11 @@ export default function OperatorsPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {state.villages.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Add a village first before registering an operator.
+                </p>
+              ) : null}
             </div>
             <div className="grid gap-2">
               <Label>Skills</Label>
@@ -280,7 +303,9 @@ export default function OperatorsPage() {
               <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Save operator</Button>
+              <Button type="submit" disabled={!resolvedVillageId || skills.length === 0}>
+                Save operator
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

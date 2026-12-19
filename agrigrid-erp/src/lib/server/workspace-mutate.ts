@@ -515,19 +515,23 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
   const { orgId, supabase } = await db();
   const kind = input.category === "tractor" ? "tractor" : "harvester";
   const name = input.category === "straw_reaper" ? `${input.name} straw reaper` : input.name;
-<<<<<<< HEAD
   const { data: created, error } = await supabase
     .from("assets")
     .insert({
       organization_id: orgId,
       kind,
       name,
+      category: input.category,
       registration_no: input.registrationNo,
+      make_model: input.makeModel,
+      year_of_purchase: input.yearOfPurchase,
       status: input.status,
       engine_hours: input.engineHours,
       service_interval_hours: input.serviceIntervalHours,
       last_service_engine_hours: input.engineHours,
-      image_data_url: input.imageDataUrl ?? null,
+      image_url: input.imageUrl ?? null,
+      image_data_url: input.imageUrl ? null : (input.imageDataUrl ?? null),
+      show_on_mobile: true,
     })
     .select("id")
     .single();
@@ -542,25 +546,6 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
       is_active: true,
     });
   }
-=======
-  const { error } = await supabase.from("assets").insert({
-    organization_id: orgId,
-    kind,
-    name,
-    category: input.category,
-    registration_no: input.registrationNo,
-    make_model: input.makeModel,
-    year_of_purchase: input.yearOfPurchase,
-    status: input.status,
-    engine_hours: input.engineHours,
-    service_interval_hours: input.serviceIntervalHours,
-    last_service_engine_hours: 0,
-    image_url: input.imageUrl ?? null,
-    image_data_url: input.imageUrl ? null : (input.imageDataUrl ?? null),
-    show_on_mobile: true,
-  });
-  if (error) return fail(error.message);
->>>>>>> 2864e785b8063a0bc0f6a8c1273c194176cbf428
   return saved();
 }
 

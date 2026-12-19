@@ -85,7 +85,15 @@ type ScheduleCalendarProps = {
   bookings: BookingRecord[];
 };
 
-const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAY_LABELS = [
+  { full: "Mon", short: "M" },
+  { full: "Tue", short: "T" },
+  { full: "Wed", short: "W" },
+  { full: "Thu", short: "T" },
+  { full: "Fri", short: "F" },
+  { full: "Sat", short: "S" },
+  { full: "Sun", short: "S" },
+];
 
 export function ScheduleCalendar({ reservations, bookings }: ScheduleCalendarProps) {
   const [month, setMonth] = React.useState(() => startOfMonth(new Date()));
@@ -146,8 +154,9 @@ export function ScheduleCalendar({ reservations, bookings }: ScheduleCalendarPro
 
         <div className="grid grid-cols-7 border-b border-border/60 bg-muted/30 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           {WEEKDAY_LABELS.map((d) => (
-            <div key={d} className="px-1 py-2">
-              {d}
+            <div key={d.full} className="px-1 py-2">
+              <span className="sm:hidden">{d.short}</span>
+              <span className="hidden sm:inline">{d.full}</span>
             </div>
           ))}
         </div>
@@ -163,7 +172,7 @@ export function ScheduleCalendar({ reservations, bookings }: ScheduleCalendarPro
                 type="button"
                 onClick={() => setSelectedDay(day)}
                 className={cn(
-                  "min-h-[5.5rem] border-b border-r border-border/40 p-1.5 text-left transition-colors hover:bg-muted/40 md:min-h-[6.5rem] md:p-2",
+                  "flex min-h-[3.5rem] flex-col items-center border-b border-r border-border/40 p-1 text-left transition-colors hover:bg-muted/40 sm:min-h-[5.5rem] sm:items-stretch sm:p-1.5 md:min-h-[6.5rem] md:p-2",
                   !inMonth && "bg-muted/20 text-muted-foreground",
                   selected && "bg-primary/5 ring-1 ring-inset ring-primary/30",
                 )}
@@ -176,7 +185,21 @@ export function ScheduleCalendar({ reservations, bookings }: ScheduleCalendarPro
                 >
                   {format(day, "d")}
                 </span>
-                <ul className="mt-1 space-y-0.5">
+                {dayEvents.length > 0 ? (
+                  <div className="mt-1 flex flex-wrap justify-center gap-0.5 sm:hidden">
+                    {dayEvents.slice(0, 3).map((ev) => (
+                      <span
+                        key={ev.id}
+                        className="size-1.5 rounded-full bg-primary"
+                        aria-hidden
+                      />
+                    ))}
+                    {dayEvents.length > 3 ? (
+                      <span className="text-[9px] leading-none text-muted-foreground">+</span>
+                    ) : null}
+                  </div>
+                ) : null}
+                <ul className="mt-1 hidden space-y-0.5 sm:block">
                   {dayEvents.slice(0, 3).map((ev) => (
                     <li
                       key={ev.id}
