@@ -25,6 +25,7 @@ export type Machine = {
   serviceIntervalHours: number;
   lastMeterReadingAt: string;
   imageDataUrl?: string;
+  imageUrl?: string;
 };
 
 export type Implement = {
@@ -51,6 +52,7 @@ export type ToolItem = {
   dailyRateInr: number;
   defaultDepositInr: number;
   imageDataUrl?: string;
+  imageUrl?: string;
 };
 
 export type CustomerRef = {

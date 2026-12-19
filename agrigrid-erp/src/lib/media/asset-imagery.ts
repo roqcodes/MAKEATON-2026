@@ -27,14 +27,22 @@ export function machineryImageUrlForId(
   category: MachineCategory,
   id: string,
   customDataUrl?: string | null,
+  customUrl?: string | null,
 ): string {
+  const http = customUrl?.trim() ?? (customDataUrl?.startsWith("http") ? customDataUrl : null);
+  if (http) return http;
   if (customDataUrl?.startsWith("data:image/")) return customDataUrl;
   const base = machineryImageUrl(category);
   const sep = base.includes("?") ? "&" : "?";
   return `${base}${sep}sig=${encodeURIComponent(id.slice(0, 8))}`;
 }
 
-export function toolImageUrl(customDataUrl?: string | null): string {
+export function toolImageUrl(
+  customDataUrl?: string | null,
+  customUrl?: string | null,
+): string {
+  const http = customUrl?.trim() ?? (customDataUrl?.startsWith("http") ? customDataUrl : null);
+  if (http) return http;
   if (customDataUrl?.startsWith("data:image/")) return customDataUrl;
   return machineryImageUrl("tractor");
 }

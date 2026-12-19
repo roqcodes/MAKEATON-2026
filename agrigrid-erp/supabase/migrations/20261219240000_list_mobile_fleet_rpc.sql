@@ -15,6 +15,7 @@ returns table (
   mobile_pricing_unit public.pricing_unit,
   daily_rate_inr numeric,
   qty_available integer,
+  image_url text,
   image_data_url text
 )
 language sql
@@ -36,6 +37,7 @@ as $$
     a.mobile_pricing_unit,
     a.daily_rate_inr,
     a.qty_available,
+    a.image_url,
     a.image_data_url
   from public.assets a
   inner join public.organizations o on o.id = a.organization_id

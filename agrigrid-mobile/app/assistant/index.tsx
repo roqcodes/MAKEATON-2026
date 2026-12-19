@@ -3,6 +3,7 @@ import { View, Pressable, TextInput, KeyboardAvoidingView, Platform } from "reac
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import { RecordingPresets, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import {
   X,
   Keyboard,
@@ -25,6 +26,14 @@ import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { useCopy } from "@/hooks/useCopy";
 import type { AppLanguage } from "@/constants/i18n";
 import { languageNativeName, nextFunctionalLanguage } from "@/constants/languages";
+import { playBase64Wav, stopAssistantAudio } from "@/lib/assistant/play-tts";
+import { isVoiceBackendConfigured } from "@/lib/api/voice";
+import {
+  ensureRecordingPermissionsAsync,
+  promptOpenMicrophoneSettings,
+} from "@/lib/assistant/recording-permissions";
+
+const useLiveVoice = isVoiceBackendConfigured;
 
 export default function AssistantScreen() {
   const router = useRouter();
@@ -44,7 +53,9 @@ export default function AssistantScreen() {
   const reset = useAssistantStore((s) => s.reset);
 
   const [textInput, setTextInput] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const applyPhase = useCallback(
     (p: AssistantPhase, lang: AppLanguage = language) => {
@@ -63,17 +74,24 @@ export default function AssistantScreen() {
     applyPhase("ready");
     return () => {
       timers.current.forEach(clearTimeout);
+      stopAssistantAudio();
       reset();
     };
   }, [applyPhase, reset]);
 
+  useEffect(() => {
+    if (!useLiveVoice) return;
+    void ensureRecordingPermissionsAsync();
+  }, []);
+
   const close = () => {
+    stopAssistantAudio();
     reset();
     router.back();
   };
 
-  const finishFlow = (userText?: string) => {
-    void runVoiceFlow({ language, profile, fields }, userText).then((result) => {
+  const finishFlow = (userText?: string, audioUri?: string) => {
+    void runVoiceFlow({ language, profile, fields }, userText, audioUri).then((result) => {
       setPresentation({
         phase: result.phase,
         badge: result.badge,
@@ -81,24 +99,90 @@ export default function AssistantScreen() {
         secondary: result.secondary,
         voiceDraft: result.bookingDraft ?? null,
       });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const speech = "speechAudioBase64" in result ? result.speechAudioBase64 : undefined;
+      if (speech) {
+        void playBase64Wav(speech);
+      }
+      if (result.phase === "prepared") {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
       if (result.phase === "prepared" && result.bookingDraft) {
-        timers.current.push(setTimeout(() => router.push("/assistant/summary"), 800));
+        timers.current.push(setTimeout(() => router.push("/assistant/summary"), 1200));
       }
     });
   };
 
   const startListening = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    applyPhase("listening");
-    timers.current.push(setTimeout(() => applyPhase("processing"), 900));
-    timers.current.push(setTimeout(() => finishFlow(textInput || undefined), 2200));
+    if (!useLiveVoice) {
+      applyPhase("listening");
+      timers.current.push(setTimeout(() => applyPhase("processing"), 900));
+      timers.current.push(setTimeout(() => finishFlow(textInput || undefined), 2200));
+      return;
+    }
+
+    void (async () => {
+      const { granted, canAskAgain } = await ensureRecordingPermissionsAsync();
+      if (!granted) {
+        applyPhase("error");
+        setPresentation({
+          phase: "error",
+          badge: "Mic",
+          primary: copy("assistantTextPlaceholder"),
+          secondary: canAskAgain
+            ? "Microphone permission is required."
+            : "Microphone blocked — open Settings to allow access.",
+        });
+        if (!canAskAgain) {
+          promptOpenMicrophoneSettings();
+        }
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setIsRecording(true);
+      applyPhase("listening");
+    })().catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : "Could not start the microphone.";
+      applyPhase("error");
+      setPresentation({
+        phase: "error",
+        badge: "Mic",
+        primary: copy("assistantTextPlaceholder"),
+        secondary: message,
+      });
+    });
+  };
+
+  const stopListening = () => {
+    if (!useLiveVoice || !isRecording) return;
+    void (async () => {
+      setIsRecording(false);
+      applyPhase("processing");
+      await recorder.stop();
+      const uri = recorder.uri ?? recorder.getStatus().url;
+      if (!uri) {
+        setPresentation({
+          phase: "error",
+          badge: "Mic",
+          primary: copy("assistantTextPlaceholder"),
+          secondary: "Recording was not saved. Hold the mic a little longer and try again.",
+        });
+        return;
+      }
+      finishFlow(undefined, uri);
+    })();
   };
 
   const sendText = () => {
     if (!textInput.trim()) return;
     setTextMode(false);
     applyPhase("processing");
+    if (useLiveVoice) {
+      finishFlow(textInput.trim());
+      return;
+    }
     timers.current.push(setTimeout(() => finishFlow(textInput.trim()), 700));
   };
 
@@ -225,8 +309,8 @@ export default function AssistantScreen() {
               <Keyboard size={22} color={assistantColors.onSurface} />
             </Pressable>
             <Pressable
-              onPress={startListening}
-              accessibilityLabel="Tap to speak"
+              onPress={isRecording ? stopListening : startListening}
+              accessibilityLabel={isRecording ? "Stop recording" : "Tap to speak"}
               className="h-20 w-20 items-center justify-center rounded-full"
               style={{ backgroundColor: assistantColors.primary }}
             >

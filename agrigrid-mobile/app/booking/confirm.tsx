@@ -68,15 +68,20 @@ export default function BookingConfirmScreen() {
   const pricing = estimateBookingTotal(item, draft.fieldAcres);
 
   const submit = async () => {
-    if (!customerId) {
-      setSubmitError("Sign in to request a booking");
+    let linkedId = customerId;
+    if (!linkedId) {
+      await useAuthStore.getState().refreshProfileLink();
+      linkedId = useAuthStore.getState().customerId;
+    }
+    if (!linkedId) {
+      setSubmitError(useAuthStore.getState().authError ?? "Sign in to request a booking");
       return;
     }
     setSubmitting(true);
     setSubmitError(null);
     const idempotencyKey = `mobile-${Date.now()}`;
     const live = await requestBookingViaRpc({
-      customerId,
+      customerId: linkedId,
       assetId: draft.equipmentId!,
       fieldId: draft.fieldId,
       pricingUnit: item.unit,

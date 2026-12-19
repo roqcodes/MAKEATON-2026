@@ -2,7 +2,6 @@ import { DEFAULT_BIGHA_FACTOR } from "@/lib/field-units";
 import type { FarmField } from "@/lib/types/farm";
 import { humanizeSupabaseError } from "@/lib/api/errors";
 import { supabase } from "@/lib/supabase";
-import { organizationId } from "@/constants/app-config";
 import { useLiveBackend } from "@/constants/app-config";
 
 const fieldImage =
@@ -83,25 +82,18 @@ export async function createFieldInErp(input: {
 }): Promise<{ id?: string; error?: string }> {
   if (!useLiveBackend || !supabase) return { error: "Supabase is not configured" };
 
-  const { data, error } = await supabase
-    .from("fields")
-    .insert({
-      organization_id: organizationId,
-      customer_id: input.customerId,
-      label: input.label,
-      area_acres: input.areaAcres,
-      entered_unit: "bigha",
-      entered_value: input.enteredBigha,
-      bigha_factor_used: input.bighaFactor,
-      crop_season: input.cropName,
-      soil_note: input.soilNote ?? null,
-      access_note: input.accessNote ?? null,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await supabase.rpc("save_my_field", {
+    p_label: input.label,
+    p_crop_name: input.cropName,
+    p_area_acres: input.areaAcres,
+    p_entered_bigha: input.enteredBigha,
+    p_bigha_factor: input.bighaFactor,
+    p_soil_note: input.soilNote ?? null,
+    p_access_note: input.accessNote ?? null,
+  });
 
   if (error) return { error: humanizeSupabaseError(error.message) };
-  return { id: data.id as string };
+  return { id: data as string };
 }
 
 export async function updateFieldInErp(

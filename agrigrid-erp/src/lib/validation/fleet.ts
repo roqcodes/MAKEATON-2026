@@ -5,6 +5,13 @@ const optionalImageDataUrl = z
   .max(2_800_000)
   .refine((v) => v.startsWith("data:image/"), "Invalid image data")
   .optional();
+
+const optionalImageUrl = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v && v.length > 0 ? v : undefined))
+  .refine((v) => !v || /^https?:\/\/.+/i.test(v), "Use a full http(s) image URL");
 import {
   assetStatuses,
   breakdownSeverities,
@@ -22,6 +29,7 @@ export const registerMachineSchema = z.object({
   engineHours: z.coerce.number().min(0).default(0),
   serviceIntervalHours: z.coerce.number().positive("Service interval must be > 0").default(250),
   imageDataUrl: optionalImageDataUrl,
+  imageUrl: optionalImageUrl,
 });
 
 export type RegisterMachineInput = z.infer<typeof registerMachineSchema>;
@@ -36,6 +44,7 @@ export const registerToolSchema = z.object({
   dailyRateInr: z.coerce.number().min(0, "Daily rate cannot be negative"),
   defaultDepositInr: z.coerce.number().min(0, "Deposit cannot be negative"),
   imageDataUrl: optionalImageDataUrl,
+  imageUrl: optionalImageUrl,
 });
 
 export type RegisterToolInput = z.infer<typeof registerToolSchema>;

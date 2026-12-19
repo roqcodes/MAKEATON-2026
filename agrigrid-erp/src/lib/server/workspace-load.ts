@@ -8,6 +8,7 @@ import type { BookingStatus } from "@/lib/domain/status";
 import type { OrgRole } from "@/lib/auth/guards";
 import { createEmptyFinanceState, createEmptyFleetState, createEmptyHrState, createEmptyOperationsState, createEmptyOrchestrationState } from "@/lib/state/empty-stores";
 import { getOrgContext } from "@/lib/services/org";
+import { resolveAssetImageFields } from "@/lib/media/resolve-asset-image";
 import { createClient } from "@/lib/supabase/server";
 
 export type WorkspaceSnapshot = {
@@ -229,7 +230,10 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         lastServiceEngineHours: Number(a.last_service_engine_hours ?? 0),
         serviceIntervalHours: Number(a.service_interval_hours ?? 250),
         lastMeterReadingAt: String(a.updated_at ?? a.created_at),
-        imageDataUrl: (a.image_data_url as string) ?? undefined,
+        ...resolveAssetImageFields({
+          image_url: a.image_url as string | null,
+          image_data_url: a.image_data_url as string | null,
+        }),
       }));
 
     const implementsList = assets
@@ -701,7 +705,10 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
           qtyAvailable: a.status === "available" ? 1 : 0,
           dailyRateInr: Number(a.deposit_inr ?? 0),
           defaultDepositInr: Number(a.deposit_inr ?? 0),
-          imageDataUrl: (a.image_data_url as string) ?? undefined,
+          ...resolveAssetImageFields({
+            image_url: a.image_url as string | null,
+            image_data_url: a.image_data_url as string | null,
+          }),
         })),
       customers,
       toolRentals: (rows(rentalsRes) as Record<string, unknown>[]).map((row) => ({

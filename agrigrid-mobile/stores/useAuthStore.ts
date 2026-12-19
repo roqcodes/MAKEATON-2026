@@ -1,7 +1,6 @@
 import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { shouldRequireAuth } from "@/constants/app-config";
-import { useAppStore } from "@/stores/useAppStore";
 import { syncFarmerProfileFromErp } from "@/lib/api/farmer-profile";
 import { supabase } from "@/lib/supabase";
 
@@ -49,17 +48,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     void supabase.auth.getSession().then(({ data }) => {
       get().setSession(data.session ?? null);
       set({ authReady: true });
-      if (data.session && useAppStore.getState().languageChosen) {
+      if (data.session) {
         void get().refreshProfileLink();
       }
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       get().setSession(session);
-      if (session && useAppStore.getState().languageChosen) {
+      if (session) {
         void get().refreshProfileLink();
+      } else {
+        set({ customerId: null });
       }
-      else set({ customerId: null });
     });
 
     return () => sub.subscription.unsubscribe();

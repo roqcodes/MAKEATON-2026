@@ -60,12 +60,17 @@ export default function NewFieldScreen() {
       setError(copy("invalidBigha"));
       return;
     }
-    if (!customerId) {
-      setError("Sign in before adding a field");
-      return;
-    }
     setError(null);
     setSaving(true);
+    if (!customerId) {
+      await useAuthStore.getState().refreshProfileLink();
+    }
+    const linkedId = useAuthStore.getState().customerId;
+    if (!linkedId) {
+      setSaving(false);
+      setError(useAuthStore.getState().authError ?? "Sign in before adding a field");
+      return;
+    }
     const payload =
       unit === "bigha"
         ? fieldFromBighaInput(label.trim(), resolvedCrop.trim(), v, {
@@ -80,7 +85,7 @@ export default function NewFieldScreen() {
           });
 
     const saved = await createFieldInErp({
-      customerId,
+      customerId: linkedId,
       label: payload.label,
       cropName: payload.cropName,
       areaAcres: payload.areaAcres,

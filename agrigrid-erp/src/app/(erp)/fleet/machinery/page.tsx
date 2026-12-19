@@ -5,7 +5,7 @@ import * as React from "react";
 import { Gauge, Grid3X3, List, Plus } from "lucide-react";
 
 import { AssetCard } from "@/components/erp/asset-card";
-import { ImagePasteField } from "@/components/erp/image-paste-field";
+import { ImageUrlField } from "@/components/erp/image-url-field";
 import { ErpTable } from "@/components/erp/erp-table";
 import { FilterActions, FilterBar, FilterField } from "@/components/erp/filter-bar";
 import { SearchField } from "@/components/erp/search-field";
@@ -78,7 +78,7 @@ export default function MachineryPage() {
   const [engineHours, setEngineHours] = React.useState("0");
   const [serviceIntervalHours, setServiceIntervalHours] = React.useState("250");
   const [formError, setFormError] = React.useState<string | null>(null);
-  const [imageDataUrl, setImageDataUrl] = React.useState<string | undefined>();
+  const [imageUrl, setImageUrl] = React.useState("");
 
   const filteredMachines = React.useMemo(() => {
     return state.machines.filter((m) => {
@@ -109,7 +109,7 @@ export default function MachineryPage() {
       engineHours: Number(engineHours),
       serviceIntervalHours: Number(serviceIntervalHours),
       status: "available",
-      imageDataUrl,
+      imageUrl: imageUrl || undefined,
     });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? "Check machine details.");
@@ -121,7 +121,7 @@ export default function MachineryPage() {
       setRegistrationNo("");
       setMakeModel("");
       setEngineHours("0");
-      setImageDataUrl(undefined);
+      setImageUrl("");
       setFormError(null);
       setRegisterOpen(false);
     }
@@ -248,7 +248,7 @@ export default function MachineryPage() {
                       id={m.id}
                       name={m.name}
                       subtitle={`${m.makeModel} · ${m.registrationNo}`}
-                      imageSrc={machineryImageUrlForId(m.category, m.id, m.imageDataUrl)}
+                      imageSrc={machineryImageUrlForId(m.category, m.id, m.imageDataUrl, m.imageUrl)}
                       status={m.status}
                       metricLabel={due.isDue ? "Service" : "Hours"}
                       metricValue={due.isDue ? `+${due.overdueBy}h` : `${m.engineHours}h`}
@@ -305,8 +305,8 @@ export default function MachineryPage() {
         setEngineHours={setEngineHours}
         serviceIntervalHours={serviceIntervalHours}
         setServiceIntervalHours={setServiceIntervalHours}
-        imageDataUrl={imageDataUrl}
-        setImageDataUrl={setImageDataUrl}
+        imageUrl={imageUrl}
+        setImageUrl={setImageUrl}
         formError={formError}
         onSubmit={handleRegister}
       />
@@ -385,7 +385,7 @@ function MachineDetail({
     <div className="flex min-h-0 flex-col">
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-background">
         <Image
-          src={machineryImageUrlForId(machine.category, machine.id, machine.imageDataUrl)}
+          src={machineryImageUrlForId(machine.category, machine.id, machine.imageDataUrl, machine.imageUrl)}
           alt=""
           fill
           className="object-cover"
@@ -560,8 +560,8 @@ function RegisterDialog({
   setEngineHours,
   serviceIntervalHours,
   setServiceIntervalHours,
-  imageDataUrl,
-  setImageDataUrl,
+  imageUrl,
+  setImageUrl,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -581,8 +581,8 @@ function RegisterDialog({
   setEngineHours: (v: string) => void;
   serviceIntervalHours: string;
   setServiceIntervalHours: (v: string) => void;
-  imageDataUrl?: string;
-  setImageDataUrl: (v: string | undefined) => void;
+  imageUrl: string;
+  setImageUrl: (v: string) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -596,11 +596,7 @@ function RegisterDialog({
               {formError}
             </p>
           ) : null}
-          <ImagePasteField
-            label="Machine photo"
-            value={imageDataUrl}
-            onChange={setImageDataUrl}
-          />
+          <ImageUrlField label="Machine photo" value={imageUrl} onChange={setImageUrl} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="m-name">Name</Label>

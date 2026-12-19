@@ -1,3 +1,4 @@
+import { organizationId } from "@/constants/app-config";
 import { syncFarmFieldsFromErp } from "@/lib/api/fields-live";
 import { useAppStore } from "@/stores/useAppStore";
 import { humanizeSupabaseError } from "@/lib/api/errors";
@@ -54,6 +55,25 @@ export async function syncFarmerProfileFromErp(): Promise<{
         .maybeSingle();
       customer = row as CustomerRow | null;
     }
+  }
+
+  if (!customer) {
+    const profile = useAppStore.getState().profile;
+    const { data: createdId, error: ensureErr } = await supabase.rpc("ensure_my_farmer_customer", {
+      p_display_name: profile?.name ?? "",
+      p_phone: profile?.phone ?? "",
+      p_organization_id: organizationId,
+    });
+    if (ensureErr) {
+      return { customerId: null, error: humanizeSupabaseError(ensureErr.message) };
+    }
+    if (!createdId) return { customerId: null };
+    const { data: row } = await supabase
+      .from("customers")
+      .select(customerColumns)
+      .eq("id", createdId)
+      .maybeSingle();
+    customer = (row as CustomerRow | null) ?? null;
   }
 
   if (!customer) {

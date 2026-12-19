@@ -555,7 +555,8 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
     engine_hours: input.engineHours,
     service_interval_hours: input.serviceIntervalHours,
     last_service_engine_hours: 0,
-    image_data_url: input.imageDataUrl ?? null,
+    image_url: input.imageUrl ?? null,
+    image_data_url: input.imageUrl ? null : (input.imageDataUrl ?? null),
     show_on_mobile: true,
   });
   if (error) return fail(error.message);
@@ -576,7 +577,8 @@ export async function registerToolRecord(input: RegisterToolInput): Promise<Ok> 
     qty_available: input.qtyTotal,
     daily_rate_inr: input.dailyRateInr,
     deposit_inr: input.defaultDepositInr,
-    image_data_url: input.imageDataUrl ?? null,
+    image_url: input.imageUrl ?? null,
+    image_data_url: input.imageUrl ? null : (input.imageDataUrl ?? null),
     show_on_mobile: true,
     mobile_list_rate_inr: input.dailyRateInr,
     mobile_pricing_unit: "day",

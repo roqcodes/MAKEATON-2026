@@ -8,7 +8,8 @@ alter table public.assets
   add column if not exists mobile_list_rate_inr numeric(14, 2),
   add column if not exists mobile_pricing_unit public.pricing_unit,
   add column if not exists show_on_mobile boolean not null default true,
-  add column if not exists image_data_url text;
+  add column if not exists image_data_url text,
+  add column if not exists image_url text;
 
 update public.assets set show_on_mobile = true where show_on_mobile is not true;
 
@@ -23,7 +24,9 @@ create policy farmer_assets_public_org on public.assets
     )
   );
 
-create or replace function public.list_mobile_fleet(p_organization_id uuid)
+drop function if exists public.list_mobile_fleet(uuid);
+
+create function public.list_mobile_fleet(p_organization_id uuid)
 returns table (
   id uuid,
   kind public.asset_kind,
@@ -38,6 +41,7 @@ returns table (
   mobile_pricing_unit public.pricing_unit,
   daily_rate_inr numeric,
   qty_available integer,
+  image_url text,
   image_data_url text
 )
 language sql
@@ -48,7 +52,7 @@ as $$
   select
     a.id, a.kind, a.category, a.name, a.registration_no, a.sku, a.status,
     a.make_model, a.mobile_description, a.mobile_list_rate_inr, a.mobile_pricing_unit,
-    a.daily_rate_inr, a.qty_available, a.image_data_url
+    a.daily_rate_inr, a.qty_available, a.image_url, a.image_data_url
   from public.assets a
   inner join public.organizations o on o.id = a.organization_id
   where a.organization_id = p_organization_id

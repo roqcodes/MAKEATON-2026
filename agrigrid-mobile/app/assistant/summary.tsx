@@ -33,15 +33,20 @@ export default function AssistantBookingSummaryScreen() {
   }
 
   const confirm = async () => {
-    if (!customerId) {
-      setError("Sign in to confirm this booking");
+    let linkedId = customerId;
+    if (!linkedId) {
+      await useAuthStore.getState().refreshProfileLink();
+      linkedId = useAuthStore.getState().customerId;
+    }
+    if (!linkedId) {
+      setError(useAuthStore.getState().authError ?? "Sign in to confirm this booking");
       return;
     }
     setLoading(true);
     setError(null);
     const idempotencyKey = `assistant-${voiceDraft.equipmentId}-${voiceDraft.fieldId}-${voiceDraft.preferredDateIso}`;
     const result = await requestBookingViaRpc({
-      customerId,
+      customerId: linkedId,
       assetId: voiceDraft.equipmentId,
       fieldId: voiceDraft.fieldId,
       pricingUnit: voiceDraft.pricingUnit,

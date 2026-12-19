@@ -17,6 +17,7 @@ type AssetRow = {
   mobile_pricing_unit: string | null;
   daily_rate_inr: number | null;
   qty_available: number | null;
+  image_url: string | null;
   image_data_url: string | null;
 };
 
@@ -43,10 +44,10 @@ function mapAssetCategory(
 }
 
 function resolveImage(row: AssetRow, category: Exclude<EquipmentCategory, "all">): string {
-  const raw = row.image_data_url?.trim();
-  if (raw && (raw.startsWith("data:image/") || raw.startsWith("http"))) {
-    return raw;
-  }
+  const url = row.image_url?.trim();
+  if (url && /^https?:\/\//i.test(url)) return url;
+  const legacy = row.image_data_url?.trim();
+  if (legacy && /^https?:\/\//i.test(legacy)) return legacy;
   return defaultImages[category] ?? defaultImages.tractor;
 }
 

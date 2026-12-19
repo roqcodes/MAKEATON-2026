@@ -4,7 +4,7 @@ import * as React from "react";
 import { Hammer, Plus } from "lucide-react";
 
 import { ErpTable } from "@/components/erp/erp-table";
-import { ImagePasteField } from "@/components/erp/image-paste-field";
+import { ImageUrlField } from "@/components/erp/image-url-field";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export default function ToolsPage() {
   const [dailyRateInr, setDailyRateInr] = React.useState("150");
   const [defaultDepositInr, setDefaultDepositInr] = React.useState("500");
   const [formError, setFormError] = React.useState<string | null>(null);
-  const [imageDataUrl, setImageDataUrl] = React.useState<string | undefined>();
+  const [imageUrl, setImageUrl] = React.useState("");
 
   const totalUnits = state.tools.reduce((sum, t) => sum + t.qtyTotal, 0);
   const availableUnits = state.tools.reduce((sum, t) => sum + t.qtyAvailable, 0);
@@ -65,7 +65,7 @@ export default function ToolsPage() {
       qtyTotal: Number(qtyTotal),
       dailyRateInr: Number(dailyRateInr),
       defaultDepositInr: Number(defaultDepositInr),
-      imageDataUrl,
+      imageUrl: imageUrl || undefined,
     });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? "Check tool details.");
@@ -78,7 +78,7 @@ export default function ToolsPage() {
       setQtyTotal("1");
       setDailyRateInr("150");
       setDefaultDepositInr("500");
-      setImageDataUrl(undefined);
+      setImageUrl("");
       setFormError(null);
       setAddOpen(false);
     }
@@ -185,11 +185,7 @@ export default function ToolsPage() {
                 {formError}
               </p>
             ) : null}
-            <ImagePasteField
-              label="Tool photo"
-              value={imageDataUrl}
-              onChange={setImageDataUrl}
-            />
+            <ImageUrlField label="Tool photo" value={imageUrl} onChange={setImageUrl} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="tool-sku">SKU</Label>

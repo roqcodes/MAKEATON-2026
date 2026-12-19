@@ -58,14 +58,19 @@ export default function PackageDetailScreen() {
   const totalInr = pkg.bundleTotalInr - (villageGroup ? pkg.groupDiscountInr : 0);
 
   const requestBundle = async () => {
-    if (!customerId) {
-      setError("Sign in to request a package");
+    let linkedId = customerId;
+    if (!linkedId) {
+      await useAuthStore.getState().refreshProfileLink();
+      linkedId = useAuthStore.getState().customerId;
+    }
+    if (!linkedId) {
+      setError(useAuthStore.getState().authError ?? "Sign in to request a package");
       return;
     }
     setSaving(true);
     setError(null);
     const result = await enrollInPackage({
-      customerId,
+      customerId: linkedId,
       packageId: pkg.id,
       seasonId: linkedSeason?.id,
       villageGroupOptIn: villageGroup,

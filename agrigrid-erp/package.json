@@ -38,6 +38,7 @@
     "react-dom": "19.1.0",
     "react-hook-form": "^7.94.0",
     "recharts": "^3.8.0",
+    "sarvamai": "^1.1.23",
     "shadcn": "^4.24.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",

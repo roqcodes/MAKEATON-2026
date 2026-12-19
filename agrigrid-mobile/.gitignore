@@ -31,10 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript
 *.tsbuildinfo
+
+# Sarvam script output
+scripts/sarvam-first-tts.wav
 
 # generated native folders
 /ios
