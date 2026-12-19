@@ -141,6 +141,7 @@ export const mlCopy: Record<string, string> = {
   statusConfirmed: "സ്ഥിരീകരിച്ചു",
   statusInProgress: "നടന്നുകൊണ്ടിരിക്കുന്നു",
   statusCompleted: "പൂർത്തിയായി",
+  statusCancelled: "റദ്ദാക്കി",
   timelineConfirmed: "ബുക്കിംഗ് സ്ഥിരീകരിച്ചു",
   timelineEnRoute: "ഡ്രൈവർ വഴിയിലാണ്",
   timelineOnField: "വയലിലെ ജോലി",

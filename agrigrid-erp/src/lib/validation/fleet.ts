@@ -59,6 +59,7 @@ export type UpdateHourMeterInput = z.infer<typeof updateHourMeterSchema>;
 export const checkoutToolSchema = z.object({
   customerId: z.string().min(1, "Select a customer"),
   toolId: z.string().min(1, "Select a tool"),
+  checkedOutAt: z.string().optional(),
   dueBackAt: z.string().min(1, "Select a due date"),
   depositInr: z.coerce.number().min(0, "Deposit cannot be negative"),
   conditionGrade: z.enum(conditionGrades).default("good"),

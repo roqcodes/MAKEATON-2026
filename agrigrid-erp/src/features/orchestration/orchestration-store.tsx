@@ -11,8 +11,10 @@ import {
   addOperatorLeaveRecord,
   addOperatorRecord,
   allocateScheduleRecord,
+  cancelBookingRecord,
   confirmBookingRecord,
   enqueueBookingRecord,
+  markNoShowRecord,
   releaseReservationsRecord,
   reorderQueueRecord,
   rescheduleForRainRecord,
@@ -36,6 +38,8 @@ type OrchestrationContextValue = {
   reorderQueue: (input: ReorderQueueInput) => Promise<boolean>;
   allocateSchedule: (input: AllocateScheduleInput) => Promise<boolean>;
   releaseReservations: (bookingId: string) => Promise<boolean>;
+  cancelBooking: (bookingId: string, reason?: string) => Promise<boolean>;
+  markNoShow: (bookingId: string) => Promise<boolean>;
   rescheduleForRain: (input: RainRescheduleInput) => Promise<boolean>;
   createWorkOrderDraft: (bookingId: string) => Promise<boolean>;
   addOperator: (input: CreateOperatorInput) => Promise<boolean>;
@@ -87,6 +91,10 @@ export function OrchestrationProvider({ children }: { children: React.ReactNode 
         persist(allocateScheduleRecord(input), "Machinery and operator assigned."),
       releaseReservations: (bookingId) =>
         persist(releaseReservationsRecord(bookingId), "Assignment released."),
+      cancelBooking: (bookingId, reason) =>
+        persist(cancelBookingRecord(bookingId, reason), "Booking cancelled."),
+      markNoShow: (bookingId) =>
+        persist(markNoShowRecord(bookingId), "Booking marked as no-show."),
       rescheduleForRain: (input) =>
         persist(rescheduleForRainRecord(input), "Bookings moved for weather."),
       createWorkOrderDraft: async () => {

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { QueuePositionBadge } from "@/features/bookings/components/queue-position-badge";
 import { useOrchestration } from "@/features/orchestration/orchestration-store";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import { ConflictAlert } from "@/features/scheduling/components/conflict-alert";
 import { RainRescheduleDialog } from "@/features/scheduling/components/rain-reschedule-dialog";
 import { ResourcePicker } from "@/features/scheduling/components/resource-picker";
@@ -37,6 +38,7 @@ export default function SchedulePage() {
     rescheduleForRain,
     createWorkOrderDraft,
   } = useOrchestration();
+  const fleet = useWorkspace().fleet;
 
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [rainOpen, setRainOpen] = React.useState(false);
@@ -148,7 +150,15 @@ export default function SchedulePage() {
           </TabsContent>
 
           <TabsContent value="calendar" className="mt-0 data-[state=inactive]:hidden">
-            <ScheduleCalendar reservations={state.reservations} bookings={state.bookings} />
+            <ScheduleCalendar
+              reservations={state.reservations}
+              bookings={state.bookings}
+              machines={state.machines}
+              operators={state.operators}
+              tools={fleet.tools}
+              toolRentals={fleet.toolRentals}
+              customers={fleet.customers}
+            />
           </TabsContent>
         </div>
       </div>

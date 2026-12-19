@@ -218,6 +218,7 @@ export const copy = {
   statusConfirmed: { en: "Confirmed", hi: "पुष्टि" },
   statusInProgress: { en: "In progress", hi: "चालू" },
   statusCompleted: { en: "Completed", hi: "पूर्ण" },
+  statusCancelled: { en: "Cancelled", hi: "रद्द" },
   timelineConfirmed: { en: "Booking confirmed", hi: "बुकिंग पुष्टि" },
   timelineEnRoute: { en: "Driver on the way", hi: "ड्राइवर रास्ते में" },
   timelineOnField: { en: "Work on your field", hi: "खेत पर काम" },

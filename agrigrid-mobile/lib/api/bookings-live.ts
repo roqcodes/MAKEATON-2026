@@ -26,8 +26,8 @@ const statusMap: Record<string, FarmerBooking["status"]> = {
   scheduled: "confirmed",
   in_service: "in_progress",
   completed: "completed",
-  cancelled: "pending",
-  no_show: "pending",
+  cancelled: "cancelled",
+  no_show: "cancelled",
 };
 
 const bookingSelect =
@@ -154,12 +154,31 @@ export async function requestBookingViaRpc(params: {
   return { bookingId: data as string };
 }
 
-export async function cancelBooking(bookingId: string): Promise<{ error?: string }> {
+export async function requestToolRentalViaRpc(params: {
+  customerId: string;
+  assetId: string;
+  days?: number;
+  pickupDate?: string;
+}): Promise<{ rentalId?: string; error?: string }> {
+  if (!useLiveBackend || !supabase) return { error: "Supabase is not configured" };
+
+  const { data, error } = await supabase.rpc("request_tool_rental", {
+    p_customer_id: params.customerId,
+    p_asset_id: params.assetId,
+    p_days: Math.max(params.days ?? 1, 1),
+    p_pickup_date: params.pickupDate ?? null,
+  });
+
+  if (error) return { error: humanizeSupabaseError(error.message) };
+  return { rentalId: data as string };
+}
+
+export async function cancelBooking(bookingId: string, reason = "Cancelled by farmer"): Promise<{ error?: string }> {
   if (!supabase) return { error: "Supabase is not configured" };
-  const { error } = await supabase
-    .from("bookings")
-    .update({ status: "cancelled", updated_at: new Date().toISOString() })
-    .eq("id", bookingId);
+  const { error } = await supabase.rpc("cancel_booking", {
+    p_booking_id: bookingId,
+    p_reason: reason,
+  });
   if (error) return { error: humanizeSupabaseError(error.message) };
   return {};
 }

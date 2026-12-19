@@ -146,7 +146,7 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
       supabase
         .from("bookings")
         .select(
-          "id, booking_no, status, pricing_unit, agreed_rate_inr, estimated_quantity, queue_position, scheduled_start, scheduled_end, travel_buffer_minutes, season, weather_note, notes, confirmed_at, group_discount_bps, created_at, customer_id, village_id, customers(display_name), fields(label, area_acres), villages(name), service_catalog_items(code, name)",
+          "id, booking_no, status, pricing_unit, agreed_rate_inr, estimated_quantity, queue_position, scheduled_start, scheduled_end, travel_buffer_minutes, season, weather_note, notes, confirmed_at, group_discount_bps, source, asset_id, preferred_date, preferred_time_window, gate_note, created_at, customer_id, village_id, customers(display_name), fields(label, area_acres), villages(name), service_catalog_items(code, name)",
         )
         .eq("organization_id", orgId)
         .order("created_at", { ascending: false }),
@@ -205,10 +205,50 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
 
     const failed = [
       bookingsRes,
-      assetsRes,
-      workOrdersRes,
-      invoicesRes,
+      historyRes,
+      confirmationsRes,
+      resourcesRes,
+      conflictsRes,
       operatorsRes,
+      leaveRes,
+      villagesRes,
+      assetsRes,
+      compatRes,
+      workOrdersRes,
+      metersRes,
+      measuresRes,
+      farmerConfRes,
+      fuelRes,
+      eventsRes,
+      invoicesRes,
+      itemsRes,
+      paymentsRes,
+      allocationsRes,
+      promisesRes,
+      depositsRes,
+      refundsRes,
+      expensesRes,
+      timeRes,
+      payoutsRes,
+      loansRes,
+      installmentsRes,
+      subsidiesRes,
+      rateCardsRes,
+      rentalsRes,
+      conditionsRes,
+      schedulesRes,
+      maintRes,
+      breakdownsRes,
+      partsRes,
+      movementsRes,
+      notificationsRes,
+      employeesRes,
+      componentsRes,
+      attendanceRes,
+      adjustmentsRes,
+      runsRes,
+      linesRes,
+      customersRes,
     ].find((res) => res.error);
     const error = failed?.error?.message ?? null;
 
@@ -252,7 +292,8 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
       const field = one(row.fields as { label: string | null; area_acres: number } | null);
       const village = one(row.villages as { name: string } | null);
       const service = one(row.service_catalog_items as { code: string; name: string } | null);
-      const code = serviceKind(service?.code ?? "");
+      const linkedAssetName = row.asset_id ? assetName.get(String(row.asset_id)) : undefined;
+      const code = serviceKind(service?.code ?? linkedAssetName ?? "");
       return {
         id: String(row.id),
         bookingNo: String(row.booking_no),
@@ -264,7 +305,7 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         fieldLabel: field?.label ?? "Field",
         areaAcres: Number(field?.area_acres ?? row.estimated_quantity ?? 0),
         serviceCode: code,
-        serviceName: service?.name ?? code,
+        serviceName: service?.name ?? linkedAssetName ?? code,
         season: String(row.season ?? ""),
         status: bookingStatus(String(row.status)),
         pricingUnit: (row.pricing_unit as BookingRecord["pricingUnit"]) ?? "acre",
@@ -278,6 +319,11 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         travelBufferMinutes: Number(row.travel_buffer_minutes ?? 0),
         weatherNote: (row.weather_note as string) ?? undefined,
         notes: (row.notes as string) ?? undefined,
+        source: (row.source as string) ?? undefined,
+        assetId: (row.asset_id as string) ?? undefined,
+        preferredDate: (row.preferred_date as string) ?? undefined,
+        preferredTimeWindow: (row.preferred_time_window as string) ?? undefined,
+        gateNote: (row.gate_note as string) ?? undefined,
         createdAt: String(row.created_at),
       };
     });
@@ -539,12 +585,15 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
       invoices,
       payments: (rows(paymentsRes) as Record<string, unknown>[]).map((row) => {
         const customer = one(row.customers as { display_name: string } | null);
+        const allocated = (rows(allocationsRes) as Record<string, unknown>[])
+          .filter((a) => String(a.payment_id) === String(row.id))
+          .reduce((sum, a) => sum + paise(a.amount_inr), 0);
         return {
           id: String(row.id),
           customerId: String(row.customer_id),
           customerName: customer?.display_name ?? "",
           amountPaise: paise(row.amount_inr),
-          allocatedPaise: paise(row.amount_inr),
+          allocatedPaise: allocated,
           method: (row.method as FinanceState["payments"][number]["method"]) ?? "cash",
           referenceNo: String(row.reference_no ?? ""),
           receivedAt: String(row.received_at),
@@ -582,19 +631,24 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         const rental = one(row.tool_rentals as Record<string, unknown> | Record<string, unknown>[] | null) as Record<string, unknown> | null;
         const asset = rental ? one(rental.assets as { name: string } | null) : null;
         const customer = rental ? one(rental.customers as { display_name: string } | null) : null;
+        const amountPaise = paise(row.amount_inr);
         const refunded = (rows(refundsRes) as Record<string, unknown>[])
           .filter((r) => String(r.deposit_id) === String(row.id))
           .reduce((sum, r) => sum + paise(r.amount_inr), 0);
+        const status = (row.status as FinanceState["deposits"][number]["status"]) ?? "held";
+        const isSettled =
+          status === "partially_refunded" || status === "forfeited" || status === "refunded";
+        const deductedPaise = isSettled ? Math.max(0, amountPaise - refunded) : 0;
         return {
           id: String(row.id),
           toolRentalNo: String(rental?.id ?? "").slice(0, 8),
           customerName: customer?.display_name ?? "",
           toolName: asset?.name ?? "Tool",
-          amountPaise: paise(row.amount_inr),
-          deductedPaise: 0,
+          amountPaise,
+          deductedPaise,
           refundedPaise: refunded,
           customerBalanceDuePaise: 0,
-          status: (row.status as FinanceState["deposits"][number]["status"]) ?? "held",
+          status,
           createdAt: String(row.created_at),
         };
       }),
@@ -696,20 +750,31 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
       compatibility: orchestration.compatibility,
       tools: assets
         .filter((a) => a.kind === "tool")
-        .map((a) => ({
-          id: String(a.id),
-          sku: String(a.registration_no ?? a.id).slice(0, 12),
-          name: String(a.name),
-          category: "other" as const,
-          qtyTotal: 1,
-          qtyAvailable: a.status === "available" ? 1 : 0,
-          dailyRateInr: Number(a.deposit_inr ?? 0),
-          defaultDepositInr: Number(a.deposit_inr ?? 0),
-          ...resolveAssetImageFields({
-            image_url: a.image_url as string | null,
-            image_data_url: a.image_data_url as string | null,
-          }),
-        })),
+        .map((a) => {
+          const toolId = String(a.id);
+          const qtyTotal = Math.max(1, Number(a.qty_total ?? 1));
+          const activeRentalsCount = (rows(rentalsRes) as Record<string, unknown>[]).filter(
+            (r) =>
+              String(r.asset_id) === toolId &&
+              (r.status === "checked_out" || r.status === "overdue" || r.status === "reserved"),
+          ).length;
+          const qtyAvailable = Math.max(0, Math.min(qtyTotal, qtyTotal - activeRentalsCount));
+          const dailyRate = Number(a.daily_rate_inr ?? a.mobile_list_rate_inr ?? 0);
+          return {
+            id: toolId,
+            sku: String(a.sku ?? a.registration_no ?? a.id).slice(0, 16),
+            name: String(a.name),
+            category: "other" as const,
+            qtyTotal,
+            qtyAvailable,
+            dailyRateInr: dailyRate,
+            defaultDepositInr: Number(a.deposit_inr ?? 0),
+            ...resolveAssetImageFields({
+              image_url: a.image_url as string | null,
+              image_data_url: a.image_data_url as string | null,
+            }),
+          };
+        }),
       customers,
       toolRentals: (rows(rentalsRes) as Record<string, unknown>[]).map((row) => ({
         id: String(row.id),
