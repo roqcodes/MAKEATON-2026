@@ -5,7 +5,7 @@ export type FarmField = {
   areaAcres: number;
   enteredBigha: number;
   bighaFactor: number;
-  imageUrl: string;
+  imageUrl?: string;
   village?: string;
   soilNote?: string;
   accessNote?: string;

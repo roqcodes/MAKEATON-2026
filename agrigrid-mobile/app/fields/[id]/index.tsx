@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Pressable } from "react-native";
 import { AppScrollView } from "@/components/ui/AppScrollView";
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, ChevronRight } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -104,7 +103,6 @@ export default function FieldDetailScreen() {
         ) : null}
 
         <View className="overflow-hidden rounded-2xl border-2 border-border bg-surface">
-          <Image source={{ uri: field.imageUrl }} style={{ width: "100%", height: 192 }} contentFit="cover" />
           <View className="gap-1 p-5">
             <AppText variant="title">{field.label}</AppText>
             <AppText variant="caption" className="tabular-nums">

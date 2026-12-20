@@ -4,9 +4,6 @@ import { humanizeSupabaseError } from "@/lib/api/errors";
 import { supabase } from "@/lib/supabase";
 import { useLiveBackend } from "@/constants/app-config";
 
-const fieldImage =
-  "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&q=80";
-
 type FieldRow = {
   id: string;
   label: string | null;
@@ -36,7 +33,6 @@ function mapField(row: FieldRow): FarmField {
     areaAcres: Number(row.area_acres),
     enteredBigha: bigha,
     bighaFactor: Number(row.bigha_factor_used ?? DEFAULT_BIGHA_FACTOR),
-    imageUrl: fieldImage,
     village: villageJoined,
     soilNote: row.soil_note ?? undefined,
     accessNote: row.access_note ?? undefined,

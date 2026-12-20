@@ -9,8 +9,11 @@ import type { FleetState } from "@/lib/domain/fleet";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import {
   adjustPartsRecord,
+  approveReservedToolRecord,
+  cancelToolRentalRecord,
   checkoutToolRecord,
   completeMaintenanceRecord,
+  registerImplementRecord,
   registerMachineRecord,
   registerToolRecord,
   reportBreakdownRecord,
@@ -19,16 +22,19 @@ import {
   runOverdueCheckRecord,
   toggleCompatibilityRecord,
   updateHourMeterRecord,
+  updateImplementRecord,
   updateMachineRecord,
 } from "@/lib/server/workspace-mutate";
 import type {
   AdjustPartsStockInput,
   CheckoutToolInput,
   CompleteMaintenanceInput,
+  RegisterImplementInput,
   RegisterMachineInput,
   RegisterToolInput,
   ReportBreakdownInput,
   ReturnToolInput,
+  UpdateImplementInput,
   UpdateMachineInput,
 } from "@/lib/validation/fleet";
 
@@ -36,10 +42,14 @@ type FleetContextValue = {
   state: FleetState;
   registerMachine: (input: RegisterMachineInput) => Promise<boolean>;
   updateMachine: (input: UpdateMachineInput) => Promise<boolean>;
+  registerImplement: (input: RegisterImplementInput) => Promise<boolean>;
+  updateImplement: (input: UpdateImplementInput) => Promise<boolean>;
   registerTool: (input: RegisterToolInput) => Promise<boolean>;
   updateHourMeterSnapshot: (machineId: string, newEngineHours: number) => Promise<boolean>;
   toggleCompatibility: (machineId: string, implementId: string) => Promise<boolean>;
   checkoutTool: (input: CheckoutToolInput) => Promise<boolean>;
+  approveReservedTool: (rentalId: string) => Promise<boolean>;
+  cancelToolRental: (rentalId: string) => Promise<boolean>;
   returnTool: (input: ReturnToolInput) => Promise<boolean>;
   runOverdueCheck: () => Promise<number>;
   completeMaintenance: (input: CompleteMaintenanceInput) => Promise<boolean>;
@@ -76,11 +86,16 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       state,
       registerMachine: (input) => persist(registerMachineRecord(input), "Machine saved."),
       updateMachine: (input) => persist(updateMachineRecord(input), "Machine updated."),
+      registerImplement: (input) =>
+        persist(registerImplementRecord(input), "Implement added and paired with tractors."),
+      updateImplement: (input) => persist(updateImplementRecord(input), "Implement updated."),
       registerTool: (input) => persist(registerToolRecord(input), "Tool added to catalogue."),
       updateHourMeterSnapshot: (id, hours) => persist(updateHourMeterRecord(id, hours), "Hour meter saved."),
       toggleCompatibility: (machineId, implementId) =>
         persist(toggleCompatibilityRecord(machineId, implementId), "Compatibility updated."),
       checkoutTool: (input) => persist(checkoutToolRecord(input), "Tool checked out."),
+      approveReservedTool: (id) => persist(approveReservedToolRecord(id), "Tool reservation checked out."),
+      cancelToolRental: (id) => persist(cancelToolRentalRecord(id), "Tool rental cancelled."),
       returnTool: (input) => persist(returnToolRecord(input), "Tool returned."),
       runOverdueCheck: async () => {
         const res = await runOverdueCheckRecord();

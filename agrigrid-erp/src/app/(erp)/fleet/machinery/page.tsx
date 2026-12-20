@@ -47,7 +47,14 @@ import { useFleet } from "@/features/fleet/fleet-store";
 import { calculateMaintenanceDue, type Implement, type Machine } from "@/lib/domain/fleet";
 import { machineryImageUrlForId } from "@/lib/media/asset-imagery";
 import { machineCategories, type AssetStatus, type MachineCategory } from "@/lib/domain/status";
-import { registerMachineSchema, updateMachineSchema } from "@/lib/validation/fleet";
+import {
+  implementCategories,
+  registerImplementSchema,
+  registerMachineSchema,
+  updateImplementSchema,
+  updateMachineSchema,
+  type ImplementCategory,
+} from "@/lib/validation/fleet";
 import { cn } from "@/lib/utils";
 
 const STATUS_OPTIONS: { value: AssetStatus; label: string }[] = [
@@ -60,10 +67,25 @@ const STATUS_OPTIONS: { value: AssetStatus; label: string }[] = [
 ];
 
 export default function MachineryPage() {
-  const { state, registerMachine, updateMachine, updateHourMeterSnapshot, toggleCompatibility } =
-    useFleet();
+  const {
+    state,
+    registerMachine,
+    updateMachine,
+    registerImplement,
+    updateImplement,
+    updateHourMeterSnapshot,
+    toggleCompatibility,
+  } = useFleet();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingMachine, setEditingMachine] = React.useState<Machine | null>(null);
+  const [impFormOpen, setImpFormOpen] = React.useState(false);
+  const [editingImplement, setEditingImplement] = React.useState<Implement | null>(null);
+  const [impName, setImpName] = React.useState("");
+  const [impCategory, setImpCategory] = React.useState<ImplementCategory>("seed_drill");
+  const [impRegNo, setImpRegNo] = React.useState("");
+  const [impMakeModel, setImpMakeModel] = React.useState("");
+  const [impStatus, setImpStatus] = React.useState<AssetStatus>("available");
+  const [impError, setImpError] = React.useState<string | null>(null);
   const [meterTarget, setMeterTarget] = React.useState<Machine | null>(null);
   const [meterValue, setMeterValue] = React.useState("");
   const [view, setView] = React.useState<"grid" | "table">("grid");
@@ -198,6 +220,69 @@ export default function MachineryPage() {
     }
   };
 
+  const openAddImplement = () => {
+    setEditingImplement(null);
+    setImpName("");
+    setImpCategory("seed_drill");
+    setImpRegNo("");
+    setImpMakeModel("");
+    setImpStatus("available");
+    setImpError(null);
+    setImpFormOpen(true);
+  };
+
+  const openEditImplement = (imp: Implement) => {
+    setEditingImplement(imp);
+    setImpName(imp.name);
+    setImpCategory(imp.category);
+    setImpRegNo(imp.registrationNo);
+    setImpMakeModel(imp.makeModel);
+    setImpStatus(imp.status);
+    setImpError(null);
+    setImpFormOpen(true);
+  };
+
+  const handleImplementSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingImplement) {
+      const parsed = updateImplementSchema.safeParse({
+        implementId: editingImplement.id,
+        name: impName,
+        category: impCategory,
+        registrationNo: impRegNo,
+        makeModel: impMakeModel,
+        status: impStatus,
+      });
+      if (!parsed.success) {
+        setImpError(parsed.error.issues[0]?.message ?? "Check implement details.");
+        return;
+      }
+      const ok = await updateImplement(parsed.data);
+      if (ok) {
+        setImpError(null);
+        setEditingImplement(null);
+        setImpFormOpen(false);
+      }
+      return;
+    }
+    const parsed = registerImplementSchema.safeParse({
+      name: impName,
+      category: impCategory,
+      registrationNo: impRegNo,
+      makeModel: impMakeModel,
+      status: impStatus,
+    });
+    if (!parsed.success) {
+      setImpError(parsed.error.issues[0]?.message ?? "Check implement details.");
+      return;
+    }
+    const ok = await registerImplement(parsed.data);
+    if (ok) {
+      setImpError(null);
+      setImpFormOpen(false);
+    }
+  };
+
   const handleMeterSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!meterTarget) return;
@@ -211,10 +296,16 @@ export default function MachineryPage() {
     <FleetPageShell
       title="Machinery"
       actions={
-        <Button variant="harvest" onClick={openRegister}>
-          <Plus className="size-4" />
-          Register
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={openAddImplement}>
+            <Plus className="size-4" />
+            Add implement
+          </Button>
+          <Button variant="harvest" onClick={openRegister}>
+            <Plus className="size-4" />
+            Register
+          </Button>
+        </div>
       }
     >
       <StatStrip>
@@ -346,8 +437,10 @@ export default function MachineryPage() {
             )}
         </TabsContent>
 
-        <TabsContent value="implements" className="mt-0 data-[state=inactive]:hidden">
-          <ImplementsTable implementsList={state.implements} />
+        <TabsContent value="implements" className="mt-0 space-y-3 data-[state=inactive]:hidden">
+          <ErpTable>
+            <ImplementsTable implementsList={state.implements} onEdit={openEditImplement} />
+          </ErpTable>
         </TabsContent>
 
         <TabsContent value="compatibility" className="mt-0 data-[state=inactive]:hidden">
@@ -391,6 +484,27 @@ export default function MachineryPage() {
         setImageUrl={setImageUrl}
         formError={formError}
         onSubmit={handleFormSubmit}
+      />
+
+      <ImplementFormDialog
+        open={impFormOpen}
+        onOpenChange={(open) => {
+          setImpFormOpen(open);
+          if (!open) setEditingImplement(null);
+        }}
+        mode={editingImplement ? "edit" : "register"}
+        name={impName}
+        setName={setImpName}
+        category={impCategory}
+        setCategory={setImpCategory}
+        registrationNo={impRegNo}
+        setRegistrationNo={setImpRegNo}
+        makeModel={impMakeModel}
+        setMakeModel={setImpMakeModel}
+        status={impStatus}
+        setStatus={setImpStatus}
+        formError={impError}
+        onSubmit={handleImplementSubmit}
       />
 
       <Dialog open={!!detailMachine} onOpenChange={(open) => !open && setSelectedId(null)}>
@@ -623,8 +737,10 @@ function MachinesTable({
 
 function ImplementsTable({
   implementsList,
+  onEdit,
 }: {
   implementsList: Implement[];
+  onEdit: (imp: Implement) => void;
 }) {
   return (
     <Table>
@@ -634,12 +750,16 @@ function ImplementsTable({
           <TableHead>Category</TableHead>
           <TableHead>Reg</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead className="text-right">Action</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {implementsList.map((imp) => (
           <TableRow key={imp.id}>
-            <TableCell className="font-medium">{imp.name}</TableCell>
+            <TableCell>
+              <p className="font-medium">{imp.name}</p>
+              <p className="text-xs text-muted-foreground">{imp.makeModel}</p>
+            </TableCell>
             <TableCell className="capitalize text-muted-foreground">
               {imp.category.replace("_", " ")}
             </TableCell>
@@ -647,10 +767,148 @@ function ImplementsTable({
             <TableCell>
               <AssetStatusBadge status={imp.status} />
             </TableCell>
+            <TableCell className="text-right">
+              <Button type="button" size="sm" variant="ghost" onClick={() => onEdit(imp)}>
+                Edit
+              </Button>
+            </TableCell>
           </TableRow>
         ))}
+        {implementsList.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+              No implements yet. Add a seed drill, rotavator, or trolley to pair with tractors.
+            </TableCell>
+          </TableRow>
+        ) : null}
       </TableBody>
     </Table>
+  );
+}
+
+function ImplementFormDialog({
+  open,
+  onOpenChange,
+  mode,
+  name,
+  setName,
+  category,
+  setCategory,
+  registrationNo,
+  setRegistrationNo,
+  makeModel,
+  setMakeModel,
+  status,
+  setStatus,
+  formError,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  mode: "register" | "edit";
+  name: string;
+  setName: (v: string) => void;
+  category: ImplementCategory;
+  setCategory: (v: ImplementCategory) => void;
+  registrationNo: string;
+  setRegistrationNo: (v: string) => void;
+  makeModel: string;
+  setMakeModel: (v: string) => void;
+  status: AssetStatus;
+  setStatus: (v: AssetStatus) => void;
+  formError: string | null;
+  onSubmit: (e: React.FormEvent) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{mode === "edit" ? "Edit implement" : "Add implement"}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={onSubmit} className="grid gap-4 py-2">
+          {formError ? (
+            <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {formError}
+            </p>
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="imp-name">Name</Label>
+              <Input
+                id="imp-name"
+                placeholder="Seed Drill SD-01"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="imp-cat">Category</Label>
+              <Select
+                value={category}
+                onValueChange={(v) => v && setCategory(v as ImplementCategory)}
+              >
+                <SelectTrigger id="imp-cat" className="rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {implementCategories.map((c) => (
+                    <SelectItem key={c} value={c} className="capitalize">
+                      {c.replace("_", " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="imp-reg">Registration / Code</Label>
+              <Input
+                id="imp-reg"
+                placeholder="IMP-SD-01"
+                value={registrationNo}
+                onChange={(e) => setRegistrationNo(e.target.value)}
+                className="rounded-xl font-mono text-sm"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="imp-model">Make / model</Label>
+              <Input
+                id="imp-model"
+                placeholder="Shaktiman 9-Tyne"
+                value={makeModel}
+                onChange={(e) => setMakeModel(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="imp-status">Status</Label>
+            <Select value={status} onValueChange={(v) => v && setStatus(v as AssetStatus)}>
+              <SelectTrigger id="imp-status" className="rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="harvest">
+              {mode === "edit" ? "Save changes" : "Add implement"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

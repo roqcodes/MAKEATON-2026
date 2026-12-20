@@ -2,7 +2,7 @@
 
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
-import { ClockAlert, PackagePlus, Undo2 } from "lucide-react";
+import { CheckCircle2, ClockAlert, PackagePlus, Undo2, XCircle } from "lucide-react";
 
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
@@ -34,10 +34,12 @@ const rentalBadgeStyles: Record<ToolRentalStatus, string> = {
 };
 
 export default function ToolRentalsPage() {
-  const { state, checkoutTool, returnTool, runOverdueCheck } = useFleet();
+  const { state, checkoutTool, approveReservedTool, cancelToolRental, returnTool, runOverdueCheck } =
+    useFleet();
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const [returnTarget, setReturnTarget] = React.useState<ToolRental | null>(null);
 
+  const reservedCount = state.toolRentals.filter((r) => r.status === "reserved").length;
   const activeCount = state.toolRentals.filter((r) => r.status === "checked_out").length;
   const overdueCount = state.toolRentals.filter((r) => r.status === "overdue").length;
   const heldDepositTotal = state.deposits
@@ -67,6 +69,12 @@ export default function ToolRentalsPage() {
       }
     >
       <StatStrip>
+        <Stat
+          compact
+          label="Reserved requests"
+          value={String(reservedCount)}
+          tone={reservedCount > 0 ? "info" : "default"}
+        />
         <Stat compact label="Active checkouts" value={String(activeCount)} />
         <Stat
           compact
@@ -137,13 +145,34 @@ export default function ToolRentalsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      {r.status === "checked_out" || r.status === "overdue" ? (
+                      {r.status === "reserved" ? (
+                        <div className="flex justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => approveReservedTool(r.id)}
+                          >
+                            <CheckCircle2 className="mr-1.5 size-3.5" />
+                            Check out
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Cancel reservation"
+                            onClick={() => cancelToolRental(r.id)}
+                          >
+                            <XCircle className="size-4 text-destructive" />
+                          </Button>
+                        </div>
+                      ) : r.status === "checked_out" || r.status === "overdue" ? (
                         <Button size="sm" variant="outline" onClick={() => setReturnTarget(r)}>
                           <Undo2 className="mr-1.5 size-3.5" />
                           Return
                         </Button>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Closed</span>
+                        <span className="text-xs text-muted-foreground capitalize">
+                          {r.status.replace("_", " ")}
+                        </span>
                       )}
                     </TableCell>
                   </TableRow>

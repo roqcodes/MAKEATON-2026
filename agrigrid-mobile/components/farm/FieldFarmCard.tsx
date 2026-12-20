@@ -1,5 +1,4 @@
 import { View } from "react-native";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { AppText, Button, Card } from "@/components/ui";
 import type { CropSeason, FarmField } from "@/lib/types/farm";
@@ -42,7 +41,6 @@ export function FieldFarmCard({ field, seasons }: FieldFarmCardProps) {
 
   return (
     <Card className="overflow-hidden border-2 border-border p-0" onPress={() => router.push(`/fields/${field.id}`)}>
-      <Image source={{ uri: field.imageUrl }} style={{ width: "100%", height: 160 }} contentFit="cover" />
       <View className="gap-3 p-5">
         <View>
           <AppText variant="subtitle">{field.label}</AppText>

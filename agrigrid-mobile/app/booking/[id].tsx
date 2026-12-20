@@ -15,7 +15,7 @@ import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { BookingTimeline } from "@/components/bookings/BookingTimeline";
 import { PaymentStatusChip } from "@/components/bookings/PaymentStatusChip";
 import { useBookingDetail } from "@/hooks/useBookingDetail";
-import { cancelBooking } from "@/lib/api/bookings-live";
+import { cancelBooking, cancelToolRental } from "@/lib/api/bookings-live";
 import { findInvoiceForBooking } from "@/lib/api/invoices-live";
 import { useFarmerInvoices } from "@/hooks/useFarmerInvoices";
 import { useCopy } from "@/hooks/useCopy";
@@ -72,21 +72,32 @@ export default function BookingDetailScreen() {
 
   const cancelRequest = () => {
     if (booking.status !== "pending") return;
-    Alert.alert("Cancel booking?", "The yard will be notified.", [
-      { text: "Keep", style: "cancel" },
-      {
-        text: "Cancel booking",
-        style: "destructive",
-        onPress: () => {
-          void (async () => {
-            setCancelling(true);
-            await cancelBooking(booking.id);
-            setCancelling(false);
-            await reload();
-          })();
+    const isToolRental = booking.bookingRef?.startsWith("TR-") ?? false;
+    Alert.alert(
+      isToolRental ? "Cancel tool rental?" : "Cancel booking?",
+      "The yard will be notified.",
+      [
+        { text: "Keep", style: "cancel" },
+        {
+          text: isToolRental ? "Cancel rental" : "Cancel booking",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              setCancelling(true);
+              const res = isToolRental
+                ? await cancelToolRental(booking.id)
+                : await cancelBooking(booking.id);
+              setCancelling(false);
+              if (res.error) {
+                Alert.alert("Could not cancel", res.error);
+                return;
+              }
+              await reload();
+            })();
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const driverLine = [booking.fieldLabel, booking.driverName ? `Driver: ${booking.driverName}` : null]

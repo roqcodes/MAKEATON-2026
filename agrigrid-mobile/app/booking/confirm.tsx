@@ -65,7 +65,8 @@ export default function BookingConfirmScreen() {
     );
   }
 
-  const isToolRental = item.category === "sprayer" && item.unit === "day";
+  const isToolRental =
+    item.kind === "tool" || (item.category === "sprayer" && item.unit === "day");
   const pricing = estimateBookingTotal(item, draft.fieldAcres);
 
   const submit = async () => {

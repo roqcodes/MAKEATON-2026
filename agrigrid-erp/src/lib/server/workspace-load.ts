@@ -288,14 +288,27 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
 
     const implementsList = assets
       .filter((a) => a.kind === "implement")
-      .map((a) => ({
-        id: String(a.id),
-        name: String(a.name),
-        category: "other" as const,
-        registrationNo: String(a.registration_no ?? ""),
-        makeModel: String(a.name),
-        status: (a.status as Machine["status"]) ?? "available",
-      }));
+      .map((a) => {
+        const rawCat = String(a.category ?? "other").toLowerCase();
+        const category: "seed_drill" | "rotavator" | "trolley" | "other" =
+          rawCat === "seed_drill" || rawCat === "rotavator" || rawCat === "trolley"
+            ? rawCat
+            : String(a.name).toLowerCase().includes("drill")
+              ? "seed_drill"
+              : String(a.name).toLowerCase().includes("rotavat")
+                ? "rotavator"
+                : String(a.name).toLowerCase().includes("trolley")
+                  ? "trolley"
+                  : "other";
+        return {
+          id: String(a.id),
+          name: String(a.name),
+          category,
+          registrationNo: String(a.registration_no ?? ""),
+          makeModel: String(a.make_model || a.name),
+          status: (a.status as Machine["status"]) ?? "available",
+        };
+      });
 
     const bookings: BookingRecord[] = (rows(bookingsRes) as Record<string, unknown>[]).map((row) => {
       const customer = one(row.customers as { display_name: string } | { display_name: string }[] | null);
@@ -804,16 +817,30 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         returnedAt: (row.returned_at as string) ?? undefined,
         lateFeeInr: Number(row.late_fee_inr ?? 0),
       })),
-      deposits: finance.deposits.map((d) => ({
-        id: d.id,
-        toolRentalId: d.toolRentalNo,
-        amountInr: d.amountPaise / 100,
-        deductedInr: d.deductedPaise / 100,
-        refundDueInr: d.refundedPaise / 100,
-        customerBalanceDueInr: d.customerBalanceDuePaise / 100,
-        status: d.status === "pending_settlement" ? "held" : d.status,
-        createdAt: d.createdAt,
-      })),
+      deposits: (rows(depositsRes) as Record<string, unknown>[]).map((row) => {
+        const amountPaise = paise(row.amount_inr);
+        const refunded = (rows(refundsRes) as Record<string, unknown>[])
+          .filter((r) => String(r.deposit_id) === String(row.id))
+          .reduce((sum, r) => sum + paise(r.amount_inr), 0);
+        const rawStatus = String(row.status ?? "held");
+        const isSettled =
+          rawStatus === "partially_refunded" || rawStatus === "forfeited" || rawStatus === "refunded";
+        const deductedPaise = isSettled ? Math.max(0, amountPaise - refunded) : 0;
+        const status: FleetState["deposits"][number]["status"] =
+          rawStatus === "partially_refunded" || rawStatus === "forfeited" || rawStatus === "refunded"
+            ? rawStatus
+            : "held";
+        return {
+          id: String(row.id),
+          toolRentalId: String(row.tool_rental_id ?? ""),
+          amountInr: amountPaise / 100,
+          deductedInr: deductedPaise / 100,
+          refundDueInr: refunded / 100,
+          customerBalanceDueInr: 0,
+          status,
+          createdAt: String(row.created_at),
+        };
+      }),
       conditionReports: (rows(conditionsRes) as Record<string, unknown>[]).map((row) => ({
         id: String(row.id),
         toolRentalId: String(row.tool_rental_id),

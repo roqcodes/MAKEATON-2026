@@ -57,7 +57,12 @@ import { toast } from "sonner";
 import { createRecordedBookingAction } from "@/features/bookings/actions";
 import { useOrchestration } from "@/features/orchestration/orchestration-store";
 import { useWorkspace } from "@/features/workspace/workspace-context";
-import { checkoutToolRecord, runOverdueCheckRecord } from "@/lib/server/workspace-mutate";
+import {
+  approveReservedToolRecord,
+  cancelToolRentalRecord,
+  checkoutToolRecord,
+  runOverdueCheckRecord,
+} from "@/lib/server/workspace-mutate";
 import type { ConditionGrade } from "@/lib/domain/status";
 import type { BookingFormOptions } from "@/lib/services/bookings";
 import { formatInr } from "@/lib/domain/fleet";
@@ -67,6 +72,7 @@ import {
   type BookingRecord,
 } from "@/lib/domain/orchestration";
 import type { BookingStatus } from "@/lib/domain/status";
+import { reorderQueueSchema } from "@/lib/validation/orchestration";
 
 const bookingStatusStyles: Record<BookingStatus, string> = {
   enquiry: "bg-muted text-muted-foreground",
@@ -108,6 +114,8 @@ export function DispatchBookings({
     () => fleetState.machines.filter((m) => m.status === "available"),
     [fleetState.machines],
   );
+  const [quoteMode, setQuoteMode] = React.useState<"service" | "fleet">("service");
+  const [selectedServiceId, setSelectedServiceId] = React.useState(formOptions.services[0]?.id ?? "");
   const [selectedAssetId, setSelectedAssetId] = React.useState("");
   const [channel, setChannel] = React.useState<"phone" | "whatsapp" | "walk_in">("phone");
 
@@ -116,6 +124,11 @@ export function DispatchBookings({
       setSelectedAssetId(availableMachines[0].id);
     }
   }, [selectedAssetId, availableMachines]);
+  React.useEffect(() => {
+    if (!selectedServiceId && formOptions.services[0]) {
+      setSelectedServiceId(formOptions.services[0].id);
+    }
+  }, [selectedServiceId, formOptions.services]);
   const [preferredDate, setPreferredDate] = React.useState("");
   const [preferredTimeWindow, setPreferredTimeWindow] = React.useState("morning");
   const [notes, setNotes] = React.useState("");
@@ -202,6 +215,9 @@ export function DispatchBookings({
   const queuedSeedDrills = state.bookings
     .filter((b) => b.status === "queued" && b.serviceCode === "SEED_DRILL")
     .sort(compareQueueOrder);
+  const otherQueued = state.bookings
+    .filter((b) => b.status === "queued" && b.serviceCode !== "SEED_DRILL")
+    .sort(compareQueueOrder);
 
   const confirmedCount = state.bookings.filter((b) => b.status === "confirmed").length;
   const scheduledCount = state.bookings.filter((b) => b.status === "scheduled").length;
@@ -209,15 +225,28 @@ export function DispatchBookings({
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const field = formOptions.fields.find((item) => item.id === fieldId);
-    const machine = availableMachines.find((item) => item.id === selectedAssetId);
-    if (!customerId || !field || !machine) {
-      toast.error("Choose a saved farmer, one of their fields, and an available fleet machine.");
+    if (!customerId || !field) {
+      toast.error("Choose a saved farmer and one of their fields.");
       return;
+    }
+    if (quoteMode === "service") {
+      if (!selectedServiceId) {
+        toast.error("Choose a service (e.g., Seed Drill).");
+        return;
+      }
+    } else {
+      const machine = availableMachines.find((item) => item.id === selectedAssetId);
+      if (!machine) {
+        toast.error("Choose an available fleet machine.");
+        return;
+      }
     }
     const result = await createRecordedBookingAction({
       customerId,
       fieldId: field.id,
-      assetId: machine.id,
+      ...(quoteMode === "service"
+        ? { serviceCatalogItemId: selectedServiceId }
+        : { assetId: selectedAssetId }),
       estimatedQuantity: Number(areaAcres) || field.areaAcres,
       channel,
       preferredDate: preferredDate || undefined,
@@ -236,11 +265,16 @@ export function DispatchBookings({
   const handleReorder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reorderTarget) return;
-    const ok = await reorderQueue({
+    const parsed = reorderQueueSchema.safeParse({
       bookingId: reorderTarget.id,
-      newPosition: Number(newPos) || 1,
+      newPosition: Number(newPos),
       reason: auditReason,
     });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Check reorder details.");
+      return;
+    }
+    const ok = await reorderQueue(parsed.data);
     if (ok) {
       setReorderTarget(null);
       setAuditReason("");
@@ -294,7 +328,7 @@ export function DispatchBookings({
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="queue">
+          <TabsContent value="queue" className="space-y-4">
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -343,24 +377,96 @@ export function DispatchBookings({
                           {formatInr(b.agreedRateInr)}/{b.pricingUnit}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setReorderTarget(b);
-                              setNewPos(String(b.queuePosition ?? 1));
-                              setAuditReason("");
-                            }}
-                          >
-                            <ArrowUpDown className="mr-1.5 size-3.5" />
-                            Reorder (audit)
-                          </Button>
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setReorderTarget(b);
+                                setNewPos(String(b.queuePosition ?? 1));
+                                setAuditReason("");
+                              }}
+                            >
+                              <ArrowUpDown className="mr-1.5 size-3.5" />
+                              Reorder (audit)
+                            </Button>
+                            <Button
+                              size="sm"
+                              nativeButton={false}
+                              render={<Link href="/schedule" />}
+                            >
+                              <CalendarDays className="mr-1.5 size-3.5" />
+                              Schedule
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
                   )}
                 </TableBody>
               </Table></ErpTable>
+            {otherQueued.length > 0 ? (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-muted-foreground">
+                  Other queued bookings ({otherQueued.length})
+                </h3>
+                <ErpTable>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-20">Position</TableHead>
+                        <TableHead>Booking</TableHead>
+                        <TableHead>Service</TableHead>
+                        <TableHead>Farmer</TableHead>
+                        <TableHead className="text-right">Agreed rate</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {otherQueued.map((b) => (
+                        <TableRow key={b.id}>
+                          <TableCell>
+                            <QueuePositionBadge position={b.queuePosition} />
+                          </TableCell>
+                          <TableCell className="font-mono text-xs font-semibold">
+                            {b.bookingNo}
+                          </TableCell>
+                          <TableCell className="text-sm">{b.serviceName}</TableCell>
+                          <TableCell className="font-medium">{b.customerName}</TableCell>
+                          <TableCell className="tabular-nums text-right">
+                            {formatInr(b.agreedRateInr)}/{b.pricingUnit}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setReorderTarget(b);
+                                  setNewPos(String(b.queuePosition ?? 1));
+                                  setAuditReason("");
+                                }}
+                              >
+                                <ArrowUpDown className="mr-1.5 size-3.5" />
+                                Reorder
+                              </Button>
+                              <Button
+                                size="sm"
+                                nativeButton={false}
+                                render={<Link href="/schedule" />}
+                              >
+                                <CalendarDays className="mr-1.5 size-3.5" />
+                                Schedule
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </ErpTable>
+              </div>
+            ) : null}
           </TabsContent>
 
           <TabsContent value="all">
@@ -507,12 +613,13 @@ export function DispatchBookings({
                     <TableHead className="text-right">Daily rate</TableHead>
                     <TableHead className="text-right">Deposit</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {fleetState.toolRentals.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
                         No tool rentals yet. Reserve or check out tools under Fleet → Tool rentals.
                       </TableCell>
                     </TableRow>
@@ -537,6 +644,55 @@ export function DispatchBookings({
                             <Badge variant="outline" className="capitalize">
                               {rental.status.replace("_", " ")}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {rental.status === "reserved" ? (
+                              <div className="flex justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  onClick={async () => {
+                                    const res = await approveReservedToolRecord(rental.id);
+                                    if (!res.ok) {
+                                      toast.error(res.error.message);
+                                      return;
+                                    }
+                                    toast.success("Tool reservation checked out.");
+                                    router.refresh();
+                                  }}
+                                >
+                                  Check out
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={async () => {
+                                    const res = await cancelToolRentalRecord(rental.id);
+                                    if (!res.ok) {
+                                      toast.error(res.error.message);
+                                      return;
+                                    }
+                                    toast.success("Tool rental cancelled.");
+                                    router.refresh();
+                                  }}
+                                  title="Cancel tool reservation"
+                                >
+                                  <XCircle className="size-4 text-destructive" />
+                                </Button>
+                              </div>
+                            ) : rental.status === "checked_out" || rental.status === "overdue" ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                nativeButton={false}
+                                render={<Link href="/fleet/tool-rentals" />}
+                              >
+                                Manage return
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground capitalize">
+                                {rental.status.replace("_", " ")}
+                              </span>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -800,33 +956,68 @@ export function DispatchBookings({
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>Fleet</Label>
-                <Select value={selectedAssetId} onValueChange={(value) => value && setSelectedAssetId(value)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={availableMachines.length === 0 ? "No fleet available" : "Select fleet"}>
-                      {(() => {
-                        const m = availableMachines.find((item) => item.id === selectedAssetId);
-                        return m ? `${m.name} (${m.category.replace("_", " ")})` : availableMachines.length === 0 ? "No fleet available" : "Select fleet";
-                      })()}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableMachines.length === 0 ? (
-                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                        No machines currently available.
-                      </div>
-                    ) : (
-                      availableMachines.map((machine) => (
-                        <SelectItem key={machine.id} value={machine.id}>
-                          {machine.name} ·{" "}
-                          <span className="capitalize text-muted-foreground">
-                            {machine.category.replace("_", " ")}
-                          </span>
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>{quoteMode === "service" ? "Service" : "Fleet"}</Label>
+                  <button
+                    type="button"
+                    className="text-[11px] font-medium text-primary hover:underline"
+                    onClick={() => setQuoteMode((m) => (m === "service" ? "fleet" : "service"))}
+                  >
+                    {quoteMode === "service" ? "Pick specific machine" : "Pick catalogue service"}
+                  </button>
+                </div>
+                {quoteMode === "service" ? (
+                  <Select value={selectedServiceId} onValueChange={(value) => value && setSelectedServiceId(value)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select service">
+                        {(() => {
+                          const s = formOptions.services.find((item) => item.id === selectedServiceId);
+                          return s ? `${s.name} (${formatInr(s.defaultRateInr)}/${s.defaultUnit})` : "Select service";
+                        })()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {formOptions.services.length === 0 ? (
+                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                          No catalogue services configured.
+                        </div>
+                      ) : (
+                        formOptions.services.map((svc) => (
+                          <SelectItem key={svc.id} value={svc.id}>
+                            {svc.name} · {formatInr(svc.defaultRateInr)}/{svc.defaultUnit}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Select value={selectedAssetId} onValueChange={(value) => value && setSelectedAssetId(value)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={availableMachines.length === 0 ? "No fleet available" : "Select fleet"}>
+                        {(() => {
+                          const m = availableMachines.find((item) => item.id === selectedAssetId);
+                          return m ? `${m.name} (${m.category.replace("_", " ")})` : availableMachines.length === 0 ? "No fleet available" : "Select fleet";
+                        })()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableMachines.length === 0 ? (
+                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                          No machines currently available.
+                        </div>
+                      ) : (
+                        availableMachines.map((machine) => (
+                          <SelectItem key={machine.id} value={machine.id}>
+                            {machine.name} ·{" "}
+                            <span className="capitalize text-muted-foreground">
+                              {machine.category.replace("_", " ")}
+                            </span>
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="bk-area">Quantity</Label>

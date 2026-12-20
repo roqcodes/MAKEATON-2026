@@ -79,23 +79,90 @@ function mapBookingRow(row: unknown): FarmerBooking {
   });
 }
 
+const toolStatusMap: Record<string, FarmerBooking["status"]> = {
+  reserved: "pending",
+  checked_out: "in_progress",
+  overdue: "in_progress",
+  returned: "completed",
+  lost: "cancelled",
+  cancelled: "cancelled",
+};
+
+function mapToolRentalRow(row: unknown): FarmerBooking {
+  const r = row as {
+    id: string;
+    status: string;
+    daily_rate_inr: number;
+    deposit_inr: number;
+    checked_out_at: string | null;
+    due_back_at: string | null;
+    returned_at: string | null;
+    late_fee_inr: number | null;
+    assets?: { name: string } | { name: string }[] | null;
+  };
+  const assetName = Array.isArray(r.assets) ? r.assets[0]?.name : r.assets?.name;
+  const startMs = r.checked_out_at ? new Date(r.checked_out_at).getTime() : Date.now();
+  const endMs = r.due_back_at ? new Date(r.due_back_at).getTime() : startMs;
+  const days = Math.max(1, Math.round(Math.max(0, endMs - startMs) / (24 * 60 * 60 * 1000)));
+  const total = Math.round(days * Number(r.daily_rate_inr ?? 0));
+  const status = toolStatusMap[r.status] ?? "pending";
+  const dateLabel = r.checked_out_at
+    ? new Date(r.checked_out_at).toLocaleDateString("en-IN", { dateStyle: "medium" })
+    : "Awaiting pickup";
+  const logLines = [
+    `Tool rental · ${r.status.replace("_", " ")}`,
+    `Deposit: ₹${Number(r.deposit_inr ?? 0).toLocaleString("en-IN")}`,
+  ];
+  if (r.due_back_at) {
+    logLines.push(
+      `Due back: ${new Date(r.due_back_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}`,
+    );
+  }
+  if (Number(r.late_fee_inr ?? 0) > 0) {
+    logLines.push(`Late fee: ₹${Number(r.late_fee_inr).toLocaleString("en-IN")}`);
+  }
+  return enrichBooking({
+    id: r.id,
+    title: assetName ? `${assetName} (Tool)` : "Tool rental",
+    status,
+    dateLabel,
+    scheduleShort: dateLabel,
+    totalInr: total,
+    bookingRef: `TR-${r.id.slice(0, 6).toUpperCase()}`,
+    logLines,
+    paymentStatus: status === "completed" ? "balance_due" : "awaiting_confirm",
+  });
+}
+
 export async function fetchLiveBookings(customerId: string): Promise<{
   bookings: FarmerBooking[];
   error?: string;
 }> {
   if (!useLiveBackend || !supabase) return { bookings: [] };
 
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(bookingSelect)
-    .eq("customer_id", customerId)
-    .order("created_at", { ascending: false });
+  const [bookingsRes, rentalsRes] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select(bookingSelect)
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("tool_rentals")
+      .select(
+        "id, status, daily_rate_inr, deposit_inr, checked_out_at, due_back_at, returned_at, late_fee_inr, assets(name)",
+      )
+      .eq("customer_id", customerId)
+      .order("checked_out_at", { ascending: false }),
+  ]);
 
-  if (error) {
-    return { bookings: [], error: humanizeSupabaseError(error.message) };
+  if (bookingsRes.error) {
+    return { bookings: [], error: humanizeSupabaseError(bookingsRes.error.message) };
   }
 
-  return { bookings: (data ?? []).map(mapBookingRow) };
+  const mappedBookings = (bookingsRes.data ?? []).map(mapBookingRow);
+  const mappedRentals = rentalsRes.error ? [] : (rentalsRes.data ?? []).map(mapToolRentalRow);
+
+  return { bookings: [...mappedBookings, ...mappedRentals] };
 }
 
 export async function fetchLiveBookingById(bookingId: string): Promise<{
@@ -109,8 +176,18 @@ export async function fetchLiveBookingById(bookingId: string): Promise<{
     .eq("id", bookingId)
     .maybeSingle();
   if (error) return { error: humanizeSupabaseError(error.message) };
-  if (!data) return { error: "Booking not found" };
-  return { booking: mapBookingRow(data) };
+  if (data) return { booking: mapBookingRow(data) };
+
+  const { data: rental, error: rentalErr } = await supabase
+    .from("tool_rentals")
+    .select(
+      "id, status, daily_rate_inr, deposit_inr, checked_out_at, due_back_at, returned_at, late_fee_inr, assets(name)",
+    )
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (rentalErr) return { error: humanizeSupabaseError(rentalErr.message) };
+  if (!rental) return { error: "Booking not found" };
+  return { booking: mapToolRentalRow(rental) };
 }
 
 export async function requestBookingViaRpc(params: {
@@ -178,6 +255,15 @@ export async function cancelBooking(bookingId: string, reason = "Cancelled by fa
   const { error } = await supabase.rpc("cancel_booking", {
     p_booking_id: bookingId,
     p_reason: reason,
+  });
+  if (error) return { error: humanizeSupabaseError(error.message) };
+  return {};
+}
+
+export async function cancelToolRental(rentalId: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: "Supabase is not configured" };
+  const { error } = await supabase.rpc("cancel_tool_rental", {
+    p_rental_id: rentalId,
   });
   if (error) return { error: humanizeSupabaseError(error.message) };
   return {};

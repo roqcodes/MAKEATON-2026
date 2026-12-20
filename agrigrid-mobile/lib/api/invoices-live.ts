@@ -56,6 +56,7 @@ export async function fetchLiveInvoices(customerId: string): Promise<InvoicesRes
     .from("invoices")
     .select("id, invoice_no, status, issue_date, due_date, total_inr, booking_id")
     .eq("customer_id", customerId)
+    .not("status", "in", "(void,written_off)")
     .order("issue_date", { ascending: false });
 
   if (error) {

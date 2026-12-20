@@ -53,7 +53,7 @@ export function useFarmerInvoices() {
   const outstandingInr = useMemo(
     () =>
       invoices
-        .filter((i) => i.status !== "paid")
+        .filter((i) => i.status !== "paid" && i.status !== "draft")
         .reduce((sum, i) => sum + i.amountInr, 0),
     [invoices],
   );

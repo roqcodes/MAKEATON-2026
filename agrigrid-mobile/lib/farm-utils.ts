@@ -15,9 +15,6 @@ export function fieldFromBighaInput(
     areaAcres,
     enteredBigha: bigha,
     bighaFactor: DEFAULT_BIGHA_FACTOR,
-    imageUrl:
-      extras?.imageUrl ??
-      "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=800&q=80",
     village: extras?.village,
     soilNote: extras?.soilNote,
     accessNote: extras?.accessNote,
@@ -38,9 +35,6 @@ export function fieldFromAcreInput(
     areaAcres: acres,
     enteredBigha,
     bighaFactor,
-    imageUrl:
-      extras?.imageUrl ??
-      "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=800&q=80",
     village: extras?.village,
     soilNote: extras?.soilNote,
     accessNote: extras?.accessNote,

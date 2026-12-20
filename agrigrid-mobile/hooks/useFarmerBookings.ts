@@ -41,6 +41,11 @@ export function useFarmerBookings() {
         { event: "*", schema: "public", table: "bookings", filter: `customer_id=eq.${customerId}` },
         () => void reloadRef.current(),
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tool_rentals", filter: `customer_id=eq.${customerId}` },
+        () => void reloadRef.current(),
+      )
       .subscribe();
     return () => {
       void client.removeChannel(channel);

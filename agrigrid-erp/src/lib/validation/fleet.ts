@@ -57,6 +57,25 @@ export const updateMachineSchema = z.object({
 
 export type UpdateMachineInput = z.infer<typeof updateMachineSchema>;
 
+export const implementCategories = ["seed_drill", "rotavator", "trolley", "other"] as const;
+export type ImplementCategory = (typeof implementCategories)[number];
+
+export const registerImplementSchema = z.object({
+  name: z.string().trim().min(2, "Implement name is required").max(80),
+  category: z.enum(implementCategories).default("seed_drill"),
+  registrationNo: z.string().trim().min(2, "Registration / code is required").max(40),
+  makeModel: z.string().trim().min(2, "Make / model is required").max(80),
+  status: z.enum(assetStatuses).default("available"),
+});
+
+export type RegisterImplementInput = z.infer<typeof registerImplementSchema>;
+
+export const updateImplementSchema = registerImplementSchema.extend({
+  implementId: z.string().min(1),
+});
+
+export type UpdateImplementInput = z.infer<typeof updateImplementSchema>;
+
 const toolCategories = ["sprayer", "pump", "other"] as const;
 
 export const registerToolSchema = z.object({

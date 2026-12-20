@@ -11,7 +11,7 @@ export type FarmField = {
   areaAcres: number;
   enteredBigha: number;
   bighaFactor: number;
-  imageUrl: string;
+  imageUrl?: string;
   village?: string;
   soilNote?: string;
   accessNote?: string;
@@ -115,9 +115,6 @@ export function fieldFromBighaInput(
     areaAcres,
     enteredBigha: bigha,
     bighaFactor: DEFAULT_BIGHA_FACTOR,
-    imageUrl:
-      extras?.imageUrl ??
-      "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=800&q=80",
     village: extras?.village,
     soilNote: extras?.soilNote,
     accessNote: extras?.accessNote,
