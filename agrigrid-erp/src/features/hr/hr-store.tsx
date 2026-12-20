@@ -13,6 +13,7 @@ import {
   addAdjustmentRecord,
   markPayrollPaidRecord,
   onboardEmployeeRecord,
+  removeEmployeeRecord,
   updateChecklistRecord,
 } from "@/lib/server/workspace-mutate";
 import type { CompleteOnboardingInput, PayrollAdjustmentInput } from "@/lib/validation/hr";
@@ -20,6 +21,7 @@ import type { CompleteOnboardingInput, PayrollAdjustmentInput } from "@/lib/vali
 type HrContextValue = {
   state: HrState;
   onboardEmployee: (input: CompleteOnboardingInput) => Promise<boolean>;
+  removeEmployee: (employeeId: string) => Promise<boolean>;
   updateChecklist: (employeeId: string, checklist: OnboardingChecklist) => Promise<boolean>;
   addAdjustment: (input: PayrollAdjustmentInput) => Promise<boolean>;
   payrollPreview: (year: number, month: number) => ReturnType<typeof getPayrollPreview>;
@@ -54,6 +56,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       onboardEmployee: (input) => persist(onboardEmployeeRecord(input), `${input.fullName} saved.`),
+      removeEmployee: (employeeId) => persist(removeEmployeeRecord(employeeId), "Staff member removed."),
       updateChecklist: (employeeId, checklist) =>
         persist(updateChecklistRecord(employeeId, checklist), "Checklist saved."),
       addAdjustment: (input) => persist(addAdjustmentRecord(input), "Payroll adjustment saved."),
