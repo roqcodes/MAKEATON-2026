@@ -78,6 +78,7 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(onboarding)" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="(operator)" />
             <Stack.Screen
               name="assistant"
               options={{ presentation: "fullScreenModal", animation: "fade" }}
