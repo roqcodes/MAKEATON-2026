@@ -1,4 +1,5 @@
 import type { OrgRole } from "@/lib/auth/guards";
+import { getAuthState } from "@/lib/auth/verified-claims";
 import { createClient } from "@/lib/supabase/server";
 
 export type StaffSession = {
@@ -33,16 +34,14 @@ export async function getStaffSession(): Promise<StaffSession | null> {
     return null;
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const auth = await getAuthState();
+  if (auth.status !== "ok") return null;
 
+  const supabase = await createClient();
   const { data: membership } = await supabase
     .from("organization_members")
     .select("id, organization_id, role, organizations(name)")
-    .eq("user_id", user.id)
+    .eq("user_id", auth.claims.sub)
     .eq("is_active", true)
     .limit(1)
     .maybeSingle();
@@ -62,13 +61,13 @@ export async function getStaffSession(): Promise<StaffSession | null> {
 
   const displayName =
     (employee as { full_name?: string } | null)?.full_name ||
-    (user.user_metadata?.full_name as string | undefined) ||
-    user.email?.split("@")[0] ||
+    auth.claims.user_metadata?.full_name ||
+    auth.claims.email?.split("@")[0] ||
     "Operator";
 
   return {
-    userId: user.id,
-    email: user.email ?? null,
+    userId: auth.claims.sub,
+    email: auth.claims.email ?? null,
     role,
     organizationId: String(membership.organization_id),
     organizationName: (org as { name?: string } | null)?.name ?? "Organization",

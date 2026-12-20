@@ -1,3 +1,4 @@
+import { getAuthState } from "@/lib/auth/verified-claims";
 import { DEFAULT_BIGHA_FACTOR } from "@/lib/data/runtime";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,16 +19,17 @@ export async function getOrgContext(): Promise<OrgContext> {
 }
 
 export async function tryGetOrgContext(): Promise<OrgContext | null> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const auth = await getAuthState();
+  if (auth.status === "unavailable") {
+    throw new Error(auth.message);
+  }
+  if (auth.status !== "ok") return null;
 
+  const supabase = await createClient();
   const { data: membership } = await supabase
     .from("organization_members")
     .select("organization_id")
-    .eq("user_id", user.id)
+    .eq("user_id", auth.claims.sub)
     .eq("is_active", true)
     .limit(1)
     .maybeSingle();

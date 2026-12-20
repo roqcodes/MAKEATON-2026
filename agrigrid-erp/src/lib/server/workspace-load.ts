@@ -157,7 +157,13 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
       supabase.from("operators").select("*").eq("organization_id", orgId),
       supabase.from("operator_availability").select("*").eq("organization_id", orgId),
       supabase.from("villages").select("*").eq("organization_id", orgId).order("name"),
-      supabase.from("assets").select("*").eq("organization_id", orgId).order("name"),
+      supabase
+        .from("assets")
+        .select(
+          "id, name, kind, category, registration_no, make_model, year_of_purchase, status, engine_hours, last_service_engine_hours, service_interval_hours, updated_at, created_at, mobile_pricing_unit, mobile_list_rate_inr, daily_rate_inr, image_url, sku, qty_total, deposit_inr",
+        )
+        .eq("organization_id", orgId)
+        .order("name"),
       supabase.from("asset_compatibility").select("*").eq("organization_id", orgId),
       supabase
         .from("work_orders")
