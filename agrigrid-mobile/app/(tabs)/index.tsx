@@ -1,4 +1,3 @@
-import { View } from "react-native";
 import { Screen, AppText } from "@/components/ui";
 import { HomeGreetingHeader } from "@/components/home/HomeGreetingHeader";
 import { QuickActionGrid } from "@/components/home/QuickActionGrid";

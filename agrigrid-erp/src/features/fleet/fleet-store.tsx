@@ -13,6 +13,7 @@ import {
   cancelToolRentalRecord,
   checkoutToolRecord,
   completeMaintenanceRecord,
+  markNotificationReadRecord,
   registerImplementRecord,
   registerMachineRecord,
   registerToolRecord,
@@ -118,6 +119,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             n.id === notificationId ? { ...n, read: true } : n,
           ),
         }));
+        void markNotificationReadRecord(notificationId);
       },
     }),
     [state, persist, router],

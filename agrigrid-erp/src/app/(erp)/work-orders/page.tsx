@@ -140,6 +140,10 @@ export default function WorkOrdersPage() {
   const [completeDialogOpen, setCompleteDialogOpen] = React.useState(false);
   const [operatorHoursVal, setOperatorHoursVal] = React.useState("");
   const [completingWo, setCompletingWo] = React.useState(false);
+  const [breakdownDialogOpen, setBreakdownDialogOpen] = React.useState(false);
+  const [breakdownSeverity, setBreakdownSeverity] = React.useState<"low" | "medium" | "high" | "critical">("high");
+  const [breakdownNote, setBreakdownNote] = React.useState("");
+  const [pausingBreakdown, setPausingBreakdown] = React.useState(false);
 
   const openCompleteDialog = (wo: WorkOrder) => {
     const suggested =
@@ -476,7 +480,11 @@ export default function WorkOrdersPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => pauseWorkOrder(activeWo.id, "breakdown")}
+                        onClick={() => {
+                          setBreakdownSeverity("high");
+                          setBreakdownNote("");
+                          setBreakdownDialogOpen(true);
+                        }}
                       >
                         <Pause className="mr-1.5 size-3.5" />
                         Pause (breakdown)
@@ -668,6 +676,79 @@ export default function WorkOrdersPage() {
               </DialogFooter>
             </>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={breakdownDialogOpen && !!activeWo}
+        onOpenChange={(open) => !open && !pausingBreakdown && setBreakdownDialogOpen(false)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Pause for breakdown ({activeWo?.workOrderNo})</DialogTitle>
+            <DialogDescription>
+              This pauses the job, marks {activeWo?.machineName || "the machine"} as down, and sends a breakdown ticket &amp; alert to the mechanics tab.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4 py-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!activeWo) return;
+              setPausingBreakdown(true);
+              const ok = await pauseWorkOrder(activeWo.id, "breakdown", {
+                severity: breakdownSeverity,
+                description: breakdownNote.trim() || undefined,
+              });
+              setPausingBreakdown(false);
+              if (ok) {
+                setBreakdownDialogOpen(false);
+                setBreakdownNote("");
+              }
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="bd-severity">Severity</Label>
+              <Select
+                value={breakdownSeverity}
+                onValueChange={(v) =>
+                  v && setBreakdownSeverity(v as "low" | "medium" | "high" | "critical")
+                }
+              >
+                <SelectTrigger id="bd-severity">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bd-note">Issue description (optional)</Label>
+              <Input
+                id="bd-note"
+                placeholder="e.g. Hydraulic leak, engine overheating…"
+                value={breakdownNote}
+                onChange={(e) => setBreakdownNote(e.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pausingBreakdown}
+                onClick={() => setBreakdownDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive" disabled={pausingBreakdown}>
+                {pausingBreakdown ? "Sending…" : "Pause & alert mechanics"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

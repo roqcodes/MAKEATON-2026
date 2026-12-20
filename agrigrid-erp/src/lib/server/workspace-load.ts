@@ -888,18 +888,31 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         status: "completed" as const,
         performedAt: String(row.performed_at),
       })),
-      breakdowns: (rows(breakdownsRes) as Record<string, unknown>[]).map((row) => ({
-        id: String(row.id),
-        incidentNo: String(row.id).slice(0, 8),
-        machineId: String(row.asset_id),
-        severity: "high" as const,
-        status: row.resolved_at ? ("resolved" as const) : ("open" as const),
-        description: String(row.description),
-        reportedByRole: "manager",
-        reportedAt: String(row.reported_at),
-        mechanicNotifiedAt: String(row.mechanic_notified_at ?? row.reported_at),
-        resolvedAt: (row.resolved_at as string) ?? undefined,
-      })),
+      breakdowns: (rows(breakdownsRes) as Record<string, unknown>[]).map((row) => {
+        const desc = String(row.description ?? "");
+        const sevMatch = desc.match(/^(low|medium|high|critical):\s*(.*)$/i);
+        const severity: FleetState["breakdowns"][number]["severity"] = sevMatch
+          ? (sevMatch[1].toLowerCase() as FleetState["breakdowns"][number]["severity"])
+          : "high";
+        const cleanDesc = sevMatch ? sevMatch[2] : desc;
+        const woById = row.work_order_id
+          ? workOrders.find((w) => w.id === String(row.work_order_id))?.workOrderNo
+          : undefined;
+        const woFromText = cleanDesc.match(/\b(WO-\d{4}-\d+)\b/i)?.[1];
+        return {
+          id: String(row.id),
+          incidentNo: String(row.id).slice(0, 8),
+          machineId: String(row.asset_id),
+          workOrderRef: woById ?? woFromText,
+          severity,
+          status: row.resolved_at ? ("resolved" as const) : ("open" as const),
+          description: cleanDesc,
+          reportedByRole: "manager",
+          reportedAt: String(row.reported_at),
+          mechanicNotifiedAt: String(row.mechanic_notified_at ?? row.reported_at),
+          resolvedAt: (row.resolved_at as string) ?? undefined,
+        };
+      }),
       notifications: (rows(notificationsRes) as Record<string, unknown>[]).map((row) => ({
         id: String(row.id),
         channel: "in_app" as const,
