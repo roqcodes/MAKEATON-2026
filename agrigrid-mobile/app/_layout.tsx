@@ -86,7 +86,6 @@ export default function RootLayout() {
             <Stack.Screen name="booking" />
             <Stack.Screen name="invoices" />
             <Stack.Screen name="fields" />
-            <Stack.Screen name="crops" />
             <Stack.Screen name="packages" />
             <Stack.Screen name="profile" />
           </Stack>
