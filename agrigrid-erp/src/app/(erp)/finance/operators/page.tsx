@@ -1,10 +1,10 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
-import { CheckCircle2, Wallet } from "lucide-react";
+import { CheckCircle2, Clock, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
+import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,14 @@ export default function OperatorCompensationPage() {
     new Set(state.timeEntries.filter((t) => t.status === "approved").map((t) => t.operatorName)),
   );
 
+  const pendingTotal = state.timeEntries
+    .filter((t) => t.status === "pending")
+    .reduce((sum, t) => sum + t.totalPaise, 0);
+  const approvedTotal = state.timeEntries
+    .filter((t) => t.status === "approved")
+    .reduce((sum, t) => sum + t.totalPaise, 0);
+  const paidTotal = state.payouts.reduce((sum, p) => sum + p.amountPaise, 0);
+
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
@@ -35,6 +43,12 @@ export default function OperatorCompensationPage() {
       />
 
       <div className="erp-page-body">
+        <StatStrip>
+          <Stat compact icon={Clock} tone="warning" label="Pending approval" value={formatPaise(pendingTotal)} />
+          <Stat compact icon={CheckCircle2} tone="info" label="Approved (unpaid)" value={formatPaise(approvedTotal)} />
+          <Stat compact icon={Wallet} tone="success" label="Paid out" value={formatPaise(paidTotal)} />
+        </StatStrip>
+
         {approvedOperators.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs">
             <span className="font-medium text-muted-foreground">Ready for payout:</span>
@@ -68,30 +82,39 @@ export default function OperatorCompensationPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.timeEntries.map((te) => (
-                    <TableRow key={te.id}>
-                      <TableCell className="font-medium">{te.operatorName}</TableCell>
-                      <TableCell className="font-mono text-xs">{te.workOrderRef}</TableCell>
-                      <TableCell className="tabular-nums text-right">{te.hoursHundredths / 100} h</TableCell>
-                      <TableCell className="tabular-nums text-right">{formatPaise(te.ratePaisePerHour)}</TableCell>
-                      <TableCell className="tabular-nums text-right font-semibold">{formatPaise(te.totalPaise)}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="capitalize">{te.status}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {te.status === "pending" ? (
-                          <Button size="sm" variant="outline" onClick={() => approveTimeEntry(te.id)}>
-                            <CheckCircle2 className="mr-1.5 size-3.5" />
-                            Approve
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-muted-foreground capitalize">{te.status}</span>
-                        )}
+                  {state.timeEntries.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                        No operator time entries yet. Entries are created automatically when assigned work orders are completed.
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    state.timeEntries.map((te) => (
+                      <TableRow key={te.id}>
+                        <TableCell className="font-medium">{te.operatorName}</TableCell>
+                        <TableCell className="font-mono text-xs">{te.workOrderRef}</TableCell>
+                        <TableCell className="tabular-nums text-right">{te.hoursHundredths / 100} h</TableCell>
+                        <TableCell className="tabular-nums text-right">{formatPaise(te.ratePaisePerHour)}</TableCell>
+                        <TableCell className="tabular-nums text-right font-semibold">{formatPaise(te.totalPaise)}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize">{te.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {te.status === "pending" ? (
+                            <Button size="sm" variant="outline" onClick={() => approveTimeEntry(te.id)}>
+                              <CheckCircle2 className="mr-1.5 size-3.5" />
+                              Approve
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground capitalize">{te.status}</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
-              </Table></ErpTable>
+              </Table>
+            </ErpTable>
           </TabsContent>
 
           <TabsContent value="payouts">
@@ -107,17 +130,26 @@ export default function OperatorCompensationPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.payouts.map((po) => (
-                    <TableRow key={po.id}>
-                      <TableCell className="font-mono text-xs font-semibold">{po.batchRef}</TableCell>
-                      <TableCell className="font-medium">{po.operatorName}</TableCell>
-                      <TableCell><Badge variant="outline" className="uppercase">{po.method}</Badge></TableCell>
-                      <TableCell className="tabular-nums text-right font-semibold text-success">{formatPaise(po.amountPaise)}</TableCell>
-                      <TableCell className="tabular-nums text-xs text-muted-foreground">{new Date(po.paidAt).toLocaleDateString("en-IN")}</TableCell>
+                  {state.payouts.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                        No payout batches generated yet. Approve time entries above to pay operators.
+                      </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    state.payouts.map((po) => (
+                      <TableRow key={po.id}>
+                        <TableCell className="font-mono text-xs font-semibold">{po.batchRef}</TableCell>
+                        <TableCell className="font-medium">{po.operatorName}</TableCell>
+                        <TableCell><Badge variant="outline" className="uppercase">{po.method}</Badge></TableCell>
+                        <TableCell className="tabular-nums text-right font-semibold text-success">{formatPaise(po.amountPaise)}</TableCell>
+                        <TableCell className="tabular-nums text-xs text-muted-foreground">{new Date(po.paidAt).toLocaleDateString("en-IN")}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
-              </Table></ErpTable>
+              </Table>
+            </ErpTable>
           </TabsContent>
         </Tabs>
       </div>

@@ -1,14 +1,31 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
-import { Banknote, Eye, FileCheck2, FileText, IndianRupee } from "lucide-react";
+import { Banknote, Eye, FileCheck2, FileText, IndianRupee, Plus, TrendingUp } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -19,6 +36,7 @@ import {
 } from "@/components/ui/table";
 import { ConsolidatedStatementView } from "@/features/finance/components/consolidated-statement-view";
 import { useFinance } from "@/features/finance/finance-store";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import {
   formatPaise,
   invoiceOutstandingPaise,
@@ -35,23 +53,78 @@ const invStyles: Record<InvoiceStatus, string> = {
   written_off: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
+const UNIT_LABELS = {
+  acre: "Per acre",
+  hour: "Per hour",
+  day: "Per day",
+  fixed: "Fixed",
+} as const;
+
 export default function InvoicesPage() {
-  const { state, issueInvoice } = useFinance();
+  const { state, issueInvoice, createInvoice } = useFinance();
+  const customers = useWorkspace().fleet.customers;
   const [selected, setSelected] = React.useState<Invoice | null>(null);
+  const [createOpen, setCreateOpen] = React.useState(false);
+
+  const [customerId, setCustomerId] = React.useState(customers[0]?.id ?? "");
+  const [description, setDescription] = React.useState("");
+  const [quantity, setQuantity] = React.useState("1");
+  const [unit, setUnit] = React.useState<"acre" | "hour" | "day" | "fixed">("acre");
+  const [unitPriceInr, setUnitPriceInr] = React.useState("1000");
+  const [season, setSeason] = React.useState("");
+  const [issueImmediately, setIssueImmediately] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!customerId && customers[0]) {
+      setCustomerId(customers[0].id);
+    }
+  }, [customerId, customers]);
 
   const totalBilled = state.invoices.reduce((sum, i) => sum + i.totalPaise, 0);
   const totalCollected = state.invoices.reduce((sum, i) => sum + i.paidPaise, 0);
   const totalOutstanding = state.invoices.reduce((sum, i) => sum + invoiceOutstandingPaise(i), 0);
+  const totalExpenses = state.expenses.reduce((sum, e) => sum + e.amountPaise, 0);
+  const netCashflow = totalCollected - totalExpenses;
+
+  const estimatedTotal = Math.max(0, (Number(quantity) || 0) * (Number(unitPriceInr) || 0));
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerId || !description.trim()) return;
+    const ok = await createInvoice({
+      customerId,
+      description: description.trim(),
+      quantity: Number(quantity) || 1,
+      unit,
+      unitPriceInr: Number(unitPriceInr) || 0,
+      season: season.trim() || undefined,
+      issueImmediately,
+    });
+    if (ok) {
+      setCreateOpen(false);
+      setDescription("");
+      setQuantity("1");
+      setUnitPriceInr("1000");
+      setSeason("");
+      setIssueImmediately(false);
+    }
+  };
 
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Invoices"
-        description="Farmer invoices and consolidated statements."
+        description="Farmer invoices, tool rental bills, and consolidated statements."
         crumbs={[
           { label: "Finance" },
           { label: "Invoices" },
         ]}
+        actions={
+          <Button onClick={() => setCreateOpen(true)} disabled={customers.length === 0}>
+            <Plus className="mr-1.5 size-4" />
+            New invoice
+          </Button>
+        }
       />
 
       <div className="erp-page-body">
@@ -59,6 +132,13 @@ export default function InvoicesPage() {
           <Stat compact icon={FileText} label="Total billed" value={formatPaise(totalBilled)} />
           <Stat compact icon={Banknote} tone="success" label="Collected" value={formatPaise(totalCollected)} />
           <Stat compact icon={IndianRupee} tone="warning" label="Outstanding" value={formatPaise(totalOutstanding)} />
+          <Stat
+            compact
+            icon={TrendingUp}
+            tone={netCashflow >= 0 ? "success" : "danger"}
+            label="Net cashflow"
+            value={formatPaise(netCashflow)}
+          />
         </StatStrip>
 
         <ErpTable>
@@ -76,55 +156,172 @@ export default function InvoicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.invoices.map((inv) => {
-                const bal = invoiceOutstandingPaise(inv);
-                return (
-                  <TableRow key={inv.id}>
-                    <TableCell className="font-mono text-xs font-semibold">
-                      <div>{inv.invoiceNo}</div>
-                      {inv.isConsolidated ? (
-                        <span className="text-[10px] font-sans text-info">Consolidated</span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-medium">{inv.customerName}</div>
-                      <div className="text-xs text-muted-foreground">{inv.villageName}</div>
-                    </TableCell>
-                    <TableCell className="text-xs">{inv.lines.length} line(s)</TableCell>
-                    <TableCell className="tabular-nums text-right font-semibold">
-                      {formatPaise(inv.totalPaise)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right text-success">
-                      {formatPaise(inv.paidPaise)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right font-medium text-destructive">
-                      {formatPaise(bal)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={`capitalize ${invStyles[inv.status]}`}>
-                        {inv.status.replace("_", " ")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <Button size="sm" variant="outline" onClick={() => setSelected(inv)}>
-                          <Eye className="mr-1 size-3.5" />
-                          View
-                        </Button>
-                        {inv.status === "draft" ? (
-                          <Button size="sm" onClick={() => issueInvoice(inv.id)}>
-                            <FileCheck2 className="mr-1 size-3.5" />
-                            Issue
-                          </Button>
+              {state.invoices.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                    No invoices yet. Invoices are generated automatically when work orders or tool rentals finish, or click{" "}
+                    <span className="font-medium text-foreground">New invoice</span>.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                state.invoices.map((inv) => {
+                  const bal = invoiceOutstandingPaise(inv);
+                  return (
+                    <TableRow key={inv.id}>
+                      <TableCell className="font-mono text-xs font-semibold">
+                        <div>{inv.invoiceNo}</div>
+                        {inv.isConsolidated ? (
+                          <span className="text-[10px] font-sans text-info">Consolidated</span>
                         ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium">{inv.customerName}</div>
+                        <div className="text-xs text-muted-foreground">{inv.villageName}</div>
+                      </TableCell>
+                      <TableCell className="text-xs">{inv.lines.length} line(s)</TableCell>
+                      <TableCell className="tabular-nums text-right font-semibold">
+                        {formatPaise(inv.totalPaise)}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-right text-success">
+                        {formatPaise(inv.paidPaise)}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-right font-medium text-destructive">
+                        {formatPaise(bal)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`capitalize ${invStyles[inv.status]}`}>
+                          {inv.status.replace("_", " ")}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1.5">
+                          <Button size="sm" variant="outline" onClick={() => setSelected(inv)}>
+                            <Eye className="mr-1 size-3.5" />
+                            View
+                          </Button>
+                          {inv.status === "draft" ? (
+                            <Button size="sm" onClick={() => issueInvoice(inv.id)}>
+                              <FileCheck2 className="mr-1 size-3.5" />
+                              Issue
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
             </TableBody>
-          </Table></ErpTable>
+          </Table>
+        </ErpTable>
       </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New Invoice</DialogTitle>
+            <DialogDescription>
+              Create a draft or issued invoice for a farmer (0% GST farm hire profile).
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreate} className="grid gap-4 py-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="inv-cust">Customer</Label>
+              <Select value={customerId} onValueChange={(v) => v && setCustomerId(v)}>
+                <SelectTrigger id="inv-cust" className="w-full min-w-0">
+                  <SelectValue placeholder="Select customer">
+                    {customers.find((c) => c.id === customerId)?.displayName ?? "Select customer"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.displayName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="inv-desc">Description</Label>
+              <Input
+                id="inv-desc"
+                placeholder="e.g. Tractor ploughing · North field"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-qty">Quantity</Label>
+                <Input
+                  id="inv-qty"
+                  type="number"
+                  min={0.1}
+                  step="0.1"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-unit">Unit</Label>
+                <Select value={unit} onValueChange={(v) => v && setUnit(v as typeof unit)}>
+                  <SelectTrigger id="inv-unit" className="w-full min-w-0">
+                    <SelectValue>{UNIT_LABELS[unit]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="acre">Per acre</SelectItem>
+                    <SelectItem value="hour">Per hour</SelectItem>
+                    <SelectItem value="day">Per day</SelectItem>
+                    <SelectItem value="fixed">Fixed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-rate">Rate (INR)</Label>
+                <Input
+                  id="inv-rate"
+                  type="number"
+                  min={1}
+                  value={unitPriceInr}
+                  onChange={(e) => setUnitPriceInr(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="inv-season">Season (optional)</Label>
+              <Input
+                id="inv-season"
+                placeholder="e.g. Kharif 2026"
+                value={season}
+                onChange={(e) => setSeason(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Checkbox
+                checked={issueImmediately}
+                onCheckedChange={(checked) => setIssueImmediately(Boolean(checked))}
+              />
+              <span>Issue immediately so payments can be recorded right away</span>
+            </label>
+            <div className="flex justify-between rounded-xl border bg-muted/40 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">Estimated total</span>
+              <span className="font-semibold tabular-nums">
+                {formatPaise(Math.round(estimatedTotal * 100))}
+              </span>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Create invoice</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConsolidatedStatementView
         open={!!selected}

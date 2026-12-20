@@ -8,7 +8,16 @@ import { getOrgContext } from "@/lib/services/org";
 import { uploadImageDataUrl } from "@/lib/server/storage-media";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { AddExpenseInput, DeferredPromiseInput, RecordPaymentInput, SettleDepositInput, UpsertRateCardInput } from "@/lib/validation/finance";
+import type {
+  AddExpenseInput,
+  CreateInvoiceInput,
+  CreateLoanInput,
+  CreateSubsidyInput,
+  DeferredPromiseInput,
+  RecordPaymentInput,
+  SettleDepositInput,
+  UpsertRateCardInput,
+} from "@/lib/validation/finance";
 import type {
   AdjustPartsStockInput,
   CheckoutToolInput,
@@ -818,23 +827,33 @@ export async function returnToolRecord(input: ReturnToolInput): Promise<Ok> {
   const { orgId, supabase } = await db();
   const { data: rental } = await supabase
     .from("tool_rentals")
-    .select("id, asset_id, deposit_inr")
+    .select("id, asset_id, customer_id, daily_rate_inr, deposit_inr, checked_out_at, due_back_at")
     .eq("id", input.toolRentalId)
     .maybeSingle();
-  const row = rental as { id: string; asset_id: string; deposit_inr: number } | null;
+  const row = rental as {
+    id: string;
+    asset_id: string;
+    customer_id: string;
+    daily_rate_inr: number;
+    deposit_inr: number;
+    checked_out_at: string | null;
+    due_back_at: string | null;
+  } | null;
   if (!row) return fail("Rental not found.");
   const deduction = input.manualDeductionInr;
+  const returnedAtIso = new Date().toISOString();
   const { error } = await supabase
     .from("tool_rentals")
-    .update({ status: "returned", returned_at: new Date().toISOString() })
+    .update({ status: "returned", returned_at: returnedAtIso })
     .eq("id", row.id);
   if (error) return fail(error.message);
   const { data: assetMeta } = await supabase
     .from("assets")
-    .select("qty_total")
+    .select("name, qty_total")
     .eq("id", row.asset_id)
     .maybeSingle();
-  const qtyTotal = Math.max(1, Number((assetMeta as { qty_total: number | null } | null)?.qty_total ?? 1));
+  const assetInfo = assetMeta as { name: string | null; qty_total: number | null } | null;
+  const qtyTotal = Math.max(1, Number(assetInfo?.qty_total ?? 1));
   const { count: remainingActive } = await supabase
     .from("tool_rentals")
     .select("id", { count: "exact", head: true })
@@ -856,6 +875,41 @@ export async function returnToolRecord(input: ReturnToolInput): Promise<Ok> {
     condition_notes: input.notes || input.conditionGrade,
     damage_deduction_inr: deduction,
   });
+  const startMs = row.checked_out_at ? new Date(row.checked_out_at).getTime() : Date.now();
+  const endMs = new Date(returnedAtIso).getTime();
+  const rentalDays = Math.max(1, Math.round(Math.max(0, endMs - startMs) / (24 * 60 * 60 * 1000)));
+  const dailyRate = Number(row.daily_rate_inr ?? 0);
+  if (dailyRate > 0) {
+    const rentalTotal = Math.round(rentalDays * dailyRate * 100) / 100;
+    const invoiceNo = `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+    const { data: createdInv } = await supabase
+      .from("invoices")
+      .insert({
+        organization_id: orgId,
+        invoice_no: invoiceNo,
+        customer_id: row.customer_id,
+        status: "draft",
+        subtotal_inr: rentalTotal,
+        tax_inr: 0,
+        total_inr: rentalTotal,
+        gst_zero_rated: true,
+      })
+      .select("id")
+      .single();
+    if (createdInv) {
+      await supabase.from("invoice_items").insert({
+        organization_id: orgId,
+        invoice_id: (createdInv as { id: string }).id,
+        asset_id: row.asset_id,
+        description: `${assetInfo?.name ?? "Tool"} rental (${rentalDays} day${rentalDays === 1 ? "" : "s"})`,
+        quantity: rentalDays,
+        unit: "day",
+        unit_price_inr: dailyRate,
+        line_total_inr: rentalTotal,
+        tax_rate_pct: 0,
+      });
+    }
+  }
   const refund = Math.max(0, Number(row.deposit_inr) - deduction);
   const { data: deposit } = await supabase.from("deposits").select("id").eq("tool_rental_id", row.id).maybeSingle();
   if (deposit) {
@@ -1136,11 +1190,102 @@ export async function upsertRateCardRecord(input: UpsertRateCardInput): Promise<
 
 export async function addExpenseRecord(input: AddExpenseInput): Promise<Ok> {
   const { orgId, supabase } = await db();
+  const noteParts = [input.notes?.trim() ?? ""];
+  if (input.category === "fuel" && input.liters && input.liters > 0) {
+    noteParts.unshift(`${input.liters} L`);
+  }
+  if (!input.assetId && input.machineName?.trim()) {
+    noteParts.push(input.machineName.trim());
+  }
   const { error } = await supabase.from("operational_expenses").insert({
     organization_id: orgId,
     category: input.category,
+    asset_id: optionalUuid(input.assetId),
     amount_inr: input.amountInr,
-    notes: input.notes,
+    notes: noteParts.filter(Boolean).join(" · "),
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function createManualInvoiceRecord(input: CreateInvoiceInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const total = Math.round(input.quantity * input.unitPriceInr * 100) / 100;
+  const invoiceNo = `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+  const now = new Date().toISOString();
+  const { data: invoice, error } = await supabase
+    .from("invoices")
+    .insert({
+      organization_id: orgId,
+      invoice_no: invoiceNo,
+      customer_id: input.customerId,
+      status: input.issueImmediately ? "issued" : "draft",
+      issued_at: input.issueImmediately ? now : null,
+      season: input.season?.trim() || null,
+      subtotal_inr: total,
+      tax_inr: 0,
+      total_inr: total,
+      gst_zero_rated: true,
+    })
+    .select("id")
+    .single();
+  if (error || !invoice) return fail(error?.message ?? "Could not create invoice.");
+  const { error: lineErr } = await supabase.from("invoice_items").insert({
+    organization_id: orgId,
+    invoice_id: (invoice as { id: string }).id,
+    description: input.description,
+    quantity: input.quantity,
+    unit: input.unit,
+    unit_price_inr: input.unitPriceInr,
+    line_total_inr: total,
+    tax_rate_pct: 0,
+  });
+  if (lineErr) return fail(lineErr.message);
+  return saved();
+}
+
+export async function createEquipmentLoanRecord(input: CreateLoanInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: loan, error } = await supabase
+    .from("equipment_loans")
+    .insert({
+      organization_id: orgId,
+      asset_id: input.assetId,
+      lender: input.lender,
+      principal_inr: input.principalInr,
+      emi_inr: input.emiInr,
+    })
+    .select("id")
+    .single();
+  if (error || !loan) return fail(error?.message ?? "Could not create equipment loan.");
+  const loanId = (loan as { id: string }).id;
+  const start = new Date(`${input.firstDueDate}T00:00:00`);
+  const installments = Array.from({ length: input.installmentCount }, (_, i) => {
+    const due = new Date(start);
+    due.setMonth(due.getMonth() + i);
+    return {
+      organization_id: orgId,
+      equipment_loan_id: loanId,
+      installment_no: i + 1,
+      due_date: due.toISOString().slice(0, 10),
+      amount_inr: input.emiInr,
+      status: "due",
+    };
+  });
+  const { error: instErr } = await supabase.from("loan_installments").insert(installments);
+  if (instErr) return fail(instErr.message);
+  return saved();
+}
+
+export async function createSubsidyClaimRecord(input: CreateSubsidyInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("subsidy_claims").insert({
+    organization_id: orgId,
+    asset_id: input.assetId,
+    scheme_name: input.schemeName,
+    claim_percent: input.claimPercent,
+    amount_inr: input.amountInr,
+    status: "draft",
   });
   if (error) return fail(error.message);
   return saved();

@@ -1,6 +1,5 @@
 "use client";
 
-
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
 import { Fuel, Plus, Receipt, Wrench } from "lucide-react";
@@ -12,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -35,13 +33,23 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useFinance } from "@/features/finance/finance-store";
+import { useWorkspace } from "@/features/workspace/workspace-context";
 import { formatPaise } from "@/lib/domain/finance";
+
+const CATEGORY_LABELS = {
+  fuel: "Fuel",
+  repair: "Repair",
+  spares: "Spares",
+  transport: "Transport",
+  other: "Other",
+} as const;
 
 export default function ExpensesPage() {
   const { state, addExpense } = useFinance();
+  const machines = useWorkspace().fleet.machines;
   const [open, setOpen] = React.useState(false);
   const [category, setCategory] = React.useState<"fuel" | "repair" | "spares" | "transport" | "other">("fuel");
-  const [machineName, setMachineName] = React.useState("Tractor T-01");
+  const [assetId, setAssetId] = React.useState("none");
   const [liters, setLiters] = React.useState("25");
   const [amountInr, setAmountInr] = React.useState("2375");
   const [notes, setNotes] = React.useState("");
@@ -49,18 +57,18 @@ export default function ExpensesPage() {
   const fuelTotal = state.expenses
     .filter((e) => e.category === "fuel")
     .reduce((sum, e) => sum + e.amountPaise, 0);
-  const totalLiters = state.expenses
-    .filter((e) => e.category === "fuel")
-    .reduce((sum, e) => sum + (e.liters ?? 0), 0);
   const nonFuelTotal = state.expenses
     .filter((e) => e.category !== "fuel")
     .reduce((sum, e) => sum + e.amountPaise, 0);
+
+  const selectedMachine = machines.find((m) => m.id === assetId);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await addExpense({
       category,
-      machineName,
+      assetId: assetId === "none" ? undefined : assetId,
+      machineName: selectedMachine?.name,
       amountInr: Number(amountInr) || 0,
       liters: category === "fuel" ? Number(liters) || 0 : undefined,
       notes,
@@ -75,7 +83,7 @@ export default function ExpensesPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Expenses & fuel"
-        description="Operational expenses plus diesel rollup from field fuel transactions by machine and work order."
+        description="Operational expenses plus diesel and maintenance rollups by machine and work order."
         crumbs={[{ label: "Finance" }, { label: "Expenses & fuel" }]}
         actions={
           <Button onClick={() => setOpen(true)}>
@@ -100,25 +108,32 @@ export default function ExpensesPage() {
                 <TableHead>Machine</TableHead>
                 <TableHead>WO / Ref</TableHead>
                 <TableHead>Notes</TableHead>
-                <TableHead className="text-right">Liters</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.expenses.map((exp) => (
-                <TableRow key={exp.id}>
-                  <TableCell>
-                    <Badge variant="outline" className="capitalize">{exp.category}</Badge>
+              {state.expenses.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                    No expenses logged yet. Maintenance costs, field fuel entries, and manual entries appear here.
                   </TableCell>
-                  <TableCell className="font-medium">{exp.machineName ?? "—"}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{exp.workOrderRef ?? "—"}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{exp.notes}</TableCell>
-                  <TableCell className="tabular-nums text-right text-xs">{exp.liters ? `${exp.liters} L` : "—"}</TableCell>
-                  <TableCell className="tabular-nums text-right font-semibold">{formatPaise(exp.amountPaise)}</TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                state.expenses.map((exp) => (
+                  <TableRow key={exp.id}>
+                    <TableCell>
+                      <Badge variant="outline" className="capitalize">{exp.category}</Badge>
+                    </TableCell>
+                    <TableCell className="font-medium">{exp.machineName ?? "—"}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">{exp.workOrderRef ?? "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{exp.notes}</TableCell>
+                    <TableCell className="tabular-nums text-right font-semibold">{formatPaise(exp.amountPaise)}</TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
-          </Table></ErpTable>
+          </Table>
+        </ErpTable>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -131,7 +146,9 @@ export default function ExpensesPage() {
               <div className="grid gap-1.5">
                 <Label htmlFor="exp-cat">Category</Label>
                 <Select value={category} onValueChange={(v) => v && setCategory(v as typeof category)}>
-                  <SelectTrigger id="exp-cat"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="exp-cat" className="w-full min-w-0">
+                    <SelectValue>{CATEGORY_LABELS[category]}</SelectValue>
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="fuel">Fuel</SelectItem>
                     <SelectItem value="repair">Repair</SelectItem>
@@ -142,8 +159,22 @@ export default function ExpensesPage() {
                 </Select>
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="exp-machine">Machine</Label>
-                <Input id="exp-machine" value={machineName} onChange={(e) => setMachineName(e.target.value)} />
+                <Label htmlFor="exp-machine">Machine (optional)</Label>
+                <Select value={assetId} onValueChange={(v) => v && setAssetId(v)}>
+                  <SelectTrigger id="exp-machine" className="w-full min-w-0">
+                    <SelectValue placeholder="General / none">
+                      {assetId === "none" ? "General / none" : (selectedMachine?.name ?? "General / none")}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">General / none</SelectItem>
+                    {machines.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

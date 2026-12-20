@@ -11,7 +11,10 @@ import {
   addExpenseRecord,
   advanceSubsidyRecord,
   approveTimeEntryRecord,
+  createEquipmentLoanRecord,
+  createManualInvoiceRecord,
   createOperatorPayoutRecord,
+  createSubsidyClaimRecord,
   issueInvoiceRecord,
   markTimeEntriesPaidRecord,
   recordDeferredPromiseRecord,
@@ -22,6 +25,9 @@ import {
 } from "@/lib/server/workspace-mutate";
 import type {
   AddExpenseInput,
+  CreateInvoiceInput,
+  CreateLoanInput,
+  CreateSubsidyInput,
   DeferredPromiseInput,
   RecordPaymentInput,
   SettleDepositInput,
@@ -31,6 +37,7 @@ import type {
 type FinanceContextValue = {
   state: FinanceState;
   syncFinanceState: (next: FinanceState) => void;
+  createInvoice: (input: CreateInvoiceInput) => Promise<boolean>;
   issueInvoice: (invoiceId: string, managerOverride?: boolean) => Promise<boolean>;
   recordPayment: (input: RecordPaymentInput) => Promise<boolean>;
   recordDeferredPromise: (input: DeferredPromiseInput) => Promise<boolean>;
@@ -40,7 +47,9 @@ type FinanceContextValue = {
   approveTimeEntry: (entryId: string) => Promise<boolean>;
   markTimeEntriesPaidBatch: (entryIds: string[]) => Promise<boolean>;
   createOperatorPayout: (operatorName: string) => Promise<boolean>;
+  createLoan: (input: CreateLoanInput) => Promise<boolean>;
   recordLoanPayment: (loanId: string, installmentId: string) => Promise<boolean>;
+  createSubsidy: (input: CreateSubsidyInput) => Promise<boolean>;
   advanceSubsidyStatus: (subsidyId: string) => Promise<boolean>;
 };
 
@@ -70,6 +79,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       syncFinanceState: setState,
+      createInvoice: (input) => persist(createManualInvoiceRecord(input), "Invoice created."),
       issueInvoice: (id, override) => persist(issueInvoiceRecord(id, override), "Invoice issued."),
       recordPayment: (input) => persist(recordPaymentRecord(input), "Payment recorded."),
       recordDeferredPromise: (input) => persist(recordDeferredPromiseRecord(input), "Harvest promise saved."),
@@ -79,8 +89,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       approveTimeEntry: (id) => persist(approveTimeEntryRecord(id), "Time entry approved."),
       markTimeEntriesPaidBatch: (ids) => persist(markTimeEntriesPaidRecord(ids), "Time entries marked paid."),
       createOperatorPayout: (name) => persist(createOperatorPayoutRecord(name), "Operator payout saved."),
+      createLoan: (input) => persist(createEquipmentLoanRecord(input), "Equipment loan created."),
       recordLoanPayment: (_loanId, installmentId) =>
         persist(recordLoanPaymentRecord(installmentId), "EMI marked paid."),
+      createSubsidy: (input) => persist(createSubsidyClaimRecord(input), "Subsidy claim created."),
       advanceSubsidyStatus: (id) => persist(advanceSubsidyRecord(id), "Subsidy status updated."),
     }),
     [state, persist],
