@@ -2,32 +2,22 @@ import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { shouldRequireAuth } from "@/constants/app-config";
 import { syncFarmerProfileFromErp } from "@/lib/api/farmer-profile";
-import { fetchOperatorIdentity, type OperatorIdentity } from "@/lib/api/operator-jobs";
 import { supabase } from "@/lib/supabase";
 
-export type MobileUserRole = "farmer" | "operator";
-
-type AuthResult = {
-  ok: boolean;
-  error?: string;
-  needsEmailConfirm?: boolean;
-  role?: MobileUserRole;
-};
+type AuthResult = { ok: boolean; error?: string; needsEmailConfirm?: boolean };
 
 type AuthState = {
   session: Session | null;
   user: User | null;
   authReady: boolean;
   authError: string | null;
-  role: MobileUserRole;
   customerId: string | null;
-  operatorProfile: OperatorIdentity | null;
   setSession: (session: Session | null) => void;
   initAuth: () => () => void;
   signInWithEmail: (email: string, password: string) => Promise<AuthResult>;
   signUpWithEmail: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
-  refreshProfileLink: () => Promise<MobileUserRole>;
+  refreshProfileLink: () => Promise<void>;
 };
 
 function normalizeEmail(email: string) {
@@ -39,9 +29,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   authReady: !shouldRequireAuth,
   authError: null,
-  role: "farmer",
   customerId: null,
-  operatorProfile: null,
 
   setSession: (session) => {
     set({
@@ -57,12 +45,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return () => {};
     }
 
-    void supabase.auth.getSession().then(async ({ data }) => {
+    void supabase.auth.getSession().then(({ data }) => {
       get().setSession(data.session ?? null);
-      if (data.session) {
-        await get().refreshProfileLink();
-      }
       set({ authReady: true });
+      if (data.session) {
+        void get().refreshProfileLink();
+      }
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -70,7 +58,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (session) {
         void get().refreshProfileLink();
       } else {
-        set({ role: "farmer", customerId: null, operatorProfile: null });
+        set({ customerId: null });
       }
     });
 
@@ -88,8 +76,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ authError: error.message });
       return { ok: false, error: error.message };
     }
-    const role = await get().refreshProfileLink();
-    return { ok: true, role };
+    await get().refreshProfileLink();
+    return { ok: true };
   },
 
   signUpWithEmail: async (email, password) => {
@@ -106,50 +94,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!data.session) {
       return { ok: true, needsEmailConfirm: true };
     }
-    const role = await get().refreshProfileLink();
-    return { ok: true, role };
+    await get().refreshProfileLink();
+    return { ok: true };
   },
 
   signOut: async () => {
     if (supabase) await supabase.auth.signOut();
-    set({
-      session: null,
-      user: null,
-      role: "farmer",
-      customerId: null,
-      operatorProfile: null,
-      authError: null,
-    });
+    set({ session: null, user: null, customerId: null, authError: null });
   },
 
   refreshProfileLink: async () => {
-    if (!supabase) return "farmer";
+    if (!supabase) return;
     try {
-      // Check staff operator membership FIRST so operators never get created as fake farmer rows.
-      const op = await fetchOperatorIdentity();
-      if (op) {
-        set({
-          role: "operator",
-          operatorProfile: op,
-          customerId: null,
-          authError: null,
-        });
-        return "operator";
-      }
-
       const linked = await syncFarmerProfileFromErp();
-      set({
-        role: "farmer",
-        operatorProfile: null,
-        customerId: linked.customerId,
-        authError: linked.error ?? null,
-      });
-      return "farmer";
+      set({ customerId: linked.customerId, authError: linked.error ?? null });
     } catch (e) {
       set({
         authError: e instanceof Error ? e.message : "Profile sync failed",
       });
-      return get().role;
     }
   },
 }));

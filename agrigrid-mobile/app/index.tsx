@@ -12,7 +12,6 @@ export default function EntryRedirect() {
   const hasHydrated = useAppStore((s) => s._hasHydrated);
   const authReady = useAuthStore((s) => s.authReady);
   const session = useAuthStore((s) => s.session);
-  const role = useAuthStore((s) => s.role);
 
   useEffect(() => {
     const unsub = useAppStore.persist.onFinishHydration(() => {
@@ -38,10 +37,6 @@ export default function EntryRedirect() {
 
   if (shouldRequireAuth && !session) {
     return <Redirect href="/(auth)/phone" />;
-  }
-
-  if (role === "operator") {
-    return <Redirect href="/(operator)/index" />;
   }
 
   if (!onboardingCompleted) {

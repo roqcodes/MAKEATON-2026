@@ -35,11 +35,7 @@ export default function AuthEmailScreen() {
   const [confirmNote, setConfirmNote] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
 
-  const goAfterAuth = (signedInRole?: "farmer" | "operator") => {
-    if (signedInRole === "operator") {
-      router.replace("/(operator)/index");
-      return;
-    }
+  const goAfterAuth = () => {
     if (!onboardingCompleted) {
       router.replace("/(onboarding)/profile");
       return;
@@ -71,7 +67,7 @@ export default function AuthEmailScreen() {
       setMode("signin");
       return;
     }
-    goAfterAuth(result.role);
+    goAfterAuth();
   };
 
   return (
