@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, Award, CalendarOff, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, Award, CalendarOff, Trash2, UserPlus, Users } from "lucide-react";
 import * as React from "react";
 
 import { EmployeeAvatar } from "@/features/hr/components/employee-avatar";
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -80,8 +81,11 @@ export function PeopleDirectory() {
     router.replace(q ? `/admin/people?${q}` : "/admin/people", { scroll: false });
   };
 
-  const { state: hr } = useHr();
+  const { state: hr, removeEmployee } = useHr();
   const { state: orch, addOperatorLeave } = useOrchestration();
+
+  const [removeTarget, setRemoveTarget] = React.useState<EmployeeRecord | null>(null);
+  const [removing, setRemoving] = React.useState(false);
 
   const [leaveTarget, setLeaveTarget] = React.useState<OperatorRecord | null>(null);
   const [leaveStart, setLeaveStart] = React.useState("2026-12-22T00:00");
@@ -156,11 +160,46 @@ export function PeopleDirectory() {
                 onMarkLeave={setLeaveTarget}
               />
             ) : (
-              <StaffTable employees={filtered} />
+              <StaffTable
+                employees={filtered}
+                canRemove={canOnboard}
+                onRemove={setRemoveTarget}
+              />
             )}
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog open={!!removeTarget} onOpenChange={(open) => !open && !removing && setRemoveTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove staff member?</DialogTitle>
+            <DialogDescription>
+              This removes <strong>{removeTarget?.fullName}</strong> ({removeTarget?.role}) from the
+              organization, deactivates any linked operator roster entry, and revokes their login access.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={removing} onClick={() => setRemoveTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={removing}
+              onClick={async () => {
+                if (!removeTarget) return;
+                setRemoving(true);
+                const ok = await removeEmployee(removeTarget.id);
+                setRemoving(false);
+                if (ok) setRemoveTarget(null);
+              }}
+            >
+              {removing ? "Removing…" : "Remove"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!leaveTarget} onOpenChange={(open) => !open && setLeaveTarget(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -208,7 +247,15 @@ export function PeopleDirectory() {
   );
 }
 
-function StaffTable({ employees }: { employees: EmployeeRecord[] }) {
+function StaffTable({
+  employees,
+  canRemove,
+  onRemove,
+}: {
+  employees: EmployeeRecord[];
+  canRemove: boolean;
+  onRemove: (employee: EmployeeRecord) => void;
+}) {
   if (employees.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border bg-canvas px-4 py-10 text-center text-sm text-muted-foreground">
@@ -228,6 +275,7 @@ function StaffTable({ employees }: { employees: EmployeeRecord[] }) {
             <TableHead>Role</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Base salary</TableHead>
+            {canRemove ? <TableHead className="w-16 text-right">Action</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -270,6 +318,20 @@ function StaffTable({ employees }: { employees: EmployeeRecord[] }) {
                   </Badge>
                 </TableCell>
                 <TableCell className="tabular-nums text-right font-medium">{formatPaise(e.baseSalaryPaise)}</TableCell>
+                {canRemove ? (
+                  <TableCell className="text-right">
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      title={`Remove ${e.fullName}`}
+                      aria-label={`Remove ${e.fullName}`}
+                      onClick={() => onRemove(e)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </TableCell>
+                ) : null}
               </TableRow>
             );
           })}

@@ -2087,6 +2087,68 @@ export async function updateChecklistRecord(employeeId: string, checklist: Recor
   return saved();
 }
 
+export async function removeEmployeeRecord(employeeId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const admin = createAdminClient() ?? supabase;
+  const { data: empRow, error: empErr } = await admin
+    .from("employees")
+    .select("id, organization_member_id, operator_id")
+    .eq("id", employeeId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (empErr || !empRow) return fail(empErr?.message ?? "Staff member not found.");
+  const emp = empRow as {
+    id: string;
+    organization_member_id: string | null;
+    operator_id: string | null;
+  };
+
+  let authUserId: string | null = null;
+  if (emp.organization_member_id) {
+    const { data: memberRow } = await admin
+      .from("organization_members")
+      .select("user_id")
+      .eq("id", emp.organization_member_id)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    authUserId = (memberRow as { user_id?: string } | null)?.user_id ?? null;
+  }
+
+  // Delete dependent employee row first
+  const { error: delEmpErr } = await admin
+    .from("employees")
+    .delete()
+    .eq("id", employeeId)
+    .eq("organization_id", orgId);
+  if (delEmpErr) return fail(delEmpErr.message);
+
+  // Deactivate linked operator roster entry if present
+  if (emp.operator_id) {
+    await admin
+      .from("operators")
+      .update({ is_active: false })
+      .eq("id", emp.operator_id)
+      .eq("organization_id", orgId);
+  }
+
+  // Remove organization membership & login account if linked
+  if (emp.organization_member_id) {
+    await admin
+      .from("organization_members")
+      .delete()
+      .eq("id", emp.organization_member_id)
+      .eq("organization_id", orgId);
+  }
+  if (authUserId) {
+    const serviceAdmin = createAdminClient();
+    if (serviceAdmin) {
+      await serviceAdmin.auth.admin.deleteUser(authUserId);
+    }
+  }
+
+  return saved();
+}
+
 export async function addAdjustmentRecord(input: { employeeId: string; year: number; month: number; kind: "bonus" | "deduction"; label: string; amountInr: number }): Promise<Ok> {
   const { orgId, supabase } = await db();
   const { error } = await supabase.from("payroll_adjustments").insert({
