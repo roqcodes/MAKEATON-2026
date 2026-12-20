@@ -10,6 +10,7 @@ import type { ServiceResult } from "@/lib/services/interfaces";
 import {
   completeWorkOrderRecord,
   confirmFarmerRecord,
+  deleteFuelRecord,
   markFollowUpRecord,
   pauseWorkOrderRecord,
   recordFuelRecord,
@@ -33,8 +34,9 @@ type OperationsContextValue = {
   recordJobMeasurement: (input: JobMeasurementInput) => Promise<boolean>;
   resolveDispute: (workOrderId: string, agreedAcres: number) => Promise<boolean>;
   recordFuel: (input: FuelEntryInput) => Promise<boolean>;
+  deleteFuel: (fuelEntryId: string) => Promise<boolean>;
   recordFarmerConfirmation: (input: FarmerConfirmationInput) => Promise<boolean>;
-  completeWorkOrder: (workOrderId: string) => Promise<boolean>;
+  completeWorkOrder: (workOrderId: string, operatorHours?: number) => Promise<boolean>;
   markFollowUpBooked: (followUpId: string) => Promise<boolean>;
 };
 
@@ -69,8 +71,10 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       recordJobMeasurement: (input) => persist(recordMeasurementRecord(input), "Acreage saved."),
       resolveDispute: (id, acres) => persist(resolveDisputeRecord(id, acres), "Dispute resolved."),
       recordFuel: (input) => persist(recordFuelRecord(input), "Fuel saved."),
+      deleteFuel: (id) => persist(deleteFuelRecord(id), "Fuel log deleted."),
       recordFarmerConfirmation: (input) => persist(confirmFarmerRecord(input), "Farmer confirmation saved."),
-      completeWorkOrder: (id) => persist(completeWorkOrderRecord(id), "Job completed and draft invoice created."),
+      completeWorkOrder: (id, operatorHours) =>
+        persist(completeWorkOrderRecord(id, operatorHours), "Job completed and draft invoice created."),
       markFollowUpBooked: (id) => persist(markFollowUpRecord(id), "Follow-up marked booked."),
     }),
     [state, persist],

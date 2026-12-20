@@ -1,12 +1,23 @@
 "use client";
 
+import * as React from "react";
 import { ErpTable } from "@/components/erp/erp-table";
-import { CheckCircle2, Clock, Wallet } from "lucide-react";
+import { CheckCircle2, Clock, Pencil, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -17,10 +28,18 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFinance } from "@/features/finance/finance-store";
-import { formatPaise } from "@/lib/domain/finance";
+import { formatPaise, type OperatorTimeEntry } from "@/lib/domain/finance";
 
 export default function OperatorCompensationPage() {
-  const { state, approveTimeEntry, createOperatorPayout } = useFinance();
+  const { state, approveTimeEntry, updateTimeEntryHours, createOperatorPayout } = useFinance();
+  const [editingEntry, setEditingEntry] = React.useState<OperatorTimeEntry | null>(null);
+  const [editHoursVal, setEditHoursVal] = React.useState("");
+  const [savingHours, setSavingHours] = React.useState(false);
+
+  const openEditHours = (entry: OperatorTimeEntry) => {
+    setEditingEntry(entry);
+    setEditHoursVal(String(entry.hoursHundredths / 100));
+  };
 
   const approvedOperators = Array.from(
     new Set(state.timeEntries.filter((t) => t.status === "approved").map((t) => t.operatorName)),
@@ -34,11 +53,15 @@ export default function OperatorCompensationPage() {
     .reduce((sum, t) => sum + t.totalPaise, 0);
   const paidTotal = state.payouts.reduce((sum, p) => sum + p.amountPaise, 0);
 
+  const previewTotalPaise = editingEntry
+    ? Math.round(Math.max(Number(editHoursVal) || 0, 0) * editingEntry.ratePaisePerHour)
+    : 0;
+
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Operator compensation"
-        description="Approve operator time entries from completed work orders and generate payout batches."
+        description="Review or adjust operator working hours from completed work orders, approve entries, and generate payout batches."
         crumbs={[{ label: "Finance" }, { label: "Operator compensation" }]}
       />
 
@@ -101,10 +124,16 @@ export default function OperatorCompensationPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           {te.status === "pending" ? (
-                            <Button size="sm" variant="outline" onClick={() => approveTimeEntry(te.id)}>
-                              <CheckCircle2 className="mr-1.5 size-3.5" />
-                              Approve
-                            </Button>
+                            <div className="flex justify-end gap-1.5">
+                              <Button size="sm" variant="outline" onClick={() => openEditHours(te)}>
+                                <Pencil className="mr-1.5 size-3.5" />
+                                Edit
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => approveTimeEntry(te.id)}>
+                                <CheckCircle2 className="mr-1.5 size-3.5" />
+                                Approve
+                              </Button>
+                            </div>
                           ) : (
                             <span className="text-xs text-muted-foreground capitalize">{te.status}</span>
                           )}
@@ -153,6 +182,71 @@ export default function OperatorCompensationPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <Dialog
+        open={!!editingEntry}
+        onOpenChange={(open) => !open && !savingHours && setEditingEntry(null)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Edit operator hours</DialogTitle>
+            <DialogDescription>
+              {editingEntry
+                ? `${editingEntry.operatorName} · ${editingEntry.workOrderRef} (${formatPaise(editingEntry.ratePaisePerHour)}/hr)`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4 py-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingEntry) return;
+              const hours = Number(editHoursVal);
+              if (!Number.isFinite(hours) || hours < 0) return;
+              setSavingHours(true);
+              const ok = await updateTimeEntryHours(editingEntry.id, hours);
+              setSavingHours(false);
+              if (ok) setEditingEntry(null);
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-op-hours">Working hours</Label>
+              <Input
+                id="edit-op-hours"
+                type="number"
+                min="0"
+                step="0.25"
+                value={editHoursVal}
+                onChange={(e) => setEditHoursVal(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Updated total: <strong className="tabular-nums text-foreground">{formatPaise(previewTotalPaise)}</strong>
+              </p>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingHours}
+                onClick={() => setEditingEntry(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  savingHours ||
+                  editHoursVal.trim() === "" ||
+                  Number(editHoursVal) < 0 ||
+                  Number.isNaN(Number(editHoursVal))
+                }
+              >
+                {savingHours ? "Saving…" : "Save hours"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
