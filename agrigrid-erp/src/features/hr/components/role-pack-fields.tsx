@@ -117,41 +117,6 @@ export function RolePackFields({ role, value, onChange }: RolePackFieldsProps) {
     );
   }
 
-  if (role === "dispatcher" && value.kind === "dispatcher") {
-    return (
-      <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="Languages" htmlFor="langs" hint="Comma-separated">
-          <Input
-            id="langs"
-            className={erpControlClass}
-            value={value.languages.join(", ")}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                languages: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-              })
-            }
-          />
-        </FormField>
-        <FormField label="Shift" htmlFor="shift">
-          <Select
-            value={value.shift}
-            onValueChange={(v) => v && onChange({ ...value, shift: v as typeof value.shift })}
-          >
-            <SelectTrigger id="shift" className={erpControlClass}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Day</SelectItem>
-              <SelectItem value="night">Night</SelectItem>
-              <SelectItem value="flex">Flex</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-      </div>
-    );
-  }
-
   if (value.kind === "office") {
     return (
       <FormField label="Designation" htmlFor="designation" required>

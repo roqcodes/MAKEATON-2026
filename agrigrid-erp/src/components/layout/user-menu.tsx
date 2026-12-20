@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -55,14 +56,16 @@ export function UserMenu() {
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel>
-          <div className="flex flex-col gap-0.5">
-            <span className="truncate">{session?.displayName ?? email ?? "Signed in"}</span>
-            <span className="text-xs font-normal capitalize text-muted-foreground">
-              {session?.role ?? "Organization user"}
-            </span>
-          </div>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <div className="flex flex-col gap-0.5">
+              <span className="truncate">{session?.displayName ?? email ?? "Signed in"}</span>
+              <span className="text-xs font-normal capitalize text-muted-foreground">
+                {session?.role ?? "Organization user"}
+              </span>
+            </div>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {session && usesOperatorApp(session.role) ? (
           <DropdownMenuItem render={<Link href="/ops/me" />}>My profile</DropdownMenuItem>

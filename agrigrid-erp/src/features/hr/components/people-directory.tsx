@@ -38,10 +38,9 @@ import { formatInr } from "@/lib/domain/fleet";
 import type { OperatorRecord } from "@/lib/domain/orchestration";
 import { useStaffSession } from "@/features/session/session-context";
 
-type PeopleTab = "all" | "operators" | "dispatchers" | "mechanics" | "office";
+type PeopleTab = "all" | "operators" | "mechanics" | "office";
 
 const TAB_ROLES: Record<Exclude<PeopleTab, "all" | "operators">, OrgRole[]> = {
-  dispatchers: ["dispatcher"],
   mechanics: ["mechanic"],
   office: ["owner", "manager", "accounts", "viewer"],
 };
@@ -62,7 +61,6 @@ export function PeopleDirectory() {
   const tabParam = searchParams.get("tab");
   const initialTab: PeopleTab =
     tabParam === "operators" ||
-    tabParam === "dispatchers" ||
     tabParam === "mechanics" ||
     tabParam === "office" ||
     tabParam === "all"
@@ -131,7 +129,6 @@ export function PeopleDirectory() {
           <TabsList className="w-full max-w-full justify-start">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="operators">Operators</TabsTrigger>
-            <TabsTrigger value="dispatchers">Dispatch</TabsTrigger>
             <TabsTrigger value="mechanics">Mechanics</TabsTrigger>
             <TabsTrigger value="office">Office</TabsTrigger>
           </TabsList>

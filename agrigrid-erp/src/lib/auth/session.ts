@@ -17,7 +17,6 @@ export type StaffSession = {
 const ROLES: OrgRole[] = [
   "owner",
   "manager",
-  "dispatcher",
   "mechanic",
   "operator",
   "accounts",

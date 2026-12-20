@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getStaffSession } from "@/lib/auth/session";
 import { buildHindiBookingConfirmation } from "@/lib/domain/messages/hi";
 import type { ServiceResult } from "@/lib/services/interfaces";
 import { getOrgContext } from "@/lib/services/org";
@@ -41,25 +40,6 @@ async function db() {
   const org = await getOrgContext();
   const supabase = await createClient();
   return { orgId: org.organizationId, supabase };
-}
-
-async function denyUnassignedOperator(workOrderId: string): Promise<Ok | null> {
-  const session = await getStaffSession();
-  if (!session) return fail("Sign in required.");
-  if (session.role !== "operator") return null;
-  if (!session.operatorId) return fail("This login is not linked to an operator profile.");
-  const { orgId, supabase } = await db();
-  const { data } = await supabase
-    .from("work_orders")
-    .select("assigned_operator_id")
-    .eq("id", workOrderId)
-    .eq("organization_id", orgId)
-    .maybeSingle();
-  const assigned = (data as { assigned_operator_id?: string | null } | null)?.assigned_operator_id;
-  if (!assigned || assigned !== session.operatorId) {
-    return fail("This job is not assigned to you.");
-  }
-  return null;
 }
 
 function fail(message: string): Ok {
@@ -392,13 +372,10 @@ export async function addOperatorRecord(input: CreateOperatorInput): Promise<Ok>
 }
 
 export async function addOperatorLeaveRecord(input: OperatorLeaveInput): Promise<Ok> {
-  const session = await getStaffSession();
-  const operatorId = session?.role === "operator" ? session.operatorId : input.operatorId;
-  if (!operatorId) return fail("Operator profile is missing.");
   const { orgId, supabase } = await db();
   const { error } = await supabase.from("operator_availability").insert({
     organization_id: orgId,
-    operator_id: operatorId,
+    operator_id: input.operatorId,
     unavailable_range: `[${input.startsAt},${input.endsAt})`,
     reason: input.reason,
   });
@@ -431,8 +408,6 @@ async function workOrderAsset(workOrderId: string, orgId: string) {
 }
 
 export async function startWorkOrderRecord(workOrderId: string, meterStart?: number): Promise<Ok> {
-  const blocked = await denyUnassignedOperator(workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const current = await workOrderAsset(workOrderId, orgId);
   if (!current) return fail("Work order not found.");
@@ -479,8 +454,6 @@ export async function startWorkOrderRecord(workOrderId: string, meterStart?: num
 }
 
 export async function pauseWorkOrderRecord(workOrderId: string, reason: string): Promise<Ok> {
-  const blocked = await denyUnassignedOperator(workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const { error } = await supabase.from("work_orders").update({ status: "paused" }).eq("id", workOrderId).eq("organization_id", orgId);
   if (error) return fail(error.message);
@@ -494,8 +467,6 @@ export async function pauseWorkOrderRecord(workOrderId: string, reason: string):
 }
 
 export async function recordMeterRecord(input: MeterReadingInput): Promise<Ok> {
-  const blocked = await denyUnassignedOperator(input.workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const current = await workOrderAsset(input.workOrderId, orgId);
   if (!current?.assetId) return fail("Assign a machine before recording the meter.");
@@ -538,8 +509,6 @@ export async function recordMeterRecord(input: MeterReadingInput): Promise<Ok> {
 }
 
 export async function recordMeasurementRecord(input: JobMeasurementInput): Promise<Ok> {
-  const blocked = await denyUnassignedOperator(input.workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const { error } = await supabase.from("field_measurements").insert({
     organization_id: orgId,
@@ -558,8 +527,6 @@ export async function recordMeasurementRecord(input: JobMeasurementInput): Promi
 }
 
 export async function resolveDisputeRecord(workOrderId: string, agreedAcres: number): Promise<Ok> {
-  const session = await getStaffSession();
-  if (session?.role === "operator") return fail("Ask dispatch to resolve acreage disputes.");
   const { orgId, supabase } = await db();
   const { error } = await supabase
     .from("field_measurements")
@@ -572,8 +539,6 @@ export async function resolveDisputeRecord(workOrderId: string, agreedAcres: num
 }
 
 export async function recordFuelRecord(input: FuelEntryInput): Promise<Ok> {
-  const blocked = await denyUnassignedOperator(input.workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const current = await workOrderAsset(input.workOrderId, orgId);
   if (!current?.assetId) return fail("Assign a machine before logging fuel.");
@@ -652,8 +617,6 @@ export async function deleteFuelRecord(fuelEntryId: string): Promise<Ok> {
 }
 
 export async function confirmFarmerRecord(input: FarmerConfirmationInput): Promise<Ok> {
-  const blocked = await denyUnassignedOperator(input.workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const { data: wo } = await supabase.from("work_orders").select("booking_id").eq("id", input.workOrderId).maybeSingle();
   const bookingId = (wo as { booking_id: string } | null)?.booking_id;
@@ -676,8 +639,6 @@ export async function completeWorkOrderRecord(workOrderId: string, operatorHours
   if (operatorHours != null && (!Number.isFinite(operatorHours) || operatorHours < 0)) {
     return fail("Operator hours must be 0 or greater.");
   }
-  const blocked = await denyUnassignedOperator(workOrderId);
-  if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const { data: wo, error } = await supabase
     .from("work_orders")
@@ -741,9 +702,9 @@ export async function completeWorkOrderRecord(workOrderId: string, operatorHours
     pricing_unit: string;
     season: string;
     service_catalog_items:
-      | { name: string; default_rate_inr?: number | null }
-      | { name: string; default_rate_inr?: number | null }[]
-      | null;
+    | { name: string; default_rate_inr?: number | null }
+    | { name: string; default_rate_inr?: number | null }[]
+    | null;
   } | null;
   if (booking) {
     const service = Array.isArray(booking.service_catalog_items)

@@ -40,8 +40,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { siteConfig } from "@/config/site";
+import { useStaffSession } from "@/features/session/session-context";
 import type { OverviewDashboard } from "@/lib/services/overview";
 import { cn } from "@/lib/utils";
+import {
+  AccountsDashboard,
+  MechanicDashboard,
+} from "./role-dashboards";
 
 const ALERT_ICON = {
   warning: Wrench,
@@ -91,8 +96,8 @@ export function OverviewDashboardView({
   orgName: string;
   data: OverviewDashboard;
 }) {
-  const { metrics, receivablesByVillage, scheduleQueue, utilizationByMachine, operationalAlerts } =
-    data;
+  const session = useStaffSession();
+  const role = session?.role;
 
   const now = new Intl.DateTimeFormat("en-IN", {
     weekday: "short",
@@ -100,6 +105,16 @@ export function OverviewDashboardView({
     month: "short",
     timeZone: siteConfig.defaultOrg.timezone,
   }).format(new Date());
+
+  if (role === "mechanic") {
+    return <MechanicDashboard orgName={orgName} dateLabel={now} />;
+  }
+  if (role === "accounts") {
+    return <AccountsDashboard orgName={orgName} dateLabel={now} />;
+  }
+
+  const { metrics, receivablesByVillage, scheduleQueue, utilizationByMachine, operationalAlerts } =
+    data;
 
   const operatorLabel =
     metrics.operatorsCapacity > 0

@@ -3,7 +3,6 @@ import type { NextRequest } from "next/server";
 export type OrgRole =
   | "owner"
   | "manager"
-  | "dispatcher"
   | "mechanic"
   | "operator"
   | "accounts"

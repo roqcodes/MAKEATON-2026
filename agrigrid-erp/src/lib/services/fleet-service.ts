@@ -335,7 +335,7 @@ export function returnTool(
 
 /**
  * Overdue sweep job: marks any unreturned rental with dueBackAt < now as overdue
- * and emits a dispatcher notification for newly overdue rentals.
+ * and emits a manager notification for newly overdue rentals.
  */
 export function runOverdueCheck(
   state: FleetState,
@@ -351,7 +351,7 @@ export function runOverdueCheck(
       newNotifications.unshift({
         id: makeId("notif"),
         channel: "in_app",
-        targetRole: "dispatcher",
+        targetRole: "manager",
         title: `Overdue Tool Rental: ${r.rentalNo}`,
         body: `${tool?.name ?? "Tool"} passed due date. Deposit ₹${r.depositInr} remains held.`,
         createdAt: now.toISOString(),

@@ -142,7 +142,7 @@ export type BreakdownIncident = {
 export type FleetNotification = {
   id: string;
   channel: "in_app" | "sms" | "whatsapp";
-  targetRole: "mechanic" | "dispatcher" | "manager";
+  targetRole: "mechanic" | "manager";
   title: string;
   body: string;
   createdAt: string;

@@ -4,21 +4,20 @@ import { erpNavigation, type NavGroup } from "@/config/navigation";
 export const ALL_ERP_ROLES: OrgRole[] = [
   "owner",
   "manager",
-  "dispatcher",
   "mechanic",
   "accounts",
   "viewer",
 ];
 
 const OFFICE: OrgRole[] = ["owner", "manager"];
-const DISPATCH: OrgRole[] = ["owner", "manager", "dispatcher"];
+const DISPATCH: OrgRole[] = ["owner", "manager"];
 const FINANCE: OrgRole[] = ["owner", "manager", "accounts"];
-const FLEET: OrgRole[] = ["owner", "manager", "dispatcher", "mechanic"];
-const DEMAND: OrgRole[] = ["owner", "manager", "dispatcher", "accounts", "viewer"];
-const BOOKINGS: OrgRole[] = ["owner", "manager", "dispatcher", "viewer"];
-const OPS_PREVIEW: OrgRole[] = ["operator", "owner", "manager", "dispatcher"];
+const FLEET: OrgRole[] = ["owner", "manager", "mechanic"];
+const DEMAND: OrgRole[] = ["owner", "manager", "accounts", "viewer"];
+const BOOKINGS: OrgRole[] = ["owner", "manager", "viewer"];
+const OPS_PREVIEW: OrgRole[] = ["operator", "owner", "manager"];
 
-const PEOPLE_READ: OrgRole[] = ["owner", "manager", "dispatcher", "accounts"];
+const PEOPLE_READ: OrgRole[] = ["owner", "manager", "accounts"];
 
 const PATH_RULES: { prefix: string; roles: OrgRole[] }[] = [
   { prefix: "/ops", roles: OPS_PREVIEW },
@@ -45,10 +44,9 @@ const PATH_RULES: { prefix: string; roles: OrgRole[] }[] = [
 export const ROLE_HOME: Record<OrgRole, string> = {
   owner: "/overview",
   manager: "/overview",
-  dispatcher: "/schedule",
-  mechanic: "/fleet/maintenance",
+  mechanic: "/overview",
   operator: "/ops",
-  accounts: "/finance/invoices",
+  accounts: "/overview",
   viewer: "/overview",
 };
 

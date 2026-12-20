@@ -28,12 +28,6 @@ export type MechanicRoleDetails = {
   yearsExperience: number;
 };
 
-export type DispatcherRoleDetails = {
-  kind: "dispatcher";
-  languages: string[];
-  shift: "day" | "night" | "flex";
-};
-
 export type OfficeRoleDetails = {
   kind: "office";
   designation: string;
@@ -42,7 +36,6 @@ export type OfficeRoleDetails = {
 export type RoleDetails =
   | OperatorRoleDetails
   | MechanicRoleDetails
-  | DispatcherRoleDetails
   | OfficeRoleDetails;
 
 export type PayComponentKind = "allowance" | "deduction";
@@ -161,9 +154,6 @@ export function defaultRoleDetails(role: OrgRole): RoleDetails {
       specialisation: "engine",
       yearsExperience: 0,
     };
-  }
-  if (role === "dispatcher") {
-    return { kind: "dispatcher", languages: ["hi"], shift: "day" };
   }
   return { kind: "office", designation: role };
 }

@@ -157,77 +157,77 @@ export default function ToolRentalsPage() {
                   </TableRow>
                 ) : (
                   rentalsTable.pageItems.map((r) => {
-                const dep = getDeposit(r.id);
-                return (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-mono text-xs font-medium">{r.rentalNo}</TableCell>
-                    <TableCell>{getCustomerName(r.customerId)}</TableCell>
-                    <TableCell>{getToolName(r.toolId)}</TableCell>
-                    <TableCell className="tabular-nums text-xs">
-                      {new Date(r.dueBackAt).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-right font-medium">
-                      {formatInr(r.depositInr)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col gap-0.5 text-xs">
-                        <span className="capitalize">{(dep?.status ?? "held").replace("_", " ")}</span>
-                        {dep && dep.deductedInr > 0 ? (
-                          <span className="text-destructive">
-                            Deduct: {formatInr(dep.deductedInr)}
-                            {dep.customerBalanceDueInr > 0
-                              ? ` (due ${formatInr(dep.customerBalanceDueInr)})`
-                              : ""}
-                          </span>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={`capitalize ${rentalBadgeStyles[r.status]}`}
-                      >
-                        {r.status.replace("_", " ")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {r.status === "reserved" ? (
-                        <div className="flex justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() => approveReservedTool(r.id)}
+                    const dep = getDeposit(r.id);
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell className="font-mono text-xs font-medium">{r.rentalNo}</TableCell>
+                        <TableCell>{getCustomerName(r.customerId)}</TableCell>
+                        <TableCell>{getToolName(r.toolId)}</TableCell>
+                        <TableCell className="tabular-nums text-xs">
+                          {new Date(r.dueBackAt).toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-right font-medium">
+                          {formatInr(r.depositInr)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5 text-xs">
+                            <span className="capitalize">{(dep?.status ?? "held").replace("_", " ")}</span>
+                            {dep && dep.deductedInr > 0 ? (
+                              <span className="text-destructive">
+                                Deduct: {formatInr(dep.deductedInr)}
+                                {dep.customerBalanceDueInr > 0
+                                  ? ` (due ${formatInr(dep.customerBalanceDueInr)})`
+                                  : ""}
+                              </span>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`capitalize ${rentalBadgeStyles[r.status]}`}
                           >
-                            <CheckCircle2 className="mr-1.5 size-3.5" />
-                            Check out
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label="Cancel reservation"
-                            onClick={() => cancelToolRental(r.id)}
-                          >
-                            <XCircle className="size-4 text-destructive" />
-                          </Button>
-                        </div>
-                      ) : r.status === "checked_out" || r.status === "overdue" ? (
-                        <Button size="sm" variant="outline" onClick={() => setReturnTarget(r)}>
-                          <Undo2 className="mr-1.5 size-3.5" />
-                          Return
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground capitalize">
-                          {r.status.replace("_", " ")}
-                        </span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-                })
+                            {r.status.replace("_", " ")}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {r.status === "reserved" ? (
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => approveReservedTool(r.id)}
+                              >
+                                <CheckCircle2 className="mr-1.5 size-3.5" />
+                                Check out
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label="Cancel reservation"
+                                onClick={() => cancelToolRental(r.id)}
+                              >
+                                <XCircle className="size-4 text-destructive" />
+                              </Button>
+                            </div>
+                          ) : r.status === "checked_out" || r.status === "overdue" ? (
+                            <Button size="sm" variant="outline" onClick={() => setReturnTarget(r)}>
+                              <Undo2 className="mr-1.5 size-3.5" />
+                              Return
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground capitalize">
+                              {r.status.replace("_", " ")}
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
