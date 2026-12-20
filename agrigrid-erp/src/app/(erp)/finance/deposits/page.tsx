@@ -26,11 +26,40 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { useFinance } from "@/features/finance/finance-store";
 import { formatPaise, type FinanceDeposit } from "@/lib/domain/finance";
 
+const DEPOSIT_FILTERS: FilterOption[] = [
+  { value: "held", label: "Held" },
+  { value: "pending_settlement", label: "Pending settlement" },
+  { value: "partially_refunded", label: "Partially refunded" },
+  { value: "refunded", label: "Refunded" },
+  { value: "forfeited", label: "Forfeited" },
+];
+
+const DEPOSIT_SORTS: SortOption<FinanceDeposit>[] = [
+  { value: "date", label: "Date", compare: (a, b) => a.createdAt.localeCompare(b.createdAt) },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "tool", label: "Tool", compare: (a, b) => a.toolName.localeCompare(b.toolName) },
+  { value: "amount", label: "Held deposit", compare: (a, b) => a.amountPaise - b.amountPaise },
+];
+
 export default function DepositsPage() {
   const { state, settleDeposit } = useFinance();
+  const depTable = useTableControls({
+    items: state.deposits,
+    searchText: (d) => `${d.toolRentalNo} ${d.customerName} ${d.toolName} ${d.status}`,
+    filterValue: (d) => d.status,
+    sortOptions: DEPOSIT_SORTS,
+    defaultSort: "date",
+  });
   const [target, setTarget] = React.useState<FinanceDeposit | null>(null);
   const [deductionInr, setDeductionInr] = React.useState("0");
   const [reason, setReason] = React.useState("");
@@ -71,6 +100,14 @@ export default function DepositsPage() {
           <Stat compact icon={RotateCcw} tone="success" label="Total refunded" value={formatPaise(totalRefunded)} />
         </StatStrip>
 
+        <TableControlsBar
+          controls={depTable}
+          placeholder="Search rental #, customer, tool…"
+          filterLabel="Status"
+          filterOptions={DEPOSIT_FILTERS}
+          sortOptions={DEPOSIT_SORTS}
+        />
+
         <ErpTable>
           <Table>
             <TableHeader>
@@ -86,14 +123,16 @@ export default function DepositsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.deposits.length === 0 ? (
+              {depTable.pageItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
-                    No tool rental deposits recorded yet.
+                    {depTable.hasActiveFilters
+                      ? "No deposits match your search or filter."
+                      : "No tool rental deposits recorded yet."}
                   </TableCell>
                 </TableRow>
               ) : (
-                state.deposits.map((d) => (
+                depTable.pageItems.map((d) => (
                   <TableRow key={d.id}>
                     <TableCell className="font-mono text-xs font-semibold">{d.toolRentalNo}</TableCell>
                     <TableCell className="font-medium">{d.customerName}</TableCell>
@@ -128,6 +167,7 @@ export default function DepositsPage() {
             </TableBody>
           </Table>
         </ErpTable>
+        <TablePagination controls={depTable} />
       </div>
 
       <Dialog open={!!target} onOpenChange={(open) => !open && setTarget(null)}>

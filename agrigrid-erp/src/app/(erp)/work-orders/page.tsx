@@ -19,6 +19,13 @@ import {
 
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { PageHeader } from "@/components/erp/page-header";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,6 +75,30 @@ const woStyles: Record<WorkOrderStatus, string> = {
   cancelled: "bg-muted text-muted-foreground",
 };
 
+const WO_STATUS_FILTERS: FilterOption[] = [
+  { value: "draft", label: "Draft" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "in_progress", label: "In progress" },
+  { value: "paused", label: "Paused" },
+  { value: "disputed", label: "Disputed" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const WO_SORTS: SortOption<WorkOrder>[] = [
+  { value: "date", label: "Scheduled date", compare: (a, b) => a.scheduledDate.localeCompare(b.scheduledDate) },
+  { value: "woNo", label: "WO #", compare: (a, b) => a.workOrderNo.localeCompare(b.workOrderNo) },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "acres", label: "Booked acres", compare: (a, b) => a.bookedAcres - b.bookedAcres },
+];
+
+const FUEL_SORTS: SortOption<FuelEntry>[] = [
+  { value: "date", label: "Date", compare: (a, b) => a.filledAt.localeCompare(b.filledAt) },
+  { value: "machine", label: "Machine", compare: (a, b) => a.machineName.localeCompare(b.machineName) },
+  { value: "liters", label: "Liters", compare: (a, b) => a.liters - b.liters },
+  { value: "cost", label: "Cost", compare: (a, b) => a.costInr - b.costInr },
+];
+
 export default function WorkOrdersPage() {
   const {
     state,
@@ -82,6 +113,20 @@ export default function WorkOrdersPage() {
     completeWorkOrder,
     markFollowUpBooked,
   } = useOperations();
+
+  const woTable = useTableControls({
+    items: state.workOrders,
+    searchText: (w) => `${w.workOrderNo} ${w.bookingNo} ${w.customerName} ${w.villageName} ${w.serviceName} ${w.machineName} ${w.operatorName} ${w.status}`,
+    filterValue: (w) => w.status,
+    sortOptions: WO_SORTS,
+    defaultSort: "date",
+  });
+  const fuelTable = useTableControls({
+    items: state.fuelEntries,
+    searchText: (f) => `${f.machineName} ${f.liters} ${f.costInr}`,
+    sortOptions: FUEL_SORTS,
+    defaultSort: "date",
+  });
 
   const [selected, setSelected] = React.useState<WorkOrder | null>(null);
   const [meterVal, setMeterVal] = React.useState("");
@@ -162,7 +207,14 @@ export default function WorkOrdersPage() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="orders">
+          <TabsContent value="orders" className="space-y-3">
+            <TableControlsBar
+              controls={woTable}
+              placeholder="Search WO #, customer, machine, operator…"
+              filterLabel="Status"
+              filterOptions={WO_STATUS_FILTERS}
+              sortOptions={WO_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -178,7 +230,16 @@ export default function WorkOrdersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.workOrders.map((wo) => {
+                  {woTable.pageItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                        {woTable.hasActiveFilters
+                          ? "No work orders match your search or filter."
+                          : "No work orders yet. Allocate a booking on Schedule & dispatch to create one."}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    woTable.pageItems.map((wo) => {
                     const billingReady = isWorkOrderBillingReady(wo);
                     return (
                       <TableRow key={wo.id}>
@@ -227,12 +288,19 @@ export default function WorkOrdersPage() {
                         </TableCell>
                       </TableRow>
                     );
-                  })}
+                  })
+                  )}
                 </TableBody>
               </Table></ErpTable>
+            <TablePagination controls={woTable} />
           </TabsContent>
 
-          <TabsContent value="fuel">
+          <TabsContent value="fuel" className="space-y-3">
+            <TableControlsBar
+              controls={fuelTable}
+              placeholder="Search machine, liters, cost…"
+              sortOptions={FUEL_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -246,7 +314,16 @@ export default function WorkOrdersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.fuelEntries.map((f) => (
+                  {fuelTable.pageItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
+                        {fuelTable.hasActiveFilters
+                          ? "No diesel entries match your search."
+                          : "No diesel log entries recorded."}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    fuelTable.pageItems.map((f) => (
                     <TableRow key={f.id}>
                       <TableCell className="font-medium">{f.machineName}</TableCell>
                       <TableCell className="tabular-nums text-right">{f.liters} L</TableCell>
@@ -271,16 +348,11 @@ export default function WorkOrdersPage() {
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))}
-                  {state.fuelEntries.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
-                        No diesel log entries recorded.
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
+                  ))
+                  )}
                 </TableBody>
               </Table></ErpTable>
+            <TablePagination controls={fuelTable} />
           </TabsContent>
 
           <TabsContent value="followups">

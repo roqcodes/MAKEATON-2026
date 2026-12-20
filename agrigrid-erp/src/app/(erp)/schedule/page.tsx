@@ -7,6 +7,13 @@ import { CalendarClock, CalendarPlus, CloudRain, Hourglass, UserCheck } from "lu
 
 import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -28,6 +35,18 @@ import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/flee
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { compareQueueOrder, type BookingRecord } from "@/lib/domain/orchestration";
 
+const READY_FILTERS: FilterOption[] = [
+  { value: "confirmed", label: "Confirmed" },
+  { value: "queued", label: "Queued" },
+];
+
+const READY_SORTS: SortOption<BookingRecord>[] = [
+  { value: "queue", label: "Queue order", compare: compareQueueOrder },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "bookingNo", label: "Booking #", compare: (a, b) => a.bookingNo.localeCompare(b.bookingNo) },
+  { value: "travel", label: "Travel buffer", compare: (a, b) => a.travelBufferMinutes - b.travelBufferMinutes },
+];
+
 export default function SchedulePage() {
   const {
     state,
@@ -44,9 +63,20 @@ export default function SchedulePage() {
   const [rainOpen, setRainOpen] = React.useState(false);
   const [allocateTarget, setAllocateTarget] = React.useState<BookingRecord | null>(null);
 
-  const waitingToSchedule = state.bookings
-    .filter((b) => b.status === "queued" || b.status === "confirmed")
-    .sort(compareQueueOrder);
+  const waitingToSchedule = React.useMemo(
+    () =>
+      state.bookings
+        .filter((b) => b.status === "queued" || b.status === "confirmed")
+        .sort(compareQueueOrder),
+    [state.bookings],
+  );
+  const readyTable = useTableControls({
+    items: waitingToSchedule,
+    searchText: (b) => `${b.bookingNo} ${b.customerName} ${b.serviceName} ${b.villageName}`,
+    filterValue: (b) => b.status,
+    sortOptions: READY_SORTS,
+    defaultSort: "queue",
+  });
 
   const toggleSelect = (bookingId: string) => {
     setSelectedIds((prev) =>
@@ -107,6 +137,13 @@ export default function SchedulePage() {
               <h2 className="text-base font-semibold">
                 Ready to schedule ({waitingToSchedule.length})
               </h2>
+              <TableControlsBar
+                controls={readyTable}
+                placeholder="Search booking #, customer, village…"
+                filterLabel="Status"
+                filterOptions={READY_FILTERS}
+                sortOptions={READY_SORTS}
+              />
               <ErpTable>
                 <Table>
                   <TableHeader>
@@ -121,7 +158,16 @@ export default function SchedulePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {waitingToSchedule.map((b) => (
+                    {readyTable.pageItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+                          {readyTable.hasActiveFilters
+                            ? "No bookings match your search or filter."
+                            : "No bookings waiting to be scheduled."}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      readyTable.pageItems.map((b) => (
                       <TableRow key={b.id}>
                         <TableCell>
                           <QueuePositionBadge position={b.queuePosition} />
@@ -142,10 +188,11 @@ export default function SchedulePage() {
                           </Button>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    )))}
                   </TableBody>
                 </Table>
               </ErpTable>
+              <TablePagination controls={readyTable} />
             </section>
           </TabsContent>
 

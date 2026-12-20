@@ -34,13 +34,53 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { useFinance } from "@/features/finance/finance-store";
 import { useWorkspace } from "@/features/workspace/workspace-context";
-import { formatPaise } from "@/lib/domain/finance";
+import { formatPaise, type EquipmentLoan, type SubsidyClaim } from "@/lib/domain/finance";
+
+const LOAN_SORTS: SortOption<EquipmentLoan>[] = [
+  { value: "machine", label: "Machine", compare: (a, b) => a.machineName.localeCompare(b.machineName) },
+  { value: "lender", label: "Lender", compare: (a, b) => a.lender.localeCompare(b.lender) },
+  { value: "emi", label: "EMI amount", compare: (a, b) => a.emiPaise - b.emiPaise },
+];
+
+const SUBSIDY_FILTERS: FilterOption[] = [
+  { value: "draft", label: "Draft" },
+  { value: "submitted", label: "Submitted" },
+  { value: "approved", label: "Approved" },
+  { value: "received", label: "Received" },
+];
+
+const SUBSIDY_SORTS: SortOption<SubsidyClaim>[] = [
+  { value: "machine", label: "Machine", compare: (a, b) => a.machineName.localeCompare(b.machineName) },
+  { value: "scheme", label: "Scheme", compare: (a, b) => a.schemeName.localeCompare(b.schemeName) },
+  { value: "amount", label: "Amount", compare: (a, b) => a.amountPaise - b.amountPaise },
+];
 
 export default function FinancingPage() {
   const { state, createLoan, recordLoanPayment, createSubsidy, advanceSubsidyStatus } = useFinance();
   const machines = useWorkspace().fleet.machines;
+  const loanTable = useTableControls({
+    items: state.loans,
+    searchText: (l) => `${l.machineName} ${l.lender}`,
+    sortOptions: LOAN_SORTS,
+    defaultSort: "machine",
+    defaultPageSize: 5,
+  });
+  const subTable = useTableControls({
+    items: state.subsidies,
+    searchText: (s) => `${s.machineName} ${s.schemeName} ${s.status}`,
+    filterValue: (s) => s.status,
+    sortOptions: SUBSIDY_SORTS,
+    defaultSort: "machine",
+  });
 
   const [loanOpen, setLoanOpen] = React.useState(false);
   const [subOpen, setSubOpen] = React.useState(false);
@@ -138,13 +178,19 @@ export default function FinancingPage() {
           </TabsList>
 
           <TabsContent value="emi" className="space-y-4">
-            {state.loans.length === 0 ? (
+            <TableControlsBar
+              controls={loanTable}
+              placeholder="Search machine, lender…"
+              sortOptions={LOAN_SORTS}
+            />
+            {loanTable.pageItems.length === 0 ? (
               <div className="rounded-2xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-                No equipment loans yet. Click{" "}
-                <span className="font-medium text-foreground">New loan</span> to generate an EMI schedule.
+                {loanTable.hasActiveFilters
+                  ? "No loans match your search."
+                  : <>No equipment loans yet. Click <span className="font-medium text-foreground">New loan</span> to generate an EMI schedule.</>}
               </div>
             ) : (
-              state.loans.map((loan) => (
+              loanTable.pageItems.map((loan) => (
                 <Card key={loan.id} className="border-border/80 shadow-sm">
                   <CardHeader className="pb-2">
                     <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
@@ -212,9 +258,17 @@ export default function FinancingPage() {
                 </Card>
               ))
             )}
+            <TablePagination controls={loanTable} pageSizes={[5, 10, 20]} />
           </TabsContent>
 
-          <TabsContent value="subsidies">
+          <TabsContent value="subsidies" className="space-y-3">
+            <TableControlsBar
+              controls={subTable}
+              placeholder="Search machine, scheme…"
+              filterLabel="Status"
+              filterOptions={SUBSIDY_FILTERS}
+              sortOptions={SUBSIDY_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -228,15 +282,16 @@ export default function FinancingPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.subsidies.length === 0 ? (
+                  {subTable.pageItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                        No subsidy claims yet. Click{" "}
-                        <span className="font-medium text-foreground">Subsidy claim</span> to track one.
+                        {subTable.hasActiveFilters
+                          ? "No subsidy claims match your search or filter."
+                          : <>No subsidy claims yet. Click <span className="font-medium text-foreground">Subsidy claim</span> to track one.</>}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    state.subsidies.map((s) => (
+                    subTable.pageItems.map((s) => (
                       <TableRow key={s.id}>
                         <TableCell className="font-medium">{s.machineName}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">{s.schemeName}</TableCell>
@@ -261,6 +316,7 @@ export default function FinancingPage() {
                 </TableBody>
               </Table>
             </ErpTable>
+            <TablePagination controls={subTable} />
           </TabsContent>
         </Tabs>
       </div>

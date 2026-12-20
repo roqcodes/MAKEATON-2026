@@ -20,6 +20,13 @@ import {
 
 import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,11 +67,12 @@ import { useWorkspace } from "@/features/workspace/workspace-context";
 import { checkoutToolRecord, runOverdueCheckRecord } from "@/lib/server/workspace-mutate";
 import type { ConditionGrade } from "@/lib/domain/status";
 import type { BookingFormOptions } from "@/lib/services/bookings";
-import { formatInr } from "@/lib/domain/fleet";
+import { formatInr, type ToolRental } from "@/lib/domain/fleet";
 import {
   compareQueueOrder,
   type BookingConfirmationEntry,
   type BookingRecord,
+  type BookingStatusHistoryEntry,
 } from "@/lib/domain/orchestration";
 import type { BookingStatus } from "@/lib/domain/status";
 
@@ -80,6 +88,44 @@ const bookingStatusStyles: Record<BookingStatus, string> = {
   no_show: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
+const BOOKING_STATUS_FILTERS: FilterOption[] = [
+  { value: "enquiry", label: "Enquiry" },
+  { value: "quoted", label: "Quoted" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "queued", label: "Queued" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "in_service", label: "In service" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "no_show", label: "No show" },
+];
+
+const BOOKING_SORTS: SortOption<BookingRecord>[] = [
+  { value: "date", label: "Created date", compare: (a, b) => a.createdAt.localeCompare(b.createdAt) },
+  { value: "bookingNo", label: "Booking #", compare: (a, b) => a.bookingNo.localeCompare(b.bookingNo) },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "rate", label: "Rate", compare: (a, b) => a.agreedRateInr - b.agreedRateInr },
+];
+
+const TOOL_RENTAL_FILTERS: FilterOption[] = [
+  { value: "reserved", label: "Reserved" },
+  { value: "checked_out", label: "Checked out" },
+  { value: "overdue", label: "Overdue" },
+  { value: "returned", label: "Returned" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const TOOL_RENTAL_SORTS: SortOption<ToolRental>[] = [
+  { value: "due", label: "Due date", compare: (a, b) => a.dueBackAt.localeCompare(b.dueBackAt) },
+  { value: "rate", label: "Daily rate", compare: (a, b) => a.dailyRateInr - b.dailyRateInr },
+  { value: "deposit", label: "Deposit", compare: (a, b) => a.depositInr - b.depositInr },
+];
+
+const AUDIT_SORTS: SortOption<BookingStatusHistoryEntry>[] = [
+  { value: "time", label: "Time", compare: (a, b) => a.createdAt.localeCompare(b.createdAt) },
+  { value: "bookingNo", label: "Booking #", compare: (a, b) => a.bookingNo.localeCompare(b.bookingNo) },
+];
+
 export function DispatchBookings({
   embedded = false,
   options,
@@ -90,6 +136,31 @@ export function DispatchBookings({
   const router = useRouter();
   const { state, confirmBooking, enqueueBooking, reorderQueue, cancelBooking, markNoShow } = useOrchestration();
   const fleetState = useWorkspace().fleet;
+
+  const bookingsTable = useTableControls({
+    items: state.bookings,
+    searchText: (b) => `${b.bookingNo} ${b.customerName} ${b.serviceName} ${b.villageName} ${b.status}`,
+    filterValue: (b) => b.status,
+    sortOptions: BOOKING_SORTS,
+    defaultSort: "date",
+  });
+  const rentalsTable = useTableControls({
+    items: fleetState.toolRentals,
+    searchText: (r) => {
+      const tool = fleetState.tools.find((t) => t.id === r.toolId);
+      const cust = fleetState.customers.find((c) => c.id === r.customerId);
+      return `${tool?.name ?? ""} ${cust?.displayName ?? ""} ${r.status}`;
+    },
+    filterValue: (r) => r.status,
+    sortOptions: TOOL_RENTAL_SORTS,
+    defaultSort: "due",
+  });
+  const auditTable = useTableControls({
+    items: state.statusHistory,
+    searchText: (h) => `${h.bookingNo} ${h.fromStatus ?? ""} ${h.toStatus} ${h.reason} ${h.actor}`,
+    sortOptions: AUDIT_SORTS,
+    defaultSort: "time",
+  });
   const formOptions = options ?? { customers: [], fields: [], services: [] };
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createKind, setCreateKind] = React.useState<"service" | "tool">("service");
@@ -363,7 +434,14 @@ export function DispatchBookings({
               </Table></ErpTable>
           </TabsContent>
 
-          <TabsContent value="all">
+          <TabsContent value="all" className="space-y-3">
+            <TableControlsBar
+              controls={bookingsTable}
+              placeholder="Search booking #, customer, fleet, village…"
+              filterLabel="Status"
+              filterOptions={BOOKING_STATUS_FILTERS}
+              sortOptions={BOOKING_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -379,7 +457,16 @@ export function DispatchBookings({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.bookings.map((b) => {
+                  {bookingsTable.pageItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                        {bookingsTable.hasActiveFilters
+                          ? "No bookings match your search or filter."
+                          : "No field service bookings yet."}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    bookingsTable.pageItems.map((b) => {
                     const conf = getLatestConfirmation(b.id);
                     return (
                       <TableRow key={b.id}>
@@ -477,12 +564,14 @@ export function DispatchBookings({
                         </TableCell>
                       </TableRow>
                     );
-                  })}
+                  })
+                  )}
                 </TableBody>
               </Table></ErpTable>
+            <TablePagination controls={bookingsTable} />
           </TabsContent>
 
-          <TabsContent value="tools">
+          <TabsContent value="tools" className="space-y-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground">
                 Self-service sprayers, pumps, and small tools (no operator, daily rate + refundable deposit).
@@ -497,6 +586,13 @@ export function DispatchBookings({
                 </Button>
               </div>
             </div>
+            <TableControlsBar
+              controls={rentalsTable}
+              placeholder="Search tool, customer…"
+              filterLabel="Status"
+              filterOptions={TOOL_RENTAL_FILTERS}
+              sortOptions={TOOL_RENTAL_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -510,14 +606,16 @@ export function DispatchBookings({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {fleetState.toolRentals.length === 0 ? (
+                  {rentalsTable.pageItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                        No tool rentals yet. Reserve or check out tools under Fleet → Tool rentals.
+                        {rentalsTable.hasActiveFilters
+                          ? "No tool rentals match your search or filter."
+                          : "No tool rentals yet. Reserve or check out tools under Fleet → Tool rentals."}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    fleetState.toolRentals.map((rental) => {
+                    rentalsTable.pageItems.map((rental) => {
                       const tool = fleetState.tools.find((t) => t.id === rental.toolId);
                       const customer = fleetState.customers.find((c) => c.id === rental.customerId);
                       return (
@@ -545,9 +643,15 @@ export function DispatchBookings({
                 </TableBody>
               </Table>
             </ErpTable>
+            <TablePagination controls={rentalsTable} />
           </TabsContent>
 
-          <TabsContent value="audit">
+          <TabsContent value="audit" className="space-y-3">
+            <TableControlsBar
+              controls={auditTable}
+              placeholder="Search booking #, transition, reason…"
+              sortOptions={AUDIT_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -560,7 +664,16 @@ export function DispatchBookings({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.statusHistory.map((h) => (
+                  {auditTable.pageItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                        {auditTable.hasActiveFilters
+                          ? "No audit records match your search."
+                          : "No status history entries yet."}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    auditTable.pageItems.map((h) => (
                     <TableRow key={h.id}>
                       <TableCell className="font-mono text-xs font-semibold">
                         {h.bookingNo}
@@ -574,9 +687,11 @@ export function DispatchBookings({
                         {new Date(h.createdAt).toLocaleString("en-IN")}
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ))
+                  )}
                 </TableBody>
               </Table></ErpTable>
+            <TablePagination controls={auditTable} />
           </TabsContent>
         </Tabs>
       </div>

@@ -35,6 +35,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConsolidatedStatementView } from "@/features/finance/components/consolidated-statement-view";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { useFinance } from "@/features/finance/finance-store";
 import { useWorkspace } from "@/features/workspace/workspace-context";
 import {
@@ -60,8 +67,32 @@ const UNIT_LABELS = {
   fixed: "Fixed",
 } as const;
 
+const INVOICE_FILTER_OPTIONS: FilterOption[] = [
+  { value: "draft", label: "Draft" },
+  { value: "issued", label: "Issued" },
+  { value: "partially_paid", label: "Partially paid" },
+  { value: "paid", label: "Paid" },
+  { value: "void", label: "Void" },
+  { value: "written_off", label: "Written off" },
+];
+
+const INVOICE_SORT_OPTIONS: SortOption<Invoice>[] = [
+  { value: "date", label: "Issue date", compare: (a, b) => a.issueDate.localeCompare(b.issueDate) },
+  { value: "invoiceNo", label: "Invoice #", compare: (a, b) => a.invoiceNo.localeCompare(b.invoiceNo) },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "total", label: "Total amount", compare: (a, b) => a.totalPaise - b.totalPaise },
+  { value: "balance", label: "Balance due", compare: (a, b) => invoiceOutstandingPaise(a) - invoiceOutstandingPaise(b) },
+];
+
 export default function InvoicesPage() {
   const { state, issueInvoice, createInvoice, updateInvoiceLine } = useFinance();
+  const invTable = useTableControls({
+    items: state.invoices,
+    searchText: (i) => `${i.invoiceNo} ${i.customerName} ${i.villageName} ${i.season} ${i.status}`,
+    filterValue: (i) => i.status,
+    sortOptions: INVOICE_SORT_OPTIONS,
+    defaultSort: "date",
+  });
   const customers = useWorkspace().fleet.customers;
   const [selected, setSelected] = React.useState<Invoice | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -180,6 +211,14 @@ export default function InvoicesPage() {
           />
         </StatStrip>
 
+        <TableControlsBar
+          controls={invTable}
+          placeholder="Search invoice #, customer, village…"
+          filterLabel="Status"
+          filterOptions={INVOICE_FILTER_OPTIONS}
+          sortOptions={INVOICE_SORT_OPTIONS}
+        />
+
         <ErpTable>
           <Table>
             <TableHeader>
@@ -195,15 +234,16 @@ export default function InvoicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.invoices.length === 0 ? (
+              {invTable.pageItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
-                    No invoices yet. Invoices are generated automatically when work orders or tool rentals finish, or click{" "}
-                    <span className="font-medium text-foreground">New invoice</span>.
+                    {invTable.hasActiveFilters
+                      ? "No invoices match your search or filter."
+                      : <>No invoices yet. Invoices are generated automatically when work orders or tool rentals finish, or click <span className="font-medium text-foreground">New invoice</span>.</>}
                   </TableCell>
                 </TableRow>
               ) : (
-                state.invoices.map((inv) => {
+                invTable.pageItems.map((inv) => {
                   const bal = invoiceOutstandingPaise(inv);
                   return (
                     <TableRow key={inv.id}>
@@ -259,6 +299,7 @@ export default function InvoicesPage() {
             </TableBody>
           </Table>
         </ErpTable>
+        <TablePagination controls={invTable} />
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
