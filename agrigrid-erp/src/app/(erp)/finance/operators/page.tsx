@@ -27,11 +27,50 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { useFinance } from "@/features/finance/finance-store";
-import { formatPaise, type OperatorTimeEntry } from "@/lib/domain/finance";
+import { formatPaise, type OperatorPayoutBatch, type OperatorTimeEntry } from "@/lib/domain/finance";
+
+const ENTRY_FILTERS: FilterOption[] = [
+  { value: "pending", label: "Pending" },
+  { value: "approved", label: "Approved" },
+  { value: "paid", label: "Paid" },
+];
+
+const ENTRY_SORTS: SortOption<OperatorTimeEntry>[] = [
+  { value: "date", label: "Date", compare: (a, b) => a.workedOn.localeCompare(b.workedOn) },
+  { value: "operator", label: "Operator", compare: (a, b) => a.operatorName.localeCompare(b.operatorName) },
+  { value: "hours", label: "Hours", compare: (a, b) => a.hoursHundredths - b.hoursHundredths },
+  { value: "total", label: "Total", compare: (a, b) => a.totalPaise - b.totalPaise },
+];
+
+const PAYOUT_SORTS: SortOption<OperatorPayoutBatch>[] = [
+  { value: "date", label: "Paid date", compare: (a, b) => a.paidAt.localeCompare(b.paidAt) },
+  { value: "operator", label: "Operator", compare: (a, b) => a.operatorName.localeCompare(b.operatorName) },
+  { value: "amount", label: "Amount", compare: (a, b) => a.amountPaise - b.amountPaise },
+];
 
 export default function OperatorCompensationPage() {
   const { state, approveTimeEntry, updateTimeEntryHours, createOperatorPayout } = useFinance();
+  const entryTable = useTableControls({
+    items: state.timeEntries,
+    searchText: (t) => `${t.operatorName} ${t.workOrderRef} ${t.status}`,
+    filterValue: (t) => t.status,
+    sortOptions: ENTRY_SORTS,
+    defaultSort: "date",
+  });
+  const payoutTable = useTableControls({
+    items: state.payouts,
+    searchText: (p) => `${p.batchRef} ${p.operatorName} ${p.method}`,
+    sortOptions: PAYOUT_SORTS,
+    defaultSort: "date",
+  });
   const [editingEntry, setEditingEntry] = React.useState<OperatorTimeEntry | null>(null);
   const [editHoursVal, setEditHoursVal] = React.useState("");
   const [savingHours, setSavingHours] = React.useState(false);
@@ -90,7 +129,14 @@ export default function OperatorCompensationPage() {
             <TabsTrigger value="payouts">Payout batches ({state.payouts.length})</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="entries">
+          <TabsContent value="entries" className="space-y-3">
+            <TableControlsBar
+              controls={entryTable}
+              placeholder="Search operator, work order…"
+              filterLabel="Status"
+              filterOptions={ENTRY_FILTERS}
+              sortOptions={ENTRY_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -105,14 +151,16 @@ export default function OperatorCompensationPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.timeEntries.length === 0 ? (
+                  {entryTable.pageItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
-                        No operator time entries yet. Entries are created automatically when assigned work orders are completed.
+                        {entryTable.hasActiveFilters
+                          ? "No time entries match your search or filter."
+                          : "No operator time entries yet. Entries are created automatically when assigned work orders are completed."}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    state.timeEntries.map((te) => (
+                    entryTable.pageItems.map((te) => (
                       <TableRow key={te.id}>
                         <TableCell className="font-medium">{te.operatorName}</TableCell>
                         <TableCell className="font-mono text-xs">{te.workOrderRef}</TableCell>
@@ -144,9 +192,15 @@ export default function OperatorCompensationPage() {
                 </TableBody>
               </Table>
             </ErpTable>
+            <TablePagination controls={entryTable} />
           </TabsContent>
 
-          <TabsContent value="payouts">
+          <TabsContent value="payouts" className="space-y-3">
+            <TableControlsBar
+              controls={payoutTable}
+              placeholder="Search batch ref, operator, method…"
+              sortOptions={PAYOUT_SORTS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -159,14 +213,16 @@ export default function OperatorCompensationPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.payouts.length === 0 ? (
+                  {payoutTable.pageItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                        No payout batches generated yet. Approve time entries above to pay operators.
+                        {payoutTable.hasActiveFilters
+                          ? "No payouts match your search."
+                          : "No payout batches generated yet. Approve time entries above to pay operators."}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    state.payouts.map((po) => (
+                    payoutTable.pageItems.map((po) => (
                       <TableRow key={po.id}>
                         <TableCell className="font-mono text-xs font-semibold">{po.batchRef}</TableCell>
                         <TableCell className="font-medium">{po.operatorName}</TableCell>
@@ -179,6 +235,7 @@ export default function OperatorCompensationPage() {
                 </TableBody>
               </Table>
             </ErpTable>
+            <TablePagination controls={payoutTable} />
           </TabsContent>
         </Tabs>
       </div>

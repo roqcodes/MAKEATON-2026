@@ -94,6 +94,7 @@ export type WorkOrder = {
   bookedAcres: number;
   machineId: string;
   machineName: string;
+  assignedOperatorId?: string;
   operatorName: string;
   scheduledDate: string;
   status: WorkOrderStatus;

@@ -1,5 +1,9 @@
 import { redirect } from "next/navigation";
 
-export default function HomePage() {
-  redirect("/overview");
+import { homeForRole } from "@/lib/auth/rbac";
+import { getStaffSession } from "@/lib/auth/session";
+
+export default async function HomePage() {
+  const session = await getStaffSession();
+  redirect(session ? homeForRole(session.role) : "/overview");
 }

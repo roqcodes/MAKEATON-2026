@@ -5,6 +5,13 @@ import * as React from "react";
 import { CheckCircle2, ClockAlert, PackagePlus, Undo2, XCircle } from "lucide-react";
 
 import { Stat, StatStrip } from "@/components/erp/stat";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,9 +40,35 @@ const rentalBadgeStyles: Record<ToolRentalStatus, string> = {
   cancelled: "bg-muted text-muted-foreground",
 };
 
+const RENTAL_STATUS_FILTERS: FilterOption[] = [
+  { value: "reserved", label: "Reserved" },
+  { value: "checked_out", label: "Checked out" },
+  { value: "overdue", label: "Overdue" },
+  { value: "returned", label: "Returned" },
+  { value: "lost", label: "Lost" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const RENTAL_SORTS: SortOption<ToolRental>[] = [
+  { value: "due", label: "Due date", compare: (a, b) => a.dueBackAt.localeCompare(b.dueBackAt) },
+  { value: "rentalNo", label: "Rental #", compare: (a, b) => a.rentalNo.localeCompare(b.rentalNo) },
+  { value: "deposit", label: "Deposit", compare: (a, b) => a.depositInr - b.depositInr },
+];
+
 export default function ToolRentalsPage() {
   const { state, checkoutTool, approveReservedTool, cancelToolRental, returnTool, runOverdueCheck } =
     useFleet();
+  const rentalsTable = useTableControls({
+    items: state.toolRentals,
+    searchText: (r) => {
+      const tool = state.tools.find((t) => t.id === r.toolId)?.name ?? "";
+      const cust = state.customers.find((c) => c.id === r.customerId)?.displayName ?? "";
+      return `${r.rentalNo} ${tool} ${cust} ${r.status}`;
+    },
+    filterValue: (r) => r.status,
+    sortOptions: RENTAL_SORTS,
+    defaultSort: "due",
+  });
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const [returnTarget, setReturnTarget] = React.useState<ToolRental | null>(null);
 
@@ -90,23 +123,40 @@ export default function ToolRentalsPage() {
         />
       </StatStrip>
 
-      <FleetPanel title="Open and closed rentals" flushBody>
-        <ErpTable>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Rental #</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Tool</TableHead>
-                <TableHead>Due date</TableHead>
-                <TableHead className="text-right">Deposit</TableHead>
-                <TableHead>Deposit status</TableHead>
-                <TableHead>Rental status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {state.toolRentals.map((r) => {
+      <div className="space-y-3">
+        <TableControlsBar
+          controls={rentalsTable}
+          placeholder="Search rental #, customer, tool…"
+          filterLabel="Status"
+          filterOptions={RENTAL_STATUS_FILTERS}
+          sortOptions={RENTAL_SORTS}
+        />
+        <FleetPanel title="Open and closed rentals" flushBody>
+          <ErpTable>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Rental #</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Tool</TableHead>
+                  <TableHead>Due date</TableHead>
+                  <TableHead className="text-right">Deposit</TableHead>
+                  <TableHead>Deposit status</TableHead>
+                  <TableHead>Rental status</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rentalsTable.pageItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                      {rentalsTable.hasActiveFilters
+                        ? "No tool rentals match your search or filter."
+                        : "No tool rentals yet."}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  rentalsTable.pageItems.map((r) => {
                 const dep = getDeposit(r.id);
                 return (
                   <TableRow key={r.id}>
@@ -177,11 +227,14 @@ export default function ToolRentalsPage() {
                     </TableCell>
                   </TableRow>
                 );
-              })}
-            </TableBody>
-          </Table>
-        </ErpTable>
-      </FleetPanel>
+                })
+                )}
+              </TableBody>
+            </Table>
+          </ErpTable>
+        </FleetPanel>
+        <TablePagination controls={rentalsTable} />
+      </div>
 
       <ToolCheckoutWizard
         open={checkoutOpen}

@@ -7,6 +7,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, Tractor } from "lucide-react";
 
 import { erpNavigation, type NavGroup, type NavItem } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
+import { useStaffSession } from "@/features/session/session-context";
+import { homeForRole, navigationForRole } from "@/lib/auth/rbac";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -236,6 +238,9 @@ export function AppSidebar() {
   const widthClass = expanded
     ? "w-[var(--sidebar-width-expanded)]"
     : "w-[var(--sidebar-width-collapsed)]";
+  const session = useStaffSession();
+  const groups = session ? navigationForRole(session.role) : erpNavigation;
+  const homeHref = session ? homeForRole(session.role) : "/overview";
 
   return (
     <TooltipProvider delay={expanded ? 99_999 : 120}>
@@ -249,7 +254,7 @@ export function AppSidebar() {
       >
         {expanded ? (
           <Link
-            href="/overview"
+            href={homeHref}
             className="mb-2 flex items-center gap-2 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-muted"
           >
             <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-float">
@@ -265,7 +270,7 @@ export function AppSidebar() {
             <TooltipTrigger
               render={
                 <Link
-                  href="/overview"
+                  href={homeHref}
                   className="mb-2 flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-float"
                 >
                   <Tractor className="size-5" />
@@ -282,7 +287,7 @@ export function AppSidebar() {
             !expanded && "items-center",
           )}
         >
-          {erpNavigation.map((group) =>
+          {groups.map((group) =>
             expanded ? (
               <ExpandedNavGroup
                 key={group.label}

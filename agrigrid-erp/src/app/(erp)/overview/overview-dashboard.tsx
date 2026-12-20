@@ -10,7 +10,6 @@ import {
   CloudRain,
   Hammer,
   IndianRupee,
-  MessageSquare,
   TriangleAlert,
   Tractor,
   Users,
@@ -137,14 +136,6 @@ export function OverviewDashboardView({
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       >
         <StatStrip scroll className="w-full">
-          <Stat
-            compact
-            icon={MessageSquare}
-            tone="info"
-            label="Enquiries"
-            value={String(metrics.openEnquiries)}
-            className="min-w-[148px]"
-          />
           <Stat
             compact
             icon={CalendarCheck}

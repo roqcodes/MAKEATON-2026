@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, ClipboardList, Gauge, Menu, Tractor, Users } from "lucide-react";
 
+import { useStaffSession } from "@/features/session/session-context";
+import { canAccessPath } from "@/lib/auth/rbac";
 import { cn } from "@/lib/utils";
 
 const tabs = [
@@ -12,6 +14,8 @@ const tabs = [
   { href: "/work-orders", label: "Jobs", icon: ClipboardList },
   { href: "/fleet/machinery", label: "Fleet", icon: Tractor },
   { href: "/customers", label: "Farmers", icon: Users },
+  { href: "/finance/invoices", label: "Invoices", icon: ClipboardList },
+  { href: "/fleet/maintenance", label: "Maintain", icon: Tractor },
 ] as const;
 
 type MobileBottomNavProps = {
@@ -20,13 +24,18 @@ type MobileBottomNavProps = {
 
 export function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
   const pathname = usePathname();
+  const session = useStaffSession();
+  const visible = tabs
+    .filter((tab, index, list) => list.findIndex((item) => item.href === tab.href) === index)
+    .filter((tab) => !session || canAccessPath(session.role, tab.href))
+    .slice(0, 5);
 
   return (
     <nav
       className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex items-stretch justify-around rounded-2xl border border-border/60 bg-canvas/95 px-1 shadow-float backdrop-blur-md sm:inset-x-3 md:hidden"
       aria-label="Mobile navigation"
     >
-      {tabs.map((tab) => {
+      {visible.map((tab) => {
         const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
         return (
           <Link

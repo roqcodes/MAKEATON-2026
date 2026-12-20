@@ -1,14 +1,6 @@
-import { EnquiriesPage } from "@/features/enquiries/enquiries-page";
-import { fetchEnquiriesAction } from "@/features/enquiries/actions";
+import { redirect } from "next/navigation";
 
-export default async function EnquiriesRoute() {
-  const data = await fetchEnquiriesAction();
-  return (
-    <EnquiriesPage
-      enquiries={data.enquiries}
-      customers={data.customers}
-      villages={data.villages}
-      catalog={data.catalog}
-    />
-  );
+/** Intake hidden from nav; record demand on Bookings. */
+export default function EnquiriesRedirectPage() {
+  redirect("/bookings");
 }

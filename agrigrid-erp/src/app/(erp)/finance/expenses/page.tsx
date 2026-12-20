@@ -32,9 +32,31 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { useFinance } from "@/features/finance/finance-store";
 import { useWorkspace } from "@/features/workspace/workspace-context";
-import { formatPaise } from "@/lib/domain/finance";
+import { formatPaise, type ExpenseRecord } from "@/lib/domain/finance";
+
+const EXPENSE_FILTERS: FilterOption[] = [
+  { value: "fuel", label: "Fuel" },
+  { value: "repair", label: "Repair" },
+  { value: "spares", label: "Spares" },
+  { value: "transport", label: "Transport" },
+  { value: "other", label: "Other" },
+];
+
+const EXPENSE_SORTS: SortOption<ExpenseRecord>[] = [
+  { value: "date", label: "Date", compare: (a, b) => a.incurredAt.localeCompare(b.incurredAt) },
+  { value: "amount", label: "Amount", compare: (a, b) => a.amountPaise - b.amountPaise },
+  { value: "category", label: "Category", compare: (a, b) => a.category.localeCompare(b.category) },
+  { value: "machine", label: "Machine", compare: (a, b) => (a.machineName ?? "").localeCompare(b.machineName ?? "") },
+];
 
 const CATEGORY_LABELS = {
   fuel: "Fuel",
@@ -46,6 +68,13 @@ const CATEGORY_LABELS = {
 
 export default function ExpensesPage() {
   const { state, addExpense } = useFinance();
+  const expTable = useTableControls({
+    items: state.expenses,
+    searchText: (e) => `${e.category} ${e.machineName ?? ""} ${e.workOrderRef ?? ""} ${e.notes}`,
+    filterValue: (e) => e.category,
+    sortOptions: EXPENSE_SORTS,
+    defaultSort: "date",
+  });
   const machines = useWorkspace().fleet.machines;
   const [open, setOpen] = React.useState(false);
   const [category, setCategory] = React.useState<"fuel" | "repair" | "spares" | "transport" | "other">("fuel");
@@ -100,6 +129,14 @@ export default function ExpensesPage() {
           <Stat compact icon={Receipt} tone="danger" label="Total expenses" value={formatPaise(fuelTotal + nonFuelTotal)} />
         </StatStrip>
 
+        <TableControlsBar
+          controls={expTable}
+          placeholder="Search category, machine, WO, notes…"
+          filterLabel="Category"
+          filterOptions={EXPENSE_FILTERS}
+          sortOptions={EXPENSE_SORTS}
+        />
+
         <ErpTable>
           <Table>
             <TableHeader>
@@ -112,14 +149,16 @@ export default function ExpensesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.expenses.length === 0 ? (
+              {expTable.pageItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                    No expenses logged yet. Maintenance costs, field fuel entries, and manual entries appear here.
+                    {expTable.hasActiveFilters
+                      ? "No expenses match your search or filter."
+                      : "No expenses logged yet. Maintenance costs, field fuel entries, and manual entries appear here."}
                   </TableCell>
                 </TableRow>
               ) : (
-                state.expenses.map((exp) => (
+                expTable.pageItems.map((exp) => (
                   <TableRow key={exp.id}>
                     <TableCell>
                       <Badge variant="outline" className="capitalize">{exp.category}</Badge>
@@ -134,6 +173,7 @@ export default function ExpensesPage() {
             </TableBody>
           </Table>
         </ErpTable>
+        <TablePagination controls={expTable} />
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>

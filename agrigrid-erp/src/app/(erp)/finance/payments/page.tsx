@@ -33,8 +33,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { useFinance } from "@/features/finance/finance-store";
-import { formatPaise, invoiceOutstandingPaise, type PaymentMethod } from "@/lib/domain/finance";
+import {
+  formatPaise,
+  invoiceOutstandingPaise,
+  type DeferredPaymentPromise,
+  type PaymentMethod,
+  type PaymentRecord,
+} from "@/lib/domain/finance";
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   upi: "UPI",
@@ -43,8 +56,47 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   adjustment: "Adjustment",
 };
 
+const PAY_METHOD_FILTERS: FilterOption[] = [
+  { value: "upi", label: "UPI" },
+  { value: "cash", label: "Cash" },
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "adjustment", label: "Adjustment" },
+];
+
+const PAY_SORT_OPTIONS: SortOption<PaymentRecord>[] = [
+  { value: "date", label: "Date", compare: (a, b) => a.receivedAt.localeCompare(b.receivedAt) },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "amount", label: "Amount", compare: (a, b) => a.amountPaise - b.amountPaise },
+];
+
+const DEF_STATUS_FILTERS: FilterOption[] = [
+  { value: "open", label: "Open" },
+  { value: "kept", label: "Kept" },
+  { value: "overdue", label: "Overdue" },
+];
+
+const DEF_SORT_OPTIONS: SortOption<DeferredPaymentPromise>[] = [
+  { value: "date", label: "Promise date", compare: (a, b) => a.promiseDate.localeCompare(b.promiseDate) },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "amount", label: "Amount", compare: (a, b) => a.promisedAmountPaise - b.promisedAmountPaise },
+];
+
 export default function PaymentsPage() {
   const { state, recordPayment, recordDeferredPromise } = useFinance();
+  const payTable = useTableControls({
+    items: state.payments,
+    searchText: (p) => `${p.customerName} ${p.referenceNo} ${p.method}`,
+    filterValue: (p) => p.method,
+    sortOptions: PAY_SORT_OPTIONS,
+    defaultSort: "date",
+  });
+  const defTable = useTableControls({
+    items: state.deferredPromises,
+    searchText: (d) => `${d.invoiceNo} ${d.customerName} ${d.cropNote} ${d.status}`,
+    filterValue: (d) => d.status,
+    sortOptions: DEF_SORT_OPTIONS,
+    defaultSort: "date",
+  });
   const [payOpen, setPayOpen] = React.useState(false);
   const [defOpen, setDefOpen] = React.useState(false);
 
@@ -152,7 +204,14 @@ export default function PaymentsPage() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="payments">
+          <TabsContent value="payments" className="space-y-3">
+            <TableControlsBar
+              controls={payTable}
+              placeholder="Search customer, reference, method…"
+              filterLabel="Method"
+              filterOptions={PAY_METHOD_FILTERS}
+              sortOptions={PAY_SORT_OPTIONS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -166,15 +225,16 @@ export default function PaymentsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.payments.length === 0 ? (
+                  {payTable.pageItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                        No payments recorded yet. Issue an invoice first, then click{" "}
-                        <span className="font-medium text-foreground">Record payment</span>.
+                        {payTable.hasActiveFilters
+                          ? "No payments match your search or filter."
+                          : <>No payments recorded yet. Issue an invoice first, then click <span className="font-medium text-foreground">Record payment</span>.</>}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    state.payments.map((p) => (
+                    payTable.pageItems.map((p) => (
                       <TableRow key={p.id}>
                         <TableCell className="font-medium">{p.customerName}</TableCell>
                         <TableCell>
@@ -196,9 +256,17 @@ export default function PaymentsPage() {
                 </TableBody>
               </Table>
             </ErpTable>
+            <TablePagination controls={payTable} />
           </TabsContent>
 
-          <TabsContent value="deferred">
+          <TabsContent value="deferred" className="space-y-3">
+            <TableControlsBar
+              controls={defTable}
+              placeholder="Search invoice, customer, crop note…"
+              filterLabel="Status"
+              filterOptions={DEF_STATUS_FILTERS}
+              sortOptions={DEF_SORT_OPTIONS}
+            />
             <ErpTable>
               <Table>
                 <TableHeader>
@@ -212,14 +280,16 @@ export default function PaymentsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.deferredPromises.length === 0 ? (
+                  {defTable.pageItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                        No deferred harvest promises logged yet.
+                        {defTable.hasActiveFilters
+                          ? "No deferred promises match your search or filter."
+                          : "No deferred harvest promises logged yet."}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    state.deferredPromises.map((d) => (
+                    defTable.pageItems.map((d) => (
                       <TableRow key={d.id}>
                         <TableCell className="font-mono text-xs font-semibold">{d.invoiceNo}</TableCell>
                         <TableCell className="font-medium">{d.customerName}</TableCell>
@@ -239,6 +309,7 @@ export default function PaymentsPage() {
                 </TableBody>
               </Table>
             </ErpTable>
+            <TablePagination controls={defTable} />
           </TabsContent>
         </Tabs>
       </div>

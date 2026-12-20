@@ -7,6 +7,13 @@ import { CalendarClock, CalendarPlus, CloudRain, Hourglass, UserCheck } from "lu
 
 import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
+import {
+  TableControlsBar,
+  TablePagination,
+  useTableControls,
+  type FilterOption,
+  type SortOption,
+} from "@/components/erp/table-controls";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -16,7 +23,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DispatchBookings } from "@/app/(erp)/bookings/dispatch-bookings";
 import { QueuePositionBadge } from "@/features/bookings/components/queue-position-badge";
+import { fetchBookingFormOptionsAction } from "@/features/bookings/actions";
+import type { BookingFormOptions } from "@/lib/services/bookings";
 import { useOrchestration } from "@/features/orchestration/orchestration-store";
 import { useWorkspace } from "@/features/workspace/workspace-context";
 import { ConflictAlert } from "@/features/scheduling/components/conflict-alert";
@@ -27,6 +37,18 @@ import { ScheduleCalendar } from "@/features/scheduling/components/schedule-cale
 import { FleetTabTrigger, FleetTabsList } from "@/features/fleet/components/fleet-tabs";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { compareQueueOrder, type BookingRecord } from "@/lib/domain/orchestration";
+
+const READY_FILTERS: FilterOption[] = [
+  { value: "confirmed", label: "Confirmed" },
+  { value: "queued", label: "Queued" },
+];
+
+const READY_SORTS: SortOption<BookingRecord>[] = [
+  { value: "queue", label: "Queue order", compare: compareQueueOrder },
+  { value: "customer", label: "Customer", compare: (a, b) => a.customerName.localeCompare(b.customerName) },
+  { value: "bookingNo", label: "Booking #", compare: (a, b) => a.bookingNo.localeCompare(b.bookingNo) },
+  { value: "travel", label: "Travel buffer", compare: (a, b) => a.travelBufferMinutes - b.travelBufferMinutes },
+];
 
 export default function SchedulePage() {
   const {
@@ -43,10 +65,26 @@ export default function SchedulePage() {
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [rainOpen, setRainOpen] = React.useState(false);
   const [allocateTarget, setAllocateTarget] = React.useState<BookingRecord | null>(null);
+  const [bookingOptions, setBookingOptions] = React.useState<BookingFormOptions | null>(null);
 
-  const waitingToSchedule = state.bookings
-    .filter((b) => b.status === "queued" || b.status === "confirmed")
-    .sort(compareQueueOrder);
+  React.useEffect(() => {
+    void fetchBookingFormOptionsAction().then(setBookingOptions);
+  }, []);
+
+  const waitingToSchedule = React.useMemo(
+    () =>
+      state.bookings
+        .filter((b) => b.status === "queued" || b.status === "confirmed")
+        .sort(compareQueueOrder),
+    [state.bookings],
+  );
+  const readyTable = useTableControls({
+    items: waitingToSchedule,
+    searchText: (b) => `${b.bookingNo} ${b.customerName} ${b.serviceName} ${b.villageName}`,
+    filterValue: (b) => b.status,
+    sortOptions: READY_SORTS,
+    defaultSort: "queue",
+  });
 
   const toggleSelect = (bookingId: string) => {
     setSelectedIds((prev) =>
@@ -62,6 +100,7 @@ export default function SchedulePage() {
           <FleetTabsList>
             <FleetTabTrigger value="dispatch">Dispatch</FleetTabTrigger>
             <FleetTabTrigger value="calendar">Calendar</FleetTabTrigger>
+            <FleetTabTrigger value="queue">Queue &amp; confirm</FleetTabTrigger>
           </FleetTabsList>
         }
         actions={
@@ -107,6 +146,13 @@ export default function SchedulePage() {
               <h2 className="text-base font-semibold">
                 Ready to schedule ({waitingToSchedule.length})
               </h2>
+              <TableControlsBar
+                controls={readyTable}
+                placeholder="Search booking #, customer, village…"
+                filterLabel="Status"
+                filterOptions={READY_FILTERS}
+                sortOptions={READY_SORTS}
+              />
               <ErpTable>
                 <Table>
                   <TableHeader>
@@ -121,7 +167,16 @@ export default function SchedulePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {waitingToSchedule.map((b) => (
+                    {readyTable.pageItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+                          {readyTable.hasActiveFilters
+                            ? "No bookings match your search or filter."
+                            : "No bookings waiting to be scheduled."}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      readyTable.pageItems.map((b) => (
                       <TableRow key={b.id}>
                         <TableCell>
                           <QueuePositionBadge position={b.queuePosition} />
@@ -142,10 +197,11 @@ export default function SchedulePage() {
                           </Button>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    )))}
                   </TableBody>
                 </Table>
               </ErpTable>
+              <TablePagination controls={readyTable} />
             </section>
           </TabsContent>
 
@@ -159,6 +215,18 @@ export default function SchedulePage() {
               toolRentals={fleet.toolRentals}
               customers={fleet.customers}
             />
+          </TabsContent>
+
+          <TabsContent value="queue" className="mt-0 data-[state=inactive]:hidden">
+            <p className="text-sm text-muted-foreground">
+              Session quotes, fair queue order, Hindi confirmations, and status audit for this dispatch
+              window. Saved bookings also appear on Bookings.
+            </p>
+            {bookingOptions ? (
+              <DispatchBookings options={bookingOptions} />
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">Loading queue tools…</p>
+            )}
           </TabsContent>
         </div>
       </div>
