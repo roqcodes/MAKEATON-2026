@@ -83,6 +83,7 @@ export type ConditionReport = {
   damageCodes: string[];
   notes: string;
   damageDeductionInr: number;
+  photoUrl?: string;
   recordedAt: string;
 };
 

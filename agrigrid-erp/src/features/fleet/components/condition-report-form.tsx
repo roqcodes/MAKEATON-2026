@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 
+import { ConditionPhotoField } from "@/components/erp/condition-photo-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,7 +26,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { calculateDamageDeduction, formatInr, type ToolRental } from "@/lib/domain/fleet";
+import {
+  calculateDamageDeduction,
+  formatInr,
+  type ConditionReport,
+  type ToolRental,
+} from "@/lib/domain/fleet";
 import { conditionGrades, damageCodes, type ConditionGrade } from "@/lib/domain/status";
 import type { ReturnToolInput } from "@/lib/validation/fleet";
 
@@ -33,6 +40,7 @@ type ConditionReportFormProps = {
   onOpenChange: (open: boolean) => void;
   rental: ToolRental | null;
   toolName: string;
+  checkoutReport?: ConditionReport;
   onSubmit: (input: ReturnToolInput) => boolean | Promise<boolean>;
 };
 
@@ -41,12 +49,14 @@ export function ConditionReportForm({
   onOpenChange,
   rental,
   toolName,
+  checkoutReport,
   onSubmit,
 }: ConditionReportFormProps) {
   const [conditionGrade, setConditionGrade] = React.useState<ConditionGrade>("good");
   const [selectedCodes, setSelectedCodes] = React.useState<string[]>([]);
   const [manualDeduction, setManualDeduction] = React.useState("0");
   const [notes, setNotes] = React.useState("");
+  const [photoDataUrl, setPhotoDataUrl] = React.useState<string | undefined>(undefined);
 
   React.useEffect(() => {
     if (open && rental) {
@@ -54,6 +64,7 @@ export function ConditionReportForm({
       setSelectedCodes(rental.status === "overdue" ? ["LATE_RETURN"] : []);
       setManualDeduction("0");
       setNotes("");
+      setPhotoDataUrl(undefined);
     }
   }, [open, rental]);
 
@@ -79,13 +90,14 @@ export function ConditionReportForm({
       damageCodes: selectedCodes,
       manualDeductionInr: Number(manualDeduction) || 0,
       notes,
+      photoDataUrl,
     });
     if (ok) onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Return & Condition Report ({rental.rentalNo})</DialogTitle>
           <DialogDescription>
@@ -156,6 +168,38 @@ export function ConditionReportForm({
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
+
+          {checkoutReport?.photoUrl ? (
+            <div className="grid gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Checkout photo (before)
+              </span>
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/60 bg-muted">
+                <Image
+                  src={checkoutReport.photoUrl}
+                  alt="Tool at checkout"
+                  fill
+                  className="object-cover"
+                  unoptimized
+                />
+              </div>
+              {checkoutReport.notes ? (
+                <p className="text-[11px] text-muted-foreground">Out notes: {checkoutReport.notes}</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <ConditionPhotoField
+            label="Return photo (damage proof)"
+            hint="Take a clear photo of the returned tool (especially any damage for deposit claim proof)."
+            value={photoDataUrl}
+            onChange={setPhotoDataUrl}
+          />
+          {calc.deductionInr > 0 && !photoDataUrl ? (
+            <p className="text-[11px] text-warning-foreground">
+              Tip: Add a return photo as proof when claiming a damage or penalty deduction.
+            </p>
+          ) : null}
 
           <div className="rounded-md border bg-muted/40 p-3 text-xs">
             <div className="flex justify-between">

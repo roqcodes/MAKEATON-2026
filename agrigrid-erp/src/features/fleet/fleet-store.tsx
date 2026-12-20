@@ -49,7 +49,10 @@ type FleetContextValue = {
   updateHourMeterSnapshot: (machineId: string, newEngineHours: number) => Promise<boolean>;
   toggleCompatibility: (machineId: string, implementId: string) => Promise<boolean>;
   checkoutTool: (input: CheckoutToolInput) => Promise<boolean>;
-  approveReservedTool: (rentalId: string) => Promise<boolean>;
+  approveReservedTool: (
+    rentalId: string,
+    details?: { conditionGrade?: string; notes?: string; photoDataUrl?: string },
+  ) => Promise<boolean>;
   cancelToolRental: (rentalId: string) => Promise<boolean>;
   returnTool: (input: ReturnToolInput) => Promise<boolean>;
   runOverdueCheck: () => Promise<number>;
@@ -95,7 +98,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       toggleCompatibility: (machineId, implementId) =>
         persist(toggleCompatibilityRecord(machineId, implementId), "Compatibility updated."),
       checkoutTool: (input) => persist(checkoutToolRecord(input), "Tool checked out."),
-      approveReservedTool: (id) => persist(approveReservedToolRecord(id), "Tool reservation checked out."),
+      approveReservedTool: (id, details) =>
+        persist(approveReservedToolRecord(id, details), "Tool reservation checked out."),
       cancelToolRental: (id) => persist(cancelToolRentalRecord(id), "Tool rental cancelled."),
       returnTool: (input) => persist(returnToolRecord(input), "Tool returned."),
       runOverdueCheck: async () => {

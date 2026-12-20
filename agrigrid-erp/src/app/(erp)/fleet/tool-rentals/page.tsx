@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { ErpTable } from "@/components/erp/erp-table";
 import * as React from "react";
-import { CheckCircle2, ClockAlert, PackagePlus, Undo2, XCircle } from "lucide-react";
+import { Camera, CheckCircle2, ClockAlert, PackagePlus, Undo2, XCircle } from "lucide-react";
 
+import { ConditionPhotoField } from "@/components/erp/condition-photo-field";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import {
   TableControlsBar,
@@ -15,6 +17,22 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -22,14 +40,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { ConditionReportForm } from "@/features/fleet/components/condition-report-form";
 import { FleetPageShell } from "@/features/fleet/components/fleet-page-shell";
 import { FleetPanel } from "@/features/fleet/components/fleet-panel";
 import { ToolCheckoutWizard } from "@/features/fleet/components/tool-checkout-wizard";
 import { useFleet } from "@/features/fleet/fleet-store";
 import { formatHeldDeposits } from "@/features/fleet/lib/fleet-metrics";
-import { formatInr, type ToolRental } from "@/lib/domain/fleet";
-import type { ToolRentalStatus } from "@/lib/domain/status";
+import { formatInr, type ConditionReport, type ToolRental } from "@/lib/domain/fleet";
+import { conditionGrades, type ConditionGrade, type ToolRentalStatus } from "@/lib/domain/status";
 
 const rentalBadgeStyles: Record<ToolRentalStatus, string> = {
   reserved: "bg-info/15 text-info border-info/30",
@@ -71,6 +90,12 @@ export default function ToolRentalsPage() {
   });
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const [returnTarget, setReturnTarget] = React.useState<ToolRental | null>(null);
+  const [approveTarget, setApproveTarget] = React.useState<ToolRental | null>(null);
+  const [approveGrade, setApproveGrade] = React.useState<ConditionGrade>("good");
+  const [approveNotes, setApproveNotes] = React.useState("");
+  const [approvePhoto, setApprovePhoto] = React.useState<string | undefined>(undefined);
+  const [approving, setApproving] = React.useState(false);
+  const [proofTarget, setProofTarget] = React.useState<ToolRental | null>(null);
 
   const reservedCount = state.toolRentals.filter((r) => r.status === "reserved").length;
   const activeCount = state.toolRentals.filter((r) => r.status === "checked_out").length;
@@ -84,6 +109,20 @@ export default function ToolRentalsPage() {
     state.customers.find((c) => c.id === id)?.displayName ?? id;
   const getDeposit = (rentalId: string) =>
     state.deposits.find((d) => d.toolRentalId === rentalId);
+  const getReport = (rentalId: string, phase: "checkout" | "return"): ConditionReport | undefined =>
+    state.conditionReports
+      .filter((c) => c.toolRentalId === rentalId && c.phase === phase)
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+
+  const openApprove = (rental: ToolRental) => {
+    setApproveTarget(rental);
+    setApproveGrade("good");
+    setApproveNotes("");
+    setApprovePhoto(undefined);
+  };
+
+  const proofCheckout = proofTarget ? getReport(proofTarget.id, "checkout") : undefined;
+  const proofReturn = proofTarget ? getReport(proofTarget.id, "return") : undefined;
 
   return (
     <FleetPageShell
@@ -142,6 +181,7 @@ export default function ToolRentalsPage() {
                   <TableHead>Due date</TableHead>
                   <TableHead className="text-right">Deposit</TableHead>
                   <TableHead>Deposit status</TableHead>
+                  <TableHead>Proof photos</TableHead>
                   <TableHead>Rental status</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
@@ -149,7 +189,7 @@ export default function ToolRentalsPage() {
               <TableBody>
                 {rentalsTable.pageItems.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
                       {rentalsTable.hasActiveFilters
                         ? "No tool rentals match your search or filter."
                         : "No tool rentals yet."}
@@ -158,6 +198,9 @@ export default function ToolRentalsPage() {
                 ) : (
                   rentalsTable.pageItems.map((r) => {
                     const dep = getDeposit(r.id);
+                    const outReport = getReport(r.id, "checkout");
+                    const inReport = getReport(r.id, "return");
+                    const hasPhotos = Boolean(outReport?.photoUrl || inReport?.photoUrl);
                     return (
                       <TableRow key={r.id}>
                         <TableCell className="font-mono text-xs font-medium">{r.rentalNo}</TableCell>
@@ -187,6 +230,24 @@ export default function ToolRentalsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
+                          {hasPhotos ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 gap-1.5 px-2 text-xs"
+                              onClick={() => setProofTarget(r)}
+                            >
+                              <Camera className="size-3.5 text-primary" />
+                              {[outReport?.photoUrl ? "Out" : null, inReport?.photoUrl ? "In" : null]
+                                .filter(Boolean)
+                                .join(" / ")}
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <Badge
                             variant="outline"
                             className={`capitalize ${rentalBadgeStyles[r.status]}`}
@@ -200,7 +261,7 @@ export default function ToolRentalsPage() {
                               <Button
                                 size="sm"
                                 variant="default"
-                                onClick={() => approveReservedTool(r.id)}
+                                onClick={() => openApprove(r)}
                               >
                                 <CheckCircle2 className="mr-1.5 size-3.5" />
                                 Check out
@@ -249,8 +310,178 @@ export default function ToolRentalsPage() {
         onOpenChange={(open) => !open && setReturnTarget(null)}
         rental={returnTarget}
         toolName={returnTarget ? getToolName(returnTarget.toolId) : ""}
+        checkoutReport={returnTarget ? getReport(returnTarget.id, "checkout") : undefined}
         onSubmit={returnTool}
       />
+
+      {/* Mobile-friendly Checkout Proof Dialog for reserved mobile requests */}
+      <Dialog
+        open={!!approveTarget}
+        onOpenChange={(open) => !open && !approving && setApproveTarget(null)}
+      >
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Check out {approveTarget ? getToolName(approveTarget.toolId) : "tool"}</DialogTitle>
+            <DialogDescription>
+              {approveTarget
+                ? `Handover to ${getCustomerName(approveTarget.customerId)}. Deposit: ${formatInr(approveTarget.depositInr)}.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-4 py-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!approveTarget) return;
+              setApproving(true);
+              const ok = await approveReservedTool(approveTarget.id, {
+                conditionGrade: approveGrade,
+                notes: approveNotes,
+                photoDataUrl: approvePhoto,
+              });
+              setApproving(false);
+              if (ok) setApproveTarget(null);
+            }}
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor="approve-grade">Condition out</Label>
+              <Select
+                value={approveGrade}
+                onValueChange={(v) => v && setApproveGrade(v as ConditionGrade)}
+              >
+                <SelectTrigger id="approve-grade">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {conditionGrades.map((g) => (
+                    <SelectItem key={g} value={g} className="capitalize">
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="approve-notes">Inspection notes</Label>
+              <Textarea
+                id="approve-notes"
+                rows={2}
+                placeholder="e.g. All accessories intact, tank clean."
+                value={approveNotes}
+                onChange={(e) => setApproveNotes(e.target.value)}
+              />
+            </div>
+            <ConditionPhotoField
+              label="Checkout photo (condition proof)"
+              hint="Snap the tool before handover as proof in case of damage on return."
+              value={approvePhoto}
+              onChange={setApprovePhoto}
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={approving}
+                onClick={() => setApproveTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={approving}>
+                {approving ? "Checking out…" : "Confirm checkout"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Before / After Proof Photos Comparison Dialog */}
+      <Dialog open={!!proofTarget} onOpenChange={(open) => !open && setProofTarget(null)}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              Condition proof · {proofTarget ? getToolName(proofTarget.toolId) : ""}
+            </DialogTitle>
+            <DialogDescription>
+              {proofTarget
+                ? `${proofTarget.rentalNo} · ${getCustomerName(proofTarget.customerId)}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-2 sm:grid-cols-2">
+            <div className="space-y-2 rounded-xl border p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Checkout (before)
+                </span>
+                {proofCheckout ? (
+                  <Badge variant="outline" className="capitalize text-[10px]">
+                    {proofCheckout.conditionGrade}
+                  </Badge>
+                ) : null}
+              </div>
+              {proofCheckout?.photoUrl ? (
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-muted">
+                  <Image
+                    src={proofCheckout.photoUrl}
+                    alt="Tool at checkout"
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+              ) : (
+                <div className="flex aspect-[4/3] items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
+                  No checkout photo
+                </div>
+              )}
+              {proofCheckout?.notes ? (
+                <p className="text-xs text-muted-foreground">{proofCheckout.notes}</p>
+              ) : null}
+            </div>
+
+            <div className="space-y-2 rounded-xl border p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Return (after)
+                </span>
+                {proofReturn ? (
+                  <Badge variant="outline" className="capitalize text-[10px]">
+                    {proofReturn.conditionGrade}
+                  </Badge>
+                ) : null}
+              </div>
+              {proofReturn?.photoUrl ? (
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-muted">
+                  <Image
+                    src={proofReturn.photoUrl}
+                    alt="Tool at return"
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+              ) : (
+                <div className="flex aspect-[4/3] items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">
+                  No return photo yet
+                </div>
+              )}
+              {proofReturn?.notes ? (
+                <p className="text-xs text-muted-foreground">{proofReturn.notes}</p>
+              ) : null}
+              {proofReturn && proofReturn.damageDeductionInr > 0 ? (
+                <p className="text-xs font-medium text-destructive">
+                  Deduction: {formatInr(proofReturn.damageDeductionInr)}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setProofTarget(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </FleetPageShell>
   );
 }

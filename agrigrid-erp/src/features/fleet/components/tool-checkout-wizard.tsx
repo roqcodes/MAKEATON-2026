@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 
+import { ConditionPhotoField } from "@/components/erp/condition-photo-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,6 +58,7 @@ export function ToolCheckoutWizard({
   });
   const [conditionGrade, setConditionGrade] = React.useState<ConditionGrade>("good");
   const [notes, setNotes] = React.useState("");
+  const [photoDataUrl, setPhotoDataUrl] = React.useState<string | undefined>(undefined);
   const [error, setError] = React.useState<string | null>(null);
 
   const selectedTool = tools.find((t) => t.id === toolId);
@@ -71,6 +73,7 @@ export function ToolCheckoutWizard({
     setStep(1);
     setError(null);
     setNotes("");
+    setPhotoDataUrl(undefined);
   };
 
   const handleFinish = async () => {
@@ -81,6 +84,7 @@ export function ToolCheckoutWizard({
       depositInr: Number(depositInr),
       conditionGrade,
       notes,
+      photoDataUrl,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Please verify all fields.");
@@ -101,7 +105,7 @@ export function ToolCheckoutWizard({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tool Checkout Wizard</DialogTitle>
           <DialogDescription>Step {step} of 2</DialogDescription>
@@ -206,6 +210,13 @@ export function ToolCheckoutWizard({
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
+
+            <ConditionPhotoField
+              label="Checkout photo (condition proof)"
+              hint="Snap the tool before handover so you have proof if returned damaged."
+              value={photoDataUrl}
+              onChange={setPhotoDataUrl}
+            />
           </div>
         )}
 

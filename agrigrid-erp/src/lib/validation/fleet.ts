@@ -106,6 +106,7 @@ export const checkoutToolSchema = z.object({
   depositInr: z.coerce.number().min(0, "Deposit cannot be negative"),
   conditionGrade: z.enum(conditionGrades).default("good"),
   notes: z.string().max(300).optional().default(""),
+  photoDataUrl: optionalImageDataUrl,
 });
 
 export type CheckoutToolInput = z.infer<typeof checkoutToolSchema>;
@@ -116,6 +117,7 @@ export const returnToolSchema = z.object({
   damageCodes: z.array(z.string()).default([]),
   manualDeductionInr: z.coerce.number().min(0).default(0),
   notes: z.string().max(300).optional().default(""),
+  photoDataUrl: optionalImageDataUrl,
 });
 
 export type ReturnToolInput = z.infer<typeof returnToolSchema>;

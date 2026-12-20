@@ -1197,17 +1197,33 @@ export async function checkoutToolRecord(input: CheckoutToolInput): Promise<Ok> 
     amount_inr: input.depositInr,
     status: "held",
   });
+  const rentalId = (rental as { id: string }).id;
+  let checkoutPhotoUrl: string | null = null;
+  if (input.photoDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "asset-images",
+      folder: `${orgId}/tool-condition`,
+      fileName: `${rentalId}-checkout`,
+      value: input.photoDataUrl,
+    });
+    checkoutPhotoUrl = uploaded.publicUrl ?? input.photoDataUrl;
+  }
   await supabase.from("tool_condition_records").insert({
     organization_id: orgId,
-    tool_rental_id: (rental as { id: string }).id,
+    tool_rental_id: rentalId,
     phase: "checkout",
     condition_grade: input.conditionGrade,
     condition_notes: input.notes || input.conditionGrade,
+    photo_url: checkoutPhotoUrl,
   });
   return saved();
 }
 
-export async function approveReservedToolRecord(rentalId: string): Promise<Ok> {
+export async function approveReservedToolRecord(
+  rentalId: string,
+  details?: { conditionGrade?: string; notes?: string; photoDataUrl?: string },
+): Promise<Ok> {
   const { orgId, supabase } = await db();
   const { data: rental, error: fetchErr } = await supabase
     .from("tool_rentals")
@@ -1244,6 +1260,18 @@ export async function approveReservedToolRecord(rentalId: string): Promise<Ok> {
     });
   }
 
+  let checkoutPhotoUrl: string | null = null;
+  if (details?.photoDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "asset-images",
+      folder: `${orgId}/tool-condition`,
+      fileName: `${row.id}-checkout`,
+      value: details.photoDataUrl,
+    });
+    checkoutPhotoUrl = uploaded.publicUrl ?? details.photoDataUrl;
+  }
+
   const { data: existingCond } = await supabase
     .from("tool_condition_records")
     .select("id")
@@ -1256,9 +1284,19 @@ export async function approveReservedToolRecord(rentalId: string): Promise<Ok> {
       organization_id: orgId,
       tool_rental_id: row.id,
       phase: "checkout",
-      condition_grade: "good",
-      condition_notes: "Approved from mobile reservation",
+      condition_grade: details?.conditionGrade ?? "good",
+      condition_notes: details?.notes?.trim() || "Approved from mobile reservation",
+      photo_url: checkoutPhotoUrl,
     });
+  } else if (checkoutPhotoUrl || details?.notes || details?.conditionGrade) {
+    await supabase
+      .from("tool_condition_records")
+      .update({
+        ...(details?.conditionGrade ? { condition_grade: details.conditionGrade } : {}),
+        ...(details?.notes?.trim() ? { condition_notes: details.notes.trim() } : {}),
+        ...(checkoutPhotoUrl ? { photo_url: checkoutPhotoUrl } : {}),
+      })
+      .eq("id", (existingCond as { id: string }).id);
   }
 
   return saved();
@@ -1355,12 +1393,26 @@ export async function returnToolRecord(input: ReturnToolInput): Promise<Ok> {
       status: nextAvailable === 0 ? "allocated" : "available",
     })
     .eq("id", row.asset_id);
+  let returnPhotoUrl: string | null = null;
+  if (input.photoDataUrl) {
+    const uploaded = await uploadImageDataUrl({
+      supabase,
+      bucket: "asset-images",
+      folder: `${orgId}/tool-condition`,
+      fileName: `${row.id}-return`,
+      value: input.photoDataUrl,
+    });
+    returnPhotoUrl = uploaded.publicUrl ?? input.photoDataUrl;
+  }
   await supabase.from("tool_condition_records").insert({
     organization_id: orgId,
     tool_rental_id: row.id,
     phase: "return",
+    condition_grade: input.conditionGrade,
+    damage_codes: input.damageCodes,
     condition_notes: input.notes || input.conditionGrade,
     damage_deduction_inr: deduction,
+    photo_url: returnPhotoUrl,
   });
   const startMs = row.checked_out_at ? new Date(row.checked_out_at).getTime() : Date.now();
   const endMs = new Date(returnedAtIso).getTime();

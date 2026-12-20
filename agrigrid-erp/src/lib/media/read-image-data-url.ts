@@ -26,7 +26,65 @@ export async function readClipboardImageAsDataUrl(
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
-    return readImageFileAsDataUrl(file);
+    return readCompressedImageAsDataUrl(file);
   }
   return null;
+}
+
+/**
+ * Resizes and JPEG-compresses photos (including 3–8 MB mobile camera captures)
+ * so they fit cleanly under Next.js Server Action payload limits and upload fast
+ * on field networks.
+ */
+export function readCompressedImageAsDataUrl(
+  file: File,
+  options?: { maxDimension?: number; quality?: number },
+): Promise<string> {
+  const maxDimension = options?.maxDimension ?? 1280;
+  const quality = options?.quality ?? 0.78;
+
+  if (!file.type.startsWith("image/")) {
+    return Promise.reject(new Error("Choose an image file."));
+  }
+  if (file.size > 15_000_000) {
+    return Promise.reject(new Error("Image is too large (max 15 MB)."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          const scale = Math.min(maxDimension / width, maxDimension / height);
+          width = Math.max(1, Math.round(width * scale));
+          height = Math.max(1, Math.round(height * scale));
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Could not process image."));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/jpeg", quality);
+        resolve(compressed);
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error("Could not compress image."));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      if (file.size <= MAX_BYTES) {
+        readImageFileAsDataUrl(file).then(resolve).catch(reject);
+      } else {
+        reject(new Error("Could not load photo. Try another image format."));
+      }
+    };
+    img.src = objectUrl;
+  });
 }

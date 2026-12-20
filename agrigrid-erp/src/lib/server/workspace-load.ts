@@ -842,16 +842,29 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
           createdAt: String(row.created_at),
         };
       }),
-      conditionReports: (rows(conditionsRes) as Record<string, unknown>[]).map((row) => ({
-        id: String(row.id),
-        toolRentalId: String(row.tool_rental_id),
-        phase: row.phase as "checkout" | "return",
-        conditionGrade: "good" as const,
-        damageCodes: [],
-        notes: String(row.condition_notes ?? ""),
-        damageDeductionInr: Number(row.damage_deduction_inr ?? 0),
-        recordedAt: String(row.recorded_at),
-      })),
+      conditionReports: (rows(conditionsRes) as Record<string, unknown>[]).map((row) => {
+        const rawGrade = String(row.condition_grade ?? "good");
+        const conditionGrade: FleetState["conditionReports"][number]["conditionGrade"] =
+          rawGrade === "excellent" ||
+          rawGrade === "good" ||
+          rawGrade === "fair" ||
+          rawGrade === "damaged" ||
+          rawGrade === "unusable"
+            ? rawGrade
+            : "good";
+        const rawCodes = Array.isArray(row.damage_codes) ? row.damage_codes : [];
+        return {
+          id: String(row.id),
+          toolRentalId: String(row.tool_rental_id),
+          phase: row.phase as "checkout" | "return",
+          conditionGrade,
+          damageCodes: rawCodes.map(String),
+          notes: String(row.condition_notes ?? ""),
+          damageDeductionInr: Number(row.damage_deduction_inr ?? 0),
+          photoUrl: row.photo_url ? String(row.photo_url) : undefined,
+          recordedAt: String(row.recorded_at),
+        };
+      }),
       maintenanceSchedules: (() => {
         const persisted = (rows(schedulesRes) as Record<string, unknown>[]).map((row) => {
           const asset = assets.find((a) => String(a.id) === String(row.asset_id));
