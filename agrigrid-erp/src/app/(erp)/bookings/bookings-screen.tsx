@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { DispatchBookings } from "@/app/(erp)/bookings/dispatch-bookings";
 import { ErpTable } from "@/components/erp/erp-table";
 import { EmptyState } from "@/components/erp/empty-state";
 import { PageHeader } from "@/components/erp/page-header";
@@ -36,7 +35,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createRecordedBookingAction } from "@/features/bookings/actions";
 import type { BookingFormOptions, RecordedBooking } from "@/lib/services/bookings";
 
@@ -124,72 +122,55 @@ export function BookingsScreen({
       />
 
       <div className="erp-page-body">
-        <Tabs defaultValue="recorded" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="recorded">Recorded ({recorded.length})</TabsTrigger>
-            <TabsTrigger value="dispatch">Dispatch session</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="recorded">
-            {recorded.length === 0 ? (
-              <EmptyState
-                title="No recorded bookings"
-                description="Register a farmer and a field, then record the service they need."
-                action={{ label: "Record booking", onClick: () => setOpen(true) }}
-              />
-            ) : (
-              <ErpTable>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Booking</TableHead>
-                      <TableHead>Farmer</TableHead>
-                      <TableHead>Field</TableHead>
-                      <TableHead>Service</TableHead>
-                      <TableHead className="text-right">Estimate</TableHead>
-                      <TableHead>Status</TableHead>
+        {recorded.length === 0 ? (
+          <EmptyState
+            title="No recorded bookings"
+            description="Register a farmer and a field, then record the service they need. Confirm, queue, and allocate from Schedule."
+            action={{ label: "Record booking", onClick: () => setOpen(true) }}
+          />
+        ) : (
+          <ErpTable>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Booking</TableHead>
+                  <TableHead>Farmer</TableHead>
+                  <TableHead>Field</TableHead>
+                  <TableHead>Service</TableHead>
+                  <TableHead className="text-right">Estimate</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recorded.map((row) => {
+                  const qty = row.estimatedQuantity ?? 0;
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-medium">{row.bookingNo}</TableCell>
+                      <TableCell>{row.customerName}</TableCell>
+                      <TableCell>
+                        {row.fieldLabel}
+                        {row.villageName ? (
+                          <span className="block text-xs text-muted-foreground">{row.villageName}</span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{row.serviceName}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {inr(row.agreedRateInr)}
+                        <span className="block text-xs text-muted-foreground">
+                          {qty} {row.pricingUnit}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{row.status}</Badge>
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recorded.map((row) => {
-                      const qty = row.estimatedQuantity ?? 0;
-                      return (
-                        <TableRow key={row.id}>
-                          <TableCell className="font-medium">{row.bookingNo}</TableCell>
-                          <TableCell>{row.customerName}</TableCell>
-                          <TableCell>
-                            {row.fieldLabel}
-                            {row.villageName ? (
-                              <span className="block text-xs text-muted-foreground">{row.villageName}</span>
-                            ) : null}
-                          </TableCell>
-                          <TableCell>{row.serviceName}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {inr(row.agreedRateInr)}
-                            <span className="block text-xs text-muted-foreground">
-                              {qty} {row.pricingUnit}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{row.status}</Badge>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </ErpTable>
-            )}
-          </TabsContent>
-
-          <TabsContent value="dispatch" className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Queue order, Hindi confirmation text, and assignment conflict checks for this browser session.
-              Recorded bookings above are the organization record.
-            </p>
-            <DispatchBookings embedded />
-          </TabsContent>
-        </Tabs>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </ErpTable>
+        )}
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>

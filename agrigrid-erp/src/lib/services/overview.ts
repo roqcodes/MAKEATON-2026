@@ -2,7 +2,6 @@ import { getOrgContext } from "@/lib/services/org";
 import { createClient } from "@/lib/supabase/server";
 
 export type OverviewMetrics = {
-  openEnquiries: number;
   activeBookings: number;
   machinesUtilized: string;
   operatorsOnDuty: number;
@@ -40,7 +39,6 @@ export type OverviewDashboard = {
 
 const EMPTY: OverviewDashboard = {
   metrics: {
-    openEnquiries: 0,
     activeBookings: 0,
     machinesUtilized: "0%",
     operatorsOnDuty: 0,
@@ -76,7 +74,6 @@ export async function getOverviewDashboard(): Promise<OverviewDashboard> {
     const orgId = org.organizationId;
 
     const [
-      enquiriesRes,
       bookingsCountRes,
       assetsRes,
       operatorsRes,
@@ -86,11 +83,6 @@ export async function getOverviewDashboard(): Promise<OverviewDashboard> {
       breakdownsRes,
       notificationsRes,
     ] = await Promise.all([
-      supabase
-        .from("enquiries")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", orgId)
-        .in("status", ["open", "qualified"]),
       supabase
         .from("bookings")
         .select("id", { count: "exact", head: true })
@@ -142,7 +134,6 @@ export async function getOverviewDashboard(): Promise<OverviewDashboard> {
         .limit(3),
     ]);
 
-    const openEnquiries = enquiriesRes.count ?? 0;
     const activeBookings = bookingsCountRes.count ?? 0;
     const assets = assetsRes.data ?? [];
     const inUse = assets.filter((a) =>
@@ -232,7 +223,6 @@ export async function getOverviewDashboard(): Promise<OverviewDashboard> {
 
     return {
       metrics: {
-        openEnquiries,
         activeBookings,
         machinesUtilized,
         operatorsOnDuty,

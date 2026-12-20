@@ -22,6 +22,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#14503B",
 };
 
 export const metadata: Metadata = {
@@ -30,6 +31,11 @@ export const metadata: Metadata = {
     template: `%s · ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  appleWebApp: {
+    capable: true,
+    title: "AgriGrid Field",
+    statusBarStyle: "default",
+  },
 };
 
 export default function RootLayout({

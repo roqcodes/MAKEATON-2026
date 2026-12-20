@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 
-import { createRecordedBooking } from "@/lib/services/bookings";
+import { createRecordedBooking, listBookingFormOptions } from "@/lib/services/bookings";
+
+export async function fetchBookingFormOptionsAction() {
+  return listBookingFormOptions();
+}
 
 export async function createRecordedBookingAction(input: {
   customerId: string;

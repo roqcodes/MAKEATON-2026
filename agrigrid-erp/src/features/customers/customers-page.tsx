@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { Languages, MapPin, Phone, Plus, UserRound, Users } from "lucide-react";
 import { toast } from "sonner";
 
-import { ActivityTimeline } from "@/components/erp/activity-timeline";
 import { EmptyState } from "@/components/erp/empty-state";
 import { EntityDrawer } from "@/components/erp/entity-drawer";
 import { ErpTable, tableCellTruncate } from "@/components/erp/erp-table";
@@ -290,21 +289,6 @@ export function CustomersPage({ initialCustomers, villages, org }: CustomersPage
                   ))}
                 </ul>
               )}
-            </section>
-            <section className="space-y-2">
-              <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Recent enquiries
-              </h4>
-              <ActivityTimeline
-                items={detail.enquiries.map((e) => ({
-                  id: e.id,
-                  title: `${e.channel.replace("_", " ")} · ${e.status}`,
-                  description: e.requestedService ?? e.notes,
-                  timestamp: e.createdAt,
-                  tone: e.channel === "missed_call" ? "warning" : "default",
-                }))}
-                emptyLabel="No enquiries logged."
-              />
             </section>
             <section className="space-y-2">
               <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

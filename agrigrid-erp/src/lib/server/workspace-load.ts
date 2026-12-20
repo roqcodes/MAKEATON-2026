@@ -401,6 +401,7 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         bookedAcres: Number(booking?.estimated_quantity ?? 0),
         machineId: String(primary?.asset_id ?? ""),
         machineName: assetName.get(String(primary?.asset_id ?? "")) ?? "",
+        assignedOperatorId: row.assigned_operator_id ? String(row.assigned_operator_id) : undefined,
         operatorName: operator?.display_name ?? "",
         scheduledDate: String(booking?.scheduled_start ?? row.started_at ?? ""),
         status: workStatus(String(row.status)),

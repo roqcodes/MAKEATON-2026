@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { siteConfig } from "@/config/site";
+import { canAccessPath, homeForRole, usesOperatorApp } from "@/lib/auth/rbac";
+import type { OrgRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -129,12 +131,13 @@ export function AuthScreen({ initialMode = "sign-in" }: { initialMode?: Mode }) 
         data: { user },
       } = await supabase.auth.getUser();
       if (user) {
-        const { data: membership } = await supabase
+        const { data: membershipRow } = await supabase
           .from("organization_members")
-          .select("organization_id")
+          .select("organization_id, role")
           .eq("user_id", user.id)
           .eq("is_active", true)
           .maybeSingle();
+        const membership = membershipRow as { organization_id: string; role: string } | null;
         if (!membership) {
           setEmail(emailValue);
           setFormKey((key) => key + 1);
@@ -143,6 +146,12 @@ export function AuthScreen({ initialMode = "sign-in" }: { initialMode?: Mode }) 
           );
           return;
         }
+        const role = String(membership.role) as OrgRole;
+        const destination =
+          canAccessPath(role, nextPath) ? nextPath : homeForRole(role);
+        router.push(usesOperatorApp(role) && !nextPath.startsWith("/ops") ? homeForRole(role) : destination);
+        router.refresh();
+        return;
       }
 
       router.push(nextPath);

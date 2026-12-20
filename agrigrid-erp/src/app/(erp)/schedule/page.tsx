@@ -16,7 +16,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DispatchBookings } from "@/app/(erp)/bookings/dispatch-bookings";
 import { QueuePositionBadge } from "@/features/bookings/components/queue-position-badge";
+import { fetchBookingFormOptionsAction } from "@/features/bookings/actions";
+import type { BookingFormOptions } from "@/lib/services/bookings";
 import { useOrchestration } from "@/features/orchestration/orchestration-store";
 import { ConflictAlert } from "@/features/scheduling/components/conflict-alert";
 import { RainRescheduleDialog } from "@/features/scheduling/components/rain-reschedule-dialog";
@@ -41,6 +44,11 @@ export default function SchedulePage() {
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [rainOpen, setRainOpen] = React.useState(false);
   const [allocateTarget, setAllocateTarget] = React.useState<BookingRecord | null>(null);
+  const [bookingOptions, setBookingOptions] = React.useState<BookingFormOptions | null>(null);
+
+  React.useEffect(() => {
+    void fetchBookingFormOptionsAction().then(setBookingOptions);
+  }, []);
 
   const waitingToSchedule = state.bookings
     .filter((b) => b.status === "queued" || b.status === "confirmed")
@@ -60,6 +68,7 @@ export default function SchedulePage() {
           <FleetTabsList>
             <FleetTabTrigger value="dispatch">Dispatch</FleetTabTrigger>
             <FleetTabTrigger value="calendar">Calendar</FleetTabTrigger>
+            <FleetTabTrigger value="queue">Queue &amp; confirm</FleetTabTrigger>
           </FleetTabsList>
         }
         actions={
@@ -149,6 +158,18 @@ export default function SchedulePage() {
 
           <TabsContent value="calendar" className="mt-0 data-[state=inactive]:hidden">
             <ScheduleCalendar reservations={state.reservations} bookings={state.bookings} />
+          </TabsContent>
+
+          <TabsContent value="queue" className="mt-0 data-[state=inactive]:hidden">
+            <p className="text-sm text-muted-foreground">
+              Session quotes, fair queue order, Hindi confirmations, and status audit for this dispatch
+              window. Saved bookings also appear on Bookings.
+            </p>
+            {bookingOptions ? (
+              <DispatchBookings options={bookingOptions} />
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">Loading queue tools…</p>
+            )}
           </TabsContent>
         </div>
       </div>

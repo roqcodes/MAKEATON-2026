@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { erpNavigation } from "@/config/navigation";
+import { useStaffSession } from "@/features/session/session-context";
+import { navigationForRole } from "@/lib/auth/rbac";
 import {
   CommandDialog,
   CommandEmpty,
@@ -25,6 +27,8 @@ type CommandPaletteProps = {
 
 export function CommandPalette({ open: controlledOpen, onOpenChange }: CommandPaletteProps = {}) {
   const router = useRouter();
+  const session = useStaffSession();
+  const groups = session ? navigationForRole(session.role) : erpNavigation;
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
@@ -58,7 +62,7 @@ export function CommandPalette({ open: controlledOpen, onOpenChange }: CommandPa
       <CommandInput placeholder="Jump to module…" />
       <CommandList>
         <CommandEmpty>No modules found.</CommandEmpty>
-        {erpNavigation.map((group, idx) => (
+        {groups.map((group, idx) => (
           <div key={group.label}>
             {idx > 0 ? <CommandSeparator /> : null}
             <CommandGroup heading={group.label}>

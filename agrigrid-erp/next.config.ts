@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/control-tower", destination: "/overview", permanent: false },
+      { source: "/enquiries", destination: "/bookings", permanent: false },
+      { source: "/active-jobs", destination: "/work-orders", permanent: false },
       { source: "/intelligence", destination: "/overview", permanent: false },
       { source: "/digital-twin", destination: "/overview", permanent: false },
     ];

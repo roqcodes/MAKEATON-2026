@@ -5,7 +5,6 @@ export const overviewMetrics = {
   machinesUtilized: "78%",
   villageReceivables: "₹4.2L",
   operatorsOnDuty: 8,
-  openEnquiries: 11,
   toolRentalsOverdue: 3,
 } as const;
 

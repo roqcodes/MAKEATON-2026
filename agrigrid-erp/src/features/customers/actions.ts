@@ -33,18 +33,15 @@ export async function fetchCustomersAction(filters: CustomerListFilters = {}) {
 }
 
 export async function fetchCustomerDetailAction(customerId: string) {
-  const [customer, fields, enquiriesModule] = await Promise.all([
+  const [customer, fields] = await Promise.all([
     listCustomers().then((rows) => rows.find((c) => c.id === customerId) ?? null),
     listFields({ customerId }),
-    import("@/lib/services/enquiries").then((m) =>
-      m.listEnquiries().then((e) => e.filter((x) => x.customerId === customerId).slice(0, 5)),
-    ),
   ]);
   const villages = await listVillages();
   const groups = await listFarmerGroups();
   const agreements = await listPricingAgreements();
   const org = await getOrgContext();
-  return { customer, fields, enquiries: enquiriesModule, villages, groups, agreements, org };
+  return { customer, fields, villages, groups, agreements, org };
 }
 
 export async function saveCustomerAction(input: UpsertCustomerInput) {
@@ -87,7 +84,7 @@ export async function saveVillageAction(input: UpsertVillageSchemaInput) {
     revalidatePath("/villages");
     revalidatePath("/customers");
     revalidatePath("/fields");
-    revalidatePath("/operators");
+    revalidatePath("/admin/people");
     revalidatePath("/schedule");
   }
   return result;

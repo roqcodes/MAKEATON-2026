@@ -1,2 +1,4 @@
 # env files
 .env*
+/agrigrid-erp/.env
+/agrigrid-mobile/.env

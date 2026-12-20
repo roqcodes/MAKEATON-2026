@@ -15,7 +15,6 @@ import {
   Layers,
   LayoutDashboard,
   MapPin,
-  MessageSquare,
   Package,
   Settings,
   Shield,
@@ -60,10 +59,7 @@ export const erpNavigation: NavGroup[] = [
   {
     label: "Bookings",
     icon: CalendarDays,
-    items: [
-      { title: "Bookings", href: "/bookings", icon: CalendarDays },
-      { title: "Enquiries", href: "/enquiries", icon: MessageSquare },
-    ],
+    items: [{ title: "Bookings", href: "/bookings", icon: CalendarDays }],
   },
   {
     label: "Operations",
@@ -71,7 +67,6 @@ export const erpNavigation: NavGroup[] = [
     items: [
       { title: "Schedule", href: "/schedule", icon: CalendarDays },
       { title: "Work orders", href: "/work-orders", icon: ClipboardList },
-      { title: "Active jobs", href: "/active-jobs", icon: Tractor },
     ],
   },
   {
@@ -91,8 +86,7 @@ export const erpNavigation: NavGroup[] = [
     label: "Workforce",
     icon: IdCard,
     items: [
-      { title: "Staff", href: "/admin/people", icon: Users },
-      { title: "Operators", href: "/operators", icon: Tractor },
+      { title: "People", href: "/admin/people", icon: Users },
       { title: "Payroll", href: "/admin/payroll", icon: IdCard },
     ],
   },

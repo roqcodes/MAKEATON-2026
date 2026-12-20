@@ -13,7 +13,6 @@ import {
   Plus,
 } from "lucide-react";
 
-import { PageHeader } from "@/components/erp/page-header";
 import { Stat, StatStrip } from "@/components/erp/stat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,13 +71,7 @@ const bookingStatusStyles: Record<BookingStatus, string> = {
   no_show: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
-export function DispatchBookings({
-  embedded = false,
-  options,
-}: {
-  embedded?: boolean;
-  options?: BookingFormOptions;
-}) {
+export function DispatchBookings({ options }: { options?: BookingFormOptions }) {
   const router = useRouter();
   const { state, confirmBooking, enqueueBooking, reorderQueue } = useOrchestration();
   const formOptions = options ?? { customers: [], fields: [], services: [] };
@@ -146,29 +139,13 @@ export function DispatchBookings({
 
   return (
     <div className="flex flex-1 flex-col">
-      {embedded ? null : (
-        <PageHeader
-          title="Dispatch session"
-          description="Quotes, confirmations, queue, and scheduling."
-          crumbs={[{ label: "Bookings", href: "/bookings" }, { label: "Dispatch session" }]}
-          actions={
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1.5 size-4" />
-              Session quote
-            </Button>
-          }
-        />
-      )}
-
-      <div className={embedded ? "flex flex-col gap-4" : "erp-page-body"}>
-        {embedded ? (
-          <div className="flex justify-end">
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1.5 size-4" />
-              Session quote
-            </Button>
-          </div>
-        ) : null}
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-end">
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-1.5 size-4" />
+            Session quote
+          </Button>
+        </div>
         <StatStrip className="erp-scroll-x flex-nowrap sm:flex-wrap">
           <Stat compact icon={CalendarCheck} label="Total bookings" value={String(state.bookings.length)} />
           <Stat compact icon={ListOrdered} tone="info" label="Seed drill queue" value={String(queuedSeedDrills.length)} />

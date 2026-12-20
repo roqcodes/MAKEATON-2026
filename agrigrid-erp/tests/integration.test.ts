@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hasRole, shouldRedirectToLogin } from "@/lib/auth/guards";
+import { canAccessPath, homeForRole, navigationForRole, usesOperatorApp } from "@/lib/auth/rbac";
 import {
   createWebhookEnquiry,
   processMobileJobCompletion,
@@ -29,6 +30,22 @@ describe("Phase 07 — Integration & QA", () => {
     expect(hasRole("accounts", ["owner", "accounts"])).toBe(true);
     expect(hasRole("viewer", ["owner", "accounts"])).toBe(false);
     expect(hasRole("mechanic", ["mechanic", "owner"])).toBe(true);
+  });
+
+  it("sends operators to the field app and keeps them out of ERP", () => {
+    expect(usesOperatorApp("operator")).toBe(true);
+    expect(homeForRole("operator")).toBe("/ops");
+    expect(canAccessPath("operator", "/overview")).toBe(false);
+    expect(canAccessPath("operator", "/ops")).toBe(true);
+    expect(canAccessPath("operator", "/ops/jobs")).toBe(true);
+    expect(canAccessPath("accounts", "/ops")).toBe(false);
+    expect(canAccessPath("accounts", "/finance/invoices")).toBe(true);
+    expect(canAccessPath("mechanic", "/admin/people")).toBe(false);
+    expect(canAccessPath("dispatcher", "/schedule")).toBe(true);
+    expect(canAccessPath("dispatcher", "/admin/people")).toBe(true);
+    expect(canAccessPath("dispatcher", "/admin/people/new")).toBe(false);
+    expect(navigationForRole("operator")).toEqual([]);
+    expect(navigationForRole("mechanic").some((g) => g.items.some((i) => i.href.startsWith("/fleet")))).toBe(true);
   });
 
   it("handles mobile completion idempotency (duplicate POST returns original result)", () => {

@@ -1,19 +1,22 @@
 import { NextResponse } from "next/server";
 
+import { getStaffSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getOrgContext } from "@/lib/services/org";
 
 export async function GET() {
   try {
     const org = await getOrgContext();
+    const session = await getStaffSession();
     const supabase = await createClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from("work_orders")
       .select(
         `
         id,
         work_order_no,
         status,
+        assigned_operator_id,
         bookings (
           booking_no,
           estimated_quantity,
@@ -24,9 +27,16 @@ export async function GET() {
       `,
       )
       .eq("organization_id", org.organizationId)
-      .in("status", ["assigned", "in_progress"])
+      .in("status", ["assigned", "in_progress", "paused", "scheduled"])
       .order("updated_at", { ascending: false })
       .limit(50);
+    if (session?.role === "operator") {
+      if (!session.operatorId) {
+        return NextResponse.json({ ok: true, data: [] });
+      }
+      query = query.eq("assigned_operator_id", session.operatorId);
+    }
+    const { data, error } = await query;
 
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
