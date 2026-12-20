@@ -24,6 +24,21 @@ function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
+const STAFF_BLOCK_MESSAGE =
+  "This mobile app is for farmers only. Staff accounts must sign in on the AgriGrid Web ERP.";
+
+async function isStaffAccount(userId: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { data } = await supabase
+    .from("organization_members")
+    .select("id, role")
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+  return Boolean(data);
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   user: null,
@@ -68,13 +83,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithEmail: async (email, password) => {
     if (!supabase) return { ok: false, error: "Supabase not configured" };
     set({ authError: null });
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: normalizeEmail(email),
       password,
     });
     if (error) {
       set({ authError: error.message });
       return { ok: false, error: error.message };
+    }
+    const userId = data.user?.id;
+    if (userId && (await isStaffAccount(userId))) {
+      await supabase.auth.signOut();
+      set({ session: null, user: null, customerId: null, authError: STAFF_BLOCK_MESSAGE });
+      return { ok: false, error: STAFF_BLOCK_MESSAGE };
     }
     await get().refreshProfileLink();
     return { ok: true };
@@ -106,6 +127,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshProfileLink: async () => {
     if (!supabase) return;
     try {
+      const userId = get().user?.id;
+      if (userId && (await isStaffAccount(userId))) {
+        await supabase.auth.signOut();
+        set({ session: null, user: null, customerId: null, authError: STAFF_BLOCK_MESSAGE });
+        return;
+      }
       const linked = await syncFarmerProfileFromErp();
       set({ customerId: linked.customerId, authError: linked.error ?? null });
     } catch (e) {

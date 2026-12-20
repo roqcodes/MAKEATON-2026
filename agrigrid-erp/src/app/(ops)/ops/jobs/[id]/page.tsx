@@ -5,6 +5,8 @@ import { ChevronLeft } from "lucide-react";
 import { JobWorkspace } from "@/components/ops/job-workspace";
 import { loadOperatorWorkspace } from "@/lib/server/operator-load";
 
+export const dynamic = "force-dynamic";
+
 export default async function OpsJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const snap = await loadOperatorWorkspace();

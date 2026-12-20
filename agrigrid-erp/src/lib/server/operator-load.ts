@@ -78,7 +78,7 @@ export async function loadOperatorWorkspace(): Promise<OperatorSnapshot> {
         supabase
           .from("work_orders")
           .select(
-            "id, work_order_no, status, started_at, completed_at, disputed_reason, assigned_operator_id, booking_id, bookings(booking_no, estimated_quantity, scheduled_start, agreed_rate_inr, customers(display_name, phone), fields(label), villages(name), service_catalog_items(code, name)), operators(display_name)",
+            "id, work_order_no, status, started_at, completed_at, disputed_reason, assigned_operator_id, booking_id, bookings(booking_no, asset_id, estimated_quantity, scheduled_start, agreed_rate_inr, customers(display_name, phone), fields(label), villages(name), service_catalog_items(code, name)), operators(display_name)",
           )
           .eq("organization_id", orgId)
           .eq("assigned_operator_id", operatorId)
@@ -126,36 +126,56 @@ export async function loadOperatorWorkspace(): Promise<OperatorSnapshot> {
       const service = booking ? one(booking.service_catalog_items as { code: string; name: string } | null) : null;
       const operator = one(row.operators as { display_name: string } | null);
       const id = String(row.id);
-      const meters = meterRows.filter((m) => String(m.work_order_id) === id);
+      const meters = meterRows
+        .filter((m) => String(m.work_order_id) === id)
+        .sort((a, b) => String(b.captured_at ?? "").localeCompare(String(a.captured_at ?? "")));
       const start = meters.find((m) => m.reading_type === "start");
       const end = meters.find((m) => m.reading_type === "end");
-      const measure = measureRows.find((m) => String(m.work_order_id) === id);
-      const confirmation = confirmRows.find((m) => String(m.work_order_id) === id);
+      const woMeasures = measureRows
+        .filter((m) => String(m.work_order_id) === id)
+        .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
+      const measure = woMeasures[0];
+      const woConfirmations = confirmRows
+        .filter((m) => String(m.work_order_id) === id)
+        .sort((a, b) => String(b.confirmed_at ?? "").localeCompare(String(a.confirmed_at ?? "")));
+      const confirmation = woConfirmations[0];
       const primary = resourceRows.find((r) => String(r.booking_id) === String(row.booking_id) && r.role === "primary");
+      const effectiveAssetId = String(primary?.asset_id ?? booking?.asset_id ?? "");
+      const linkedAssetName = effectiveAssetId ? assetName.get(effectiveAssetId) ?? "" : "";
+      const woEvents = eventRows
+        .filter((e) => String(e.work_order_id) === id)
+        .sort((a, b) => String(b.recorded_at ?? "").localeCompare(String(a.recorded_at ?? "")));
+      const lastPause = woEvents.find((e) => e.event_type === "paused");
+      const rawPauseReason = (lastPause?.payload as { reason?: string } | null)?.reason;
+      const pauseReason =
+        row.status === "paused" &&
+        (rawPauseReason === "rain" || rawPauseReason === "breakdown" || rawPauseReason === "operator_wait")
+          ? rawPauseReason
+          : undefined;
       return {
         id,
         workOrderNo: String(row.work_order_no),
         bookingNo: String(booking?.booking_no ?? ""),
         serviceCode: (() => {
-          const c = String(service?.code ?? "").toUpperCase();
+          const c = String(service?.code ?? linkedAssetName ?? "").toUpperCase();
           if (c.includes("DRILL")) return "SEED_DRILL" as const;
           if (c.includes("REAP")) return "STRAW_REAPER" as const;
           if (c.includes("COMBINE") || c.includes("HARVEST")) return "COMBINE" as const;
           return "TRACTOR_ROTAVATOR" as const;
         })(),
-        serviceName: service?.name ?? "Service",
+        serviceName: service?.name ?? (linkedAssetName || "Field service"),
         customerName: customer?.display_name ?? "",
         customerPhone: customer?.phone ?? "",
         villageName: village?.name ?? "",
         fieldLabel: field?.label ?? "",
         bookedAcres: Number(booking?.estimated_quantity ?? 0),
-        machineId: String(primary?.asset_id ?? ""),
-        machineName: assetName.get(String(primary?.asset_id ?? "")) ?? "",
+        machineId: effectiveAssetId,
+        machineName: linkedAssetName,
         assignedOperatorId: operatorId,
         operatorName: operator?.display_name ?? session.displayName,
         scheduledDate: String(booking?.scheduled_start ?? row.started_at ?? ""),
         status: workStatus(String(row.status)),
-        pauseReason: undefined,
+        pauseReason,
         meterStart: start ? Number(start.engine_hours) : undefined,
         meterEnd: end ? Number(end.engine_hours) : undefined,
         measurement: measure
@@ -169,22 +189,20 @@ export async function loadOperatorWorkspace(): Promise<OperatorSnapshot> {
           : undefined,
         farmerConfirmation: confirmation
           ? {
-              farmerName: customer?.display_name ?? "Farmer",
+              farmerName: String(confirmation.farmer_name ?? customer?.display_name ?? "Farmer"),
               method: "manual",
               otpVerified: true,
               confirmedAt: String(confirmation.confirmed_at ?? ""),
             }
           : undefined,
         evidence: [],
-        events: eventRows
-          .filter((e) => String(e.work_order_id) === id)
-          .map((e) => ({
-            id: String(e.id),
-            eventType: "created" as const,
-            summary: String(e.event_type ?? ""),
-            actor: "operator",
-            recordedAt: String(e.created_at ?? ""),
-          })),
+        events: woEvents.map((e) => ({
+          id: String(e.id),
+          eventType: "created" as const,
+          summary: String(e.event_type ?? ""),
+          actor: "operator",
+          recordedAt: String(e.recorded_at ?? ""),
+        })),
       };
     });
 

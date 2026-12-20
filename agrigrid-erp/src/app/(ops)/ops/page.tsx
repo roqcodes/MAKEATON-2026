@@ -5,6 +5,8 @@ import { JobCard } from "@/components/ops/job-card";
 import { greetingFor, isSameDay } from "@/lib/ops/format";
 import { loadOperatorWorkspace } from "@/lib/server/operator-load";
 
+export const dynamic = "force-dynamic";
+
 export default async function OpsTodayPage() {
   const snap = await loadOperatorWorkspace();
   const name = snap.profile?.displayName ?? snap.session?.displayName ?? "Operator";
@@ -47,19 +49,23 @@ export default async function OpsTodayPage() {
         {today.length === 0 && !active ? (
           <div className="rounded-2xl border border-dashed border-border bg-canvas px-4 py-10 text-center">
             <p className="font-medium">No job on the board yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">Dispatch will assign your next field here.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your manager will assign your next field here.</p>
           </div>
         ) : (
-          today.map((job) => <JobCard key={job.id} job={job} />)
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {today.map((job) => <JobCard key={job.id} job={job} />)}
+          </div>
         )}
       </section>
 
       {upcoming.length > 0 ? (
         <section className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Coming up</p>
-          {upcoming.slice(0, 4).map((job) => (
-            <JobCard key={job.id} job={job} />
-          ))}
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {upcoming.slice(0, 6).map((job) => (
+              <JobCard key={job.id} job={job} />
+            ))}
+          </div>
         </section>
       ) : null}
     </div>
