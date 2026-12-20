@@ -453,7 +453,11 @@ export async function startWorkOrderRecord(workOrderId: string, meterStart?: num
   return saved();
 }
 
-export async function pauseWorkOrderRecord(workOrderId: string, reason: string): Promise<Ok> {
+export async function pauseWorkOrderRecord(
+  workOrderId: string,
+  reason: string,
+  details?: { description?: string; severity?: "low" | "medium" | "high" | "critical" },
+): Promise<Ok> {
   const { orgId, supabase } = await db();
   const { error } = await supabase.from("work_orders").update({ status: "paused" }).eq("id", workOrderId).eq("organization_id", orgId);
   if (error) return fail(error.message);
@@ -461,7 +465,7 @@ export async function pauseWorkOrderRecord(workOrderId: string, reason: string):
     organization_id: orgId,
     work_order_id: workOrderId,
     event_type: "paused",
-    payload: { reason },
+    payload: { reason, ...(details?.description ? { description: details.description } : {}) },
   });
 
   if (reason.toLowerCase().includes("breakdown")) {
@@ -473,14 +477,16 @@ export async function pauseWorkOrderRecord(workOrderId: string, reason: string):
       .eq("organization_id", orgId)
       .maybeSingle();
     const wo = woRow as { work_order_no?: string; booking_id?: string } | null;
+    let assetId: string | null = null;
     if (wo?.booking_id) {
       const { data: resource } = await adminClient
         .from("booking_resources")
         .select("asset_id")
         .eq("booking_id", wo.booking_id)
         .eq("role", "primary")
+        .limit(1)
         .maybeSingle();
-      let assetId = (resource as { asset_id?: string } | null)?.asset_id ?? null;
+      assetId = (resource as { asset_id?: string } | null)?.asset_id ?? null;
       if (!assetId) {
         const { data: bookingRow } = await adminClient
           .from("bookings")
@@ -489,41 +495,52 @@ export async function pauseWorkOrderRecord(workOrderId: string, reason: string):
           .maybeSingle();
         assetId = (bookingRow as { asset_id?: string } | null)?.asset_id ?? null;
       }
-
-      if (assetId) {
-        const woNo = wo.work_order_no ?? workOrderId.slice(0, 8);
-        const { data: existingOpen } = await adminClient
-          .from("breakdown_incidents")
-          .select("id")
-          .eq("organization_id", orgId)
-          .eq("asset_id", assetId)
-          .is("resolved_at", null)
-          .limit(1);
-
-        const description = `high: Work order ${woNo} paused due to machine breakdown`;
-        if (!existingOpen || existingOpen.length === 0) {
-          const { error: bdErr } = await adminClient.from("breakdown_incidents").insert({
-            organization_id: orgId,
-            asset_id: assetId,
-            description,
-            mechanic_notified_at: new Date().toISOString(),
-          });
-          if (bdErr) return fail(`Paused, but could not create breakdown ticket: ${bdErr.message}`);
-        }
-        const { error: assetErr } = await adminClient
-          .from("assets")
-          .update({ status: "breakdown" })
-          .eq("id", assetId)
-          .eq("organization_id", orgId);
-        if (assetErr) return fail(`Paused, but could not update machine status: ${assetErr.message}`);
-        await adminClient.from("notifications").insert({
-          organization_id: orgId,
-          channel: "in_app",
-          title: `Breakdown reported (${woNo})`,
-          body: description,
-        });
-      }
     }
+
+    if (!assetId) {
+      return fail("Work order paused, but no machine is linked to create a mechanic breakdown ticket.");
+    }
+
+    const woNo = wo?.work_order_no ?? workOrderId.slice(0, 8);
+    const { data: existingOpen } = await adminClient
+      .from("breakdown_incidents")
+      .select("id")
+      .eq("organization_id", orgId)
+      .eq("asset_id", assetId)
+      .eq("work_order_id", workOrderId)
+      .is("resolved_at", null)
+      .limit(1);
+
+    const severity = details?.severity ?? "high";
+    const note = details?.description?.trim();
+    const description = note
+      ? `${severity}: [${woNo}] ${note}`
+      : `${severity}: Work order ${woNo} paused due to machine breakdown`;
+
+    if (!existingOpen || existingOpen.length === 0) {
+      const { error: bdErr } = await adminClient.from("breakdown_incidents").insert({
+        organization_id: orgId,
+        asset_id: assetId,
+        work_order_id: workOrderId,
+        description,
+        mechanic_notified_at: new Date().toISOString(),
+      });
+      if (bdErr) return fail(`Paused, but could not create breakdown ticket: ${bdErr.message}`);
+    }
+
+    const { error: assetErr } = await adminClient
+      .from("assets")
+      .update({ status: "breakdown" })
+      .eq("id", assetId)
+      .eq("organization_id", orgId);
+    if (assetErr) return fail(`Paused, but could not update machine status: ${assetErr.message}`);
+
+    await adminClient.from("notifications").insert({
+      organization_id: orgId,
+      channel: "in_app",
+      title: `Breakdown reported (${woNo})`,
+      body: description,
+    });
   }
 
   return saved();
@@ -1528,6 +1545,17 @@ export async function resolveBreakdownRecord(incidentId: string): Promise<Ok> {
   if (!open || open.length === 0) {
     await supabase.from("assets").update({ status: "available" }).eq("id", assetId);
   }
+  return saved();
+}
+
+export async function markNotificationReadRecord(notificationId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("id", notificationId)
+    .eq("organization_id", orgId);
+  if (error) return fail(error.message);
   return saved();
 }
 

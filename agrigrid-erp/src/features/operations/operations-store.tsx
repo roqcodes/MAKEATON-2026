@@ -29,7 +29,11 @@ import type {
 type OperationsContextValue = {
   state: OperationsState;
   startWorkOrder: (workOrderId: string, meterStart?: number) => Promise<boolean>;
-  pauseWorkOrder: (workOrderId: string, reason: "rain" | "breakdown" | "operator_wait") => Promise<boolean>;
+  pauseWorkOrder: (
+    workOrderId: string,
+    reason: "rain" | "breakdown" | "operator_wait",
+    details?: { description?: string; severity?: "low" | "medium" | "high" | "critical" },
+  ) => Promise<boolean>;
   recordMeterReading: (input: MeterReadingInput) => Promise<boolean>;
   recordJobMeasurement: (input: JobMeasurementInput) => Promise<boolean>;
   resolveDispute: (workOrderId: string, agreedAcres: number) => Promise<boolean>;
@@ -66,7 +70,13 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     () => ({
       state,
       startWorkOrder: (id, start) => persist(startWorkOrderRecord(id, start), "Work order started."),
-      pauseWorkOrder: (id, reason) => persist(pauseWorkOrderRecord(id, reason), "Work order paused."),
+      pauseWorkOrder: (id, reason, details) =>
+        persist(
+          pauseWorkOrderRecord(id, reason, details),
+          reason === "breakdown"
+            ? "Work order paused and breakdown alert sent to mechanics."
+            : "Work order paused.",
+        ),
       recordMeterReading: (input) => persist(recordMeterRecord(input), "Meter reading saved."),
       recordJobMeasurement: (input) => persist(recordMeasurementRecord(input), "Acreage saved."),
       resolveDispute: (id, acres) => persist(resolveDisputeRecord(id, acres), "Dispute resolved."),

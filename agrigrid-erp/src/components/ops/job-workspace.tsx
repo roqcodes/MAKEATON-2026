@@ -311,7 +311,12 @@ export function JobWorkspace({ job, fuelLiters }: { job: WorkOrder; fuelLiters: 
                 className={tap}
                 variant="outline"
                 disabled={busy}
-                onClick={() => run(pauseWorkOrderRecord(job.id, "breakdown"), "Paused for breakdown.")}
+                onClick={() =>
+                  run(
+                    pauseWorkOrderRecord(job.id, "breakdown"),
+                    "Paused for breakdown and alert sent to mechanics.",
+                  )
+                }
               >
                 <Pause className="size-4" />
                 Breakdown

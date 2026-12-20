@@ -34,7 +34,6 @@ import {
   ArrowUp,
   Check,
   Keyboard,
-  Languages,
   Mic,
   Sparkles,
   Tractor,
@@ -62,8 +61,6 @@ import { EquipmentRecommendationCard } from "@/components/assistant/EquipmentRec
 import { BookingDraftCard } from "@/components/assistant/BookingDraftCard";
 import { DynamicProcessingView } from "@/components/assistant/DynamicProcessingView";
 import type { CatalogItem } from "@/lib/types/catalog";
-import type { AppLanguage } from "@/constants/i18n";
-import { languageNativeName, nextFunctionalLanguage } from "@/constants/languages";
 import { casualGreeting } from "@/lib/assistant/colloquial";
 
 const useLiveVoice = isVoiceBackendConfigured;
@@ -346,11 +343,6 @@ export default function AssistantScreen() {
     })();
   };
 
-  const toggleLanguage = () => {
-    const next: AppLanguage = nextFunctionalLanguage(language);
-    useAppStore.getState().setLanguage(next);
-  };
-
   const formatSeconds = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
@@ -387,17 +379,6 @@ export default function AssistantScreen() {
           </View>
 
           <View className="flex-row items-center gap-1">
-            <Pressable
-              onPress={toggleLanguage}
-              accessibilityLabel="Switch Language"
-              className="h-10 px-2.5 flex-row items-center gap-1 rounded-xl bg-slate-50 active:bg-slate-100"
-            >
-              <Languages size={15} color={assistantColors.primary} />
-              <AppText variant="caption" style={{ color: assistantColors.primary, fontWeight: "700", fontSize: 11 }}>
-                {languageNativeName(language).slice(0, 3)}
-              </AppText>
-            </Pressable>
-
             <Pressable
               onPress={() => {
                 if (talkBack) stopAssistantAudio();
