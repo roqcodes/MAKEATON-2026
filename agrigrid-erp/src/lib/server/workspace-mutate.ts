@@ -463,6 +463,69 @@ export async function pauseWorkOrderRecord(workOrderId: string, reason: string):
     event_type: "paused",
     payload: { reason },
   });
+
+  if (reason.toLowerCase().includes("breakdown")) {
+    const adminClient = createAdminClient() ?? supabase;
+    const { data: woRow } = await adminClient
+      .from("work_orders")
+      .select("work_order_no, booking_id")
+      .eq("id", workOrderId)
+      .eq("organization_id", orgId)
+      .maybeSingle();
+    const wo = woRow as { work_order_no?: string; booking_id?: string } | null;
+    if (wo?.booking_id) {
+      const { data: resource } = await adminClient
+        .from("booking_resources")
+        .select("asset_id")
+        .eq("booking_id", wo.booking_id)
+        .eq("role", "primary")
+        .maybeSingle();
+      let assetId = (resource as { asset_id?: string } | null)?.asset_id ?? null;
+      if (!assetId) {
+        const { data: bookingRow } = await adminClient
+          .from("bookings")
+          .select("asset_id")
+          .eq("id", wo.booking_id)
+          .maybeSingle();
+        assetId = (bookingRow as { asset_id?: string } | null)?.asset_id ?? null;
+      }
+
+      if (assetId) {
+        const woNo = wo.work_order_no ?? workOrderId.slice(0, 8);
+        const { data: existingOpen } = await adminClient
+          .from("breakdown_incidents")
+          .select("id")
+          .eq("organization_id", orgId)
+          .eq("asset_id", assetId)
+          .is("resolved_at", null)
+          .limit(1);
+
+        const description = `high: Work order ${woNo} paused due to machine breakdown`;
+        if (!existingOpen || existingOpen.length === 0) {
+          const { error: bdErr } = await adminClient.from("breakdown_incidents").insert({
+            organization_id: orgId,
+            asset_id: assetId,
+            description,
+            mechanic_notified_at: new Date().toISOString(),
+          });
+          if (bdErr) return fail(`Paused, but could not create breakdown ticket: ${bdErr.message}`);
+        }
+        const { error: assetErr } = await adminClient
+          .from("assets")
+          .update({ status: "breakdown" })
+          .eq("id", assetId)
+          .eq("organization_id", orgId);
+        if (assetErr) return fail(`Paused, but could not update machine status: ${assetErr.message}`);
+        await adminClient.from("notifications").insert({
+          organization_id: orgId,
+          channel: "in_app",
+          title: `Breakdown reported (${woNo})`,
+          body: description,
+        });
+      }
+    }
+  }
+
   return saved();
 }
 
