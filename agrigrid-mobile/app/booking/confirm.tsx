@@ -16,7 +16,7 @@ import { ScreenRoot } from "@/components/layout/ScreenRoot";
 import { useCopy } from "@/hooks/useCopy";
 import { useBookingDraftStore } from "@/stores/useBookingDraftStore";
 import { resolveCatalogItem } from "@/lib/api/catalog";
-import { requestBookingViaRpc } from "@/lib/api/bookings-live";
+import { requestBookingViaRpc, requestToolRentalViaRpc } from "@/lib/api/bookings-live";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useLiveBackend } from "@/constants/app-config";
 import { estimateBookingTotal, isDraftComplete } from "@/lib/booking-pricing";
@@ -65,6 +65,7 @@ export default function BookingConfirmScreen() {
     );
   }
 
+  const isToolRental = item.category === "sprayer" && item.unit === "day";
   const pricing = estimateBookingTotal(item, draft.fieldAcres);
 
   const submit = async () => {
@@ -79,6 +80,24 @@ export default function BookingConfirmScreen() {
     }
     setSubmitting(true);
     setSubmitError(null);
+    if (isToolRental) {
+      const rental = await requestToolRentalViaRpc({
+        customerId: linkedId,
+        assetId: draft.equipmentId!,
+        days: 1,
+        pickupDate: draft.preferredDateIso,
+      });
+      setSubmitting(false);
+      if (!rental.rentalId) {
+        setSubmitError(rental.error ?? "Could not reserve tool");
+        return;
+      }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
+      reset();
+      router.replace("/(tabs)/bookings");
+      return;
+    }
     const idempotencyKey = `mobile-${Date.now()}`;
     const live = await requestBookingViaRpc({
       customerId: linkedId,
@@ -113,7 +132,7 @@ export default function BookingConfirmScreen() {
           onPress={() => router.back()}
           disabled={submitted}
         />
-        <AppText variant="label">{copy("reviewBooking")}</AppText>
+        <AppText variant="label">{isToolRental ? "Review tool rental" : copy("reviewBooking")}</AppText>
         <AppText variant="caption" muted>
           {copy("step3of3")}
         </AppText>

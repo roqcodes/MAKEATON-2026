@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { getStaffSession } from "@/lib/auth/session";
 import { buildHindiBookingConfirmation } from "@/lib/domain/messages/hi";
 import type { ServiceResult } from "@/lib/services/interfaces";
@@ -7,7 +9,16 @@ import { getOrgContext } from "@/lib/services/org";
 import { uploadImageDataUrl } from "@/lib/server/storage-media";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { AddExpenseInput, DeferredPromiseInput, RecordPaymentInput, SettleDepositInput, UpsertRateCardInput } from "@/lib/validation/finance";
+import type {
+  AddExpenseInput,
+  CreateInvoiceInput,
+  CreateLoanInput,
+  CreateSubsidyInput,
+  DeferredPromiseInput,
+  RecordPaymentInput,
+  SettleDepositInput,
+  UpsertRateCardInput,
+} from "@/lib/validation/finance";
 import type {
   AdjustPartsStockInput,
   CheckoutToolInput,
@@ -16,6 +27,7 @@ import type {
   RegisterToolInput,
   ReportBreakdownInput,
   ReturnToolInput,
+  UpdateMachineInput,
 } from "@/lib/validation/fleet";
 import type { CompleteOnboardingInput } from "@/lib/validation/hr";
 import type { FarmerConfirmationInput, FuelEntryInput, JobMeasurementInput, MeterReadingInput } from "@/lib/validation/operations";
@@ -53,6 +65,7 @@ function fail(message: string): Ok {
 }
 
 function saved(): Ok {
+  revalidatePath("/", "layout");
   return { ok: true, data: { saved: true } };
 }
 
@@ -177,7 +190,7 @@ export async function allocateScheduleRecord(input: AllocateScheduleInput): Prom
 
   const { data: existing } = await supabase
     .from("work_orders")
-    .select("id")
+    .select("id, status")
     .eq("booking_id", input.bookingId)
     .maybeSingle();
   if (!existing) {
@@ -190,12 +203,28 @@ export async function allocateScheduleRecord(input: AllocateScheduleInput): Prom
       assigned_operator_id: input.operatorId ?? null,
     });
     if (woError) return fail(woError.message);
+  } else {
+    const woRow = existing as { id: string; status: string };
+    await supabase
+      .from("work_orders")
+      .update({
+        assigned_operator_id: input.operatorId ?? null,
+        ...(woRow.status === "cancelled" ? { status: "assigned" } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", woRow.id);
   }
   return saved();
 }
 
 export async function releaseReservationsRecord(bookingId: string): Promise<Ok> {
   const { orgId, supabase } = await db();
+  const { data: prev } = await supabase
+    .from("bookings")
+    .select("status")
+    .eq("id", bookingId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
   await supabase.from("booking_resources").delete().eq("booking_id", bookingId).eq("organization_id", orgId);
   const { error } = await supabase
     .from("bookings")
@@ -203,6 +232,65 @@ export async function releaseReservationsRecord(bookingId: string): Promise<Ok> 
     .eq("id", bookingId)
     .eq("organization_id", orgId);
   if (error) return fail(error.message);
+  await supabase
+    .from("work_orders")
+    .update({ assigned_operator_id: null, updated_at: new Date().toISOString() })
+    .eq("booking_id", bookingId)
+    .eq("organization_id", orgId)
+    .not("status", "in", "(completed,cancelled)");
+  await supabase.from("booking_status_history").insert({
+    organization_id: orgId,
+    booking_id: bookingId,
+    from_status: (prev as { status: string } | null)?.status ?? "scheduled",
+    to_status: "confirmed",
+    reason: "Reservations released",
+  });
+  return saved();
+}
+
+export async function cancelBookingRecord(bookingId: string, reason = "Cancelled by staff"): Promise<Ok> {
+  const { supabase } = await db();
+  const { error } = await supabase.rpc("cancel_booking", {
+    p_booking_id: bookingId,
+    p_reason: reason,
+  });
+  if (error) return fail(rpcMessage(error));
+  return saved();
+}
+
+export async function markNoShowRecord(bookingId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: prev } = await supabase
+    .from("bookings")
+    .select("status")
+    .eq("id", bookingId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  const prevStatus = (prev as { status: string } | null)?.status;
+  if (!prevStatus) return fail("Booking not found.");
+  if (prevStatus === "completed" || prevStatus === "cancelled") {
+    return fail(`Cannot mark a ${prevStatus} booking as no-show.`);
+  }
+  await supabase.from("booking_resources").delete().eq("booking_id", bookingId).eq("organization_id", orgId);
+  const { error } = await supabase
+    .from("bookings")
+    .update({ status: "no_show", scheduled_start: null, scheduled_end: null, queue_position: null })
+    .eq("id", bookingId)
+    .eq("organization_id", orgId);
+  if (error) return fail(error.message);
+  await supabase
+    .from("work_orders")
+    .update({ status: "cancelled", updated_at: new Date().toISOString() })
+    .eq("booking_id", bookingId)
+    .eq("organization_id", orgId)
+    .not("status", "in", "(completed,cancelled)");
+  await supabase.from("booking_status_history").insert({
+    organization_id: orgId,
+    booking_id: bookingId,
+    from_status: prevStatus,
+    to_status: "no_show",
+    reason: "Marked no-show by staff",
+  });
   return saved();
 }
 
@@ -231,6 +319,12 @@ export async function rescheduleForRainRecord(input: RainRescheduleInput): Promi
       .eq("id", bookingId);
     if (error) return fail(error.message);
     await supabase.from("booking_resources").delete().eq("booking_id", bookingId);
+    await supabase
+      .from("work_orders")
+      .update({ assigned_operator_id: null, updated_at: new Date().toISOString() })
+      .eq("booking_id", bookingId)
+      .eq("organization_id", orgId)
+      .not("status", "in", "(completed,cancelled)");
     await supabase.from("booking_status_history").insert({
       organization_id: orgId,
       booking_id: bookingId,
@@ -312,20 +406,41 @@ export async function startWorkOrderRecord(workOrderId: string, meterStart?: num
   if (!["assigned", "scheduled", "paused"].includes(current.status)) {
     return fail(`Cannot start a work order that is ${current.status}.`);
   }
+  const wasPaused = current.status === "paused";
   const { error } = await supabase
     .from("work_orders")
-    .update({ status: "in_progress", started_at: new Date().toISOString() })
+    .update({
+      status: "in_progress",
+      ...(wasPaused ? {} : { started_at: new Date().toISOString() }),
+    })
     .eq("id", workOrderId);
   if (error) return fail(error.message);
   await supabase.from("bookings").update({ status: "in_service" }).eq("id", current.bookingId);
-  if (meterStart != null && current.assetId) {
-    await supabase.from("meter_readings").insert({
+  if (wasPaused) {
+    await supabase.from("work_order_events").insert({
       organization_id: orgId,
       work_order_id: workOrderId,
-      asset_id: current.assetId,
-      reading_type: "start",
-      engine_hours: meterStart,
+      event_type: "resumed",
+      payload: { reason: "resumed_from_pause" },
     });
+  }
+  if (!wasPaused && meterStart != null && current.assetId) {
+    const { data: existingStart } = await supabase
+      .from("meter_readings")
+      .select("id")
+      .eq("work_order_id", workOrderId)
+      .eq("reading_type", "start")
+      .limit(1)
+      .maybeSingle();
+    if (!existingStart) {
+      await supabase.from("meter_readings").insert({
+        organization_id: orgId,
+        work_order_id: workOrderId,
+        asset_id: current.assetId,
+        reading_type: "start",
+        engine_hours: meterStart,
+      });
+    }
   }
   return saved();
 }
@@ -351,6 +466,22 @@ export async function recordMeterRecord(input: MeterReadingInput): Promise<Ok> {
   const { orgId, supabase } = await db();
   const current = await workOrderAsset(input.workOrderId, orgId);
   if (!current?.assetId) return fail("Assign a machine before recording the meter.");
+
+  if (input.readingType === "end") {
+    const { data: startRow } = await supabase
+      .from("meter_readings")
+      .select("engine_hours")
+      .eq("work_order_id", input.workOrderId)
+      .eq("reading_type", "start")
+      .order("captured_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const startHours = (startRow as { engine_hours: number } | null)?.engine_hours;
+    if (startHours != null && input.engineHours < Number(startHours)) {
+      return fail(`End reading (${input.engineHours} h) cannot be less than start (${startHours} h).`);
+    }
+  }
+
   const { error } = await supabase.from("meter_readings").insert({
     organization_id: orgId,
     work_order_id: input.workOrderId,
@@ -359,6 +490,14 @@ export async function recordMeterRecord(input: MeterReadingInput): Promise<Ok> {
     engine_hours: input.engineHours,
   });
   if (error) return fail(error.message);
+
+  await supabase.from("work_order_events").insert({
+    organization_id: orgId,
+    work_order_id: input.workOrderId,
+    event_type: input.readingType === "start" ? "meter_start" : "meter_end",
+    payload: { engine_hours: input.engineHours },
+  });
+
   if (input.readingType === "end") {
     await supabase.from("assets").update({ engine_hours: input.engineHours }).eq("id", current.assetId);
   }
@@ -425,6 +564,60 @@ export async function recordFuelRecord(input: FuelEntryInput): Promise<Ok> {
   return saved();
 }
 
+export async function deleteFuelRecord(fuelEntryId: string): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: existing, error: fetchError } = await supabase
+    .from("fuel_transactions")
+    .select("id, asset_id, work_order_id, liters, cost_inr")
+    .eq("id", fuelEntryId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (fetchError) return fail(fetchError.message);
+  if (!existing) return fail("Fuel log entry not found.");
+
+  const row = existing as {
+    id: string;
+    asset_id: string | null;
+    work_order_id: string | null;
+    liters: number;
+    cost_inr: number;
+  };
+
+  const { error } = await supabase
+    .from("fuel_transactions")
+    .delete()
+    .eq("id", fuelEntryId)
+    .eq("organization_id", orgId);
+  if (error) return fail(error.message);
+
+  // Best-effort cleanup of the matching fuel expense row created by recordFuelRecord
+  let expenseQuery = supabase
+    .from("operational_expenses")
+    .select("id")
+    .eq("organization_id", orgId)
+    .eq("category", "fuel")
+    .eq("amount_inr", row.cost_inr)
+    .eq("notes", `${row.liters} L`)
+    .order("incurred_at", { ascending: false })
+    .limit(1);
+  expenseQuery = row.asset_id
+    ? expenseQuery.eq("asset_id", row.asset_id)
+    : expenseQuery.is("asset_id", null);
+  expenseQuery = row.work_order_id
+    ? expenseQuery.eq("work_order_id", row.work_order_id)
+    : expenseQuery.is("work_order_id", null);
+  const { data: matchingExpense } = await expenseQuery.maybeSingle();
+  if (matchingExpense) {
+    await supabase
+      .from("operational_expenses")
+      .delete()
+      .eq("id", (matchingExpense as { id: string }).id)
+      .eq("organization_id", orgId);
+  }
+
+  return saved();
+}
+
 export async function confirmFarmerRecord(input: FarmerConfirmationInput): Promise<Ok> {
   const blocked = await denyUnassignedOperator(input.workOrderId);
   if (blocked) return blocked;
@@ -446,20 +639,31 @@ export async function confirmFarmerRecord(input: FarmerConfirmationInput): Promi
   return saved();
 }
 
-export async function completeWorkOrderRecord(workOrderId: string): Promise<Ok> {
+export async function completeWorkOrderRecord(workOrderId: string, operatorHours?: number): Promise<Ok> {
+  if (operatorHours != null && (!Number.isFinite(operatorHours) || operatorHours < 0)) {
+    return fail("Operator hours must be 0 or greater.");
+  }
   const blocked = await denyUnassignedOperator(workOrderId);
   if (blocked) return blocked;
   const { orgId, supabase } = await db();
   const { data: wo, error } = await supabase
     .from("work_orders")
-    .select("id, status, booking_id, assigned_operator_id, work_order_no, bookings(customer_id, agreed_rate_inr, pricing_unit, season, service_catalog_items(name))")
+    .select(
+      "id, status, booking_id, assigned_operator_id, work_order_no, bookings(customer_id, asset_id, agreed_rate_inr, pricing_unit, season, service_catalog_items(name, default_rate_inr))",
+    )
     .eq("id", workOrderId)
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error || !wo) return fail(error?.message ?? "Work order not found.");
   const row = wo as Record<string, unknown>;
   if (row.status === "disputed") return fail("Resolve the acreage dispute before completing the job.");
-  const { data: confirmation } = await supabase.from("farmer_confirmations").select("id").eq("work_order_id", workOrderId).maybeSingle();
+  const { data: confirmation } = await supabase
+    .from("farmer_confirmations")
+    .select("id")
+    .eq("work_order_id", workOrderId)
+    .order("confirmed_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   if (!confirmation) return fail("Farmer confirmation is required before completion.");
   const { data: measure } = await supabase
     .from("field_measurements")
@@ -479,19 +683,72 @@ export async function completeWorkOrderRecord(workOrderId: string): Promise<Ok> 
   if (updateError) return fail(updateError.message);
   await supabase.from("bookings").update({ status: "completed" }).eq("id", row.booking_id as string);
 
+  const { data: meters } = await supabase
+    .from("meter_readings")
+    .select("asset_id, reading_type, engine_hours")
+    .eq("work_order_id", workOrderId)
+    .order("captured_at", { ascending: false });
+  const meterList = (meters ?? []) as { asset_id: string | null; reading_type: string; engine_hours: number }[];
+  const startMeter = meterList.find((m) => m.reading_type === "start");
+  const endMeter = meterList.find((m) => m.reading_type === "end");
+  const engineHoursDelta =
+    startMeter && endMeter ? Math.max(Number(endMeter.engine_hours) - Number(startMeter.engine_hours), 0.5) : 1;
+
+  if (endMeter?.asset_id) {
+    await supabase
+      .from("assets")
+      .update({ engine_hours: Number(endMeter.engine_hours) })
+      .eq("id", endMeter.asset_id);
+  }
+
   const booking = (Array.isArray(row.bookings) ? row.bookings[0] : row.bookings) as {
     customer_id: string;
+    asset_id: string | null;
     agreed_rate_inr: number;
     pricing_unit: string;
     season: string;
-    service_catalog_items: { name: string } | { name: string }[] | null;
+    service_catalog_items:
+      | { name: string; default_rate_inr?: number | null }
+      | { name: string; default_rate_inr?: number | null }[]
+      | null;
   } | null;
   if (booking) {
     const service = Array.isArray(booking.service_catalog_items)
       ? booking.service_catalog_items[0]
       : booking.service_catalog_items;
-    const qty = Number(measurement.area_acres);
-    const rate = Number(booking.agreed_rate_inr);
+    let pricingUnit = booking.pricing_unit;
+    let rate = Number(booking.agreed_rate_inr ?? 0);
+    if (rate <= 0 && Number(service?.default_rate_inr ?? 0) > 0) {
+      rate = Number(service?.default_rate_inr);
+    }
+    const assetIdForRate = endMeter?.asset_id ?? startMeter?.asset_id ?? booking.asset_id;
+    if (rate <= 0 && assetIdForRate) {
+      const { data: assetRow } = await supabase
+        .from("assets")
+        .select("mobile_list_rate_inr, daily_rate_inr, mobile_pricing_unit")
+        .eq("id", assetIdForRate)
+        .maybeSingle();
+      const asset = assetRow as {
+        mobile_list_rate_inr: number | null;
+        daily_rate_inr: number | null;
+        mobile_pricing_unit: string | null;
+      } | null;
+      const fallbackRate = Number(asset?.mobile_list_rate_inr ?? asset?.daily_rate_inr ?? 0);
+      if (fallbackRate > 0) {
+        rate = fallbackRate;
+        if (!pricingUnit && asset?.mobile_pricing_unit) {
+          pricingUnit = asset.mobile_pricing_unit;
+        }
+      }
+    }
+    const qty =
+      pricingUnit === "hour"
+        ? engineHoursDelta
+        : pricingUnit === "fixed"
+          ? 1
+          : pricingUnit === "day"
+            ? Math.max(Math.ceil(engineHoursDelta / 8), 1)
+            : Number(measurement.area_acres);
     const total = Math.round(qty * rate * 100) / 100;
     const invoiceNo = `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
     const { data: invoice, error: invoiceError } = await supabase
@@ -500,6 +757,7 @@ export async function completeWorkOrderRecord(workOrderId: string): Promise<Ok> 
         organization_id: orgId,
         invoice_no: invoiceNo,
         customer_id: booking.customer_id,
+        booking_id: row.booking_id as string,
         status: "draft",
         season: booking.season,
         subtotal_inr: total,
@@ -515,7 +773,7 @@ export async function completeWorkOrderRecord(workOrderId: string): Promise<Ok> 
         invoice_id: (invoice as { id: string }).id,
         description: service?.name ?? "Agricultural service",
         quantity: qty,
-        unit: booking.pricing_unit,
+        unit: pricingUnit,
         unit_price_inr: rate,
         line_total_inr: total,
         tax_rate_pct: 0,
@@ -530,22 +788,18 @@ export async function completeWorkOrderRecord(workOrderId: string): Promise<Ok> 
       .select("hourly_rate_inr")
       .eq("id", row.assigned_operator_id as string)
       .maybeSingle();
-    const { data: meters } = await supabase
-      .from("meter_readings")
-      .select("reading_type, engine_hours")
-      .eq("work_order_id", workOrderId);
-    const list = (meters ?? []) as { reading_type: string; engine_hours: number }[];
-    const start = list.find((m) => m.reading_type === "start");
-    const end = list.find((m) => m.reading_type === "end");
-    const hours = start && end ? Math.max(end.engine_hours - start.engine_hours, 0.5) : 1;
     const rate = Number((operator as { hourly_rate_inr: number } | null)?.hourly_rate_inr ?? 0);
+    const effectiveOperatorHours =
+      operatorHours != null && Number.isFinite(operatorHours) && operatorHours >= 0
+        ? Math.round(operatorHours * 100) / 100
+        : engineHoursDelta;
     await supabase.from("operator_time_entries").insert({
       organization_id: orgId,
       operator_id: row.assigned_operator_id,
       work_order_id: workOrderId,
-      hours,
+      hours: effectiveOperatorHours,
       rate_inr: rate,
-      total_inr: Math.round(hours * rate * 100) / 100,
+      total_inr: Math.round(effectiveOperatorHours * rate * 100) / 100,
       status: "pending",
     });
   }
@@ -593,6 +847,9 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
       engine_hours: input.engineHours,
       service_interval_hours: input.serviceIntervalHours,
       last_service_engine_hours: input.engineHours,
+      mobile_list_rate_inr: input.listRateInr,
+      mobile_pricing_unit: input.pricingUnit,
+      daily_rate_inr: input.pricingUnit === "day" ? input.listRateInr : null,
       image_url: imageUrl,
       image_data_url: imageDataUrl,
       show_on_mobile: true,
@@ -610,6 +867,57 @@ export async function registerMachineRecord(input: RegisterMachineInput): Promis
       is_active: true,
     });
   }
+  return saved();
+}
+
+export async function updateMachineRecord(input: UpdateMachineInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const kind = input.category === "tractor" ? "tractor" : "harvester";
+  const trimmedImageUrl = input.imageUrl?.trim() ?? "";
+
+  const updatePayload: Record<string, unknown> = {
+    kind,
+    name: input.name,
+    category: input.category,
+    registration_no: input.registrationNo,
+    make_model: input.makeModel,
+    year_of_purchase: input.yearOfPurchase,
+    status: input.status,
+    engine_hours: input.engineHours,
+    service_interval_hours: input.serviceIntervalHours,
+    mobile_list_rate_inr: input.listRateInr,
+    mobile_pricing_unit: input.pricingUnit,
+    ...(input.pricingUnit === "day" ? { daily_rate_inr: input.listRateInr } : {}),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (input.imageUrl !== undefined) {
+    updatePayload.image_url = trimmedImageUrl.length > 0 ? trimmedImageUrl : null;
+    if (trimmedImageUrl.length > 0) {
+      updatePayload.image_data_url = null;
+    }
+  }
+
+  const { error } = await supabase
+    .from("assets")
+    .update(updatePayload)
+    .eq("id", input.machineId)
+    .eq("organization_id", orgId);
+
+  if (error) return fail(error.message);
+
+  if (input.serviceIntervalHours > 0) {
+    await supabase
+      .from("maintenance_schedules")
+      .update({
+        interval_engine_hours: input.serviceIntervalHours,
+        task_name: `${input.serviceIntervalHours}-hr Periodic Engine Service`,
+      })
+      .eq("asset_id", input.machineId)
+      .eq("organization_id", orgId)
+      .eq("is_active", true);
+  }
+
   return saved();
 }
 
@@ -686,9 +994,33 @@ export async function toggleCompatibilityRecord(machineId: string, implementId: 
 
 export async function checkoutToolRecord(input: CheckoutToolInput): Promise<Ok> {
   const { orgId, supabase } = await db();
-  const { data: tool } = await supabase.from("assets").select("status, deposit_inr").eq("id", input.toolId).maybeSingle();
-  const asset = tool as { status: string; deposit_inr: number | null } | null;
-  if (!asset || asset.status !== "available") return fail("That tool is not available.");
+  const { data: tool } = await supabase
+    .from("assets")
+    .select("status, qty_total, qty_available, deposit_inr, daily_rate_inr, mobile_list_rate_inr")
+    .eq("id", input.toolId)
+    .maybeSingle();
+  const asset = tool as {
+    status: string;
+    qty_total: number | null;
+    qty_available: number | null;
+    deposit_inr: number | null;
+    daily_rate_inr: number | null;
+    mobile_list_rate_inr: number | null;
+  } | null;
+  if (!asset) return fail("That tool was not found.");
+  const qtyTotal = Math.max(1, Number(asset.qty_total ?? 1));
+  const { count: activeCount } = await supabase
+    .from("tool_rentals")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", orgId)
+    .eq("asset_id", input.toolId)
+    .in("status", ["checked_out", "overdue", "reserved"]);
+  const currentlyAvailable = Math.max(0, qtyTotal - (activeCount ?? 0));
+  if (currentlyAvailable <= 0) return fail("That tool is not available (all units are rented out).");
+  const startIso = input.checkedOutAt ? new Date(input.checkedOutAt).toISOString() : new Date().toISOString();
+  const dueIso = new Date(input.dueBackAt).toISOString();
+  if (dueIso <= startIso) return fail("End date must be after start date.");
+  const dailyRate = Number(asset.daily_rate_inr ?? asset.mobile_list_rate_inr ?? 0);
   const { data: rental, error } = await supabase
     .from("tool_rentals")
     .insert({
@@ -696,15 +1028,22 @@ export async function checkoutToolRecord(input: CheckoutToolInput): Promise<Ok> 
       asset_id: input.toolId,
       customer_id: input.customerId,
       status: "checked_out",
-      daily_rate_inr: 0,
+      daily_rate_inr: dailyRate,
       deposit_inr: input.depositInr,
-      checked_out_at: new Date().toISOString(),
-      due_back_at: input.dueBackAt,
+      checked_out_at: startIso,
+      due_back_at: dueIso,
     })
     .select("id")
     .single();
   if (error || !rental) return fail(error?.message ?? "Checkout failed.");
-  await supabase.from("assets").update({ status: "allocated" }).eq("id", input.toolId);
+  const nextAvailable = Math.max(0, currentlyAvailable - 1);
+  await supabase
+    .from("assets")
+    .update({
+      qty_available: nextAvailable,
+      status: nextAvailable === 0 ? "allocated" : "available",
+    })
+    .eq("id", input.toolId);
   await supabase.from("deposits").insert({
     organization_id: orgId,
     tool_rental_id: (rental as { id: string }).id,
@@ -715,6 +1054,7 @@ export async function checkoutToolRecord(input: CheckoutToolInput): Promise<Ok> 
     organization_id: orgId,
     tool_rental_id: (rental as { id: string }).id,
     phase: "checkout",
+    condition_grade: input.conditionGrade,
     condition_notes: input.notes || input.conditionGrade,
   });
   return saved();
@@ -724,18 +1064,47 @@ export async function returnToolRecord(input: ReturnToolInput): Promise<Ok> {
   const { orgId, supabase } = await db();
   const { data: rental } = await supabase
     .from("tool_rentals")
-    .select("id, asset_id, deposit_inr")
+    .select("id, asset_id, customer_id, daily_rate_inr, deposit_inr, checked_out_at, due_back_at")
     .eq("id", input.toolRentalId)
     .maybeSingle();
-  const row = rental as { id: string; asset_id: string; deposit_inr: number } | null;
+  const row = rental as {
+    id: string;
+    asset_id: string;
+    customer_id: string;
+    daily_rate_inr: number;
+    deposit_inr: number;
+    checked_out_at: string | null;
+    due_back_at: string | null;
+  } | null;
   if (!row) return fail("Rental not found.");
   const deduction = input.manualDeductionInr;
+  const returnedAtIso = new Date().toISOString();
   const { error } = await supabase
     .from("tool_rentals")
-    .update({ status: "returned", returned_at: new Date().toISOString() })
+    .update({ status: "returned", returned_at: returnedAtIso })
     .eq("id", row.id);
   if (error) return fail(error.message);
-  await supabase.from("assets").update({ status: "available" }).eq("id", row.asset_id);
+  const { data: assetMeta } = await supabase
+    .from("assets")
+    .select("name, qty_total")
+    .eq("id", row.asset_id)
+    .maybeSingle();
+  const assetInfo = assetMeta as { name: string | null; qty_total: number | null } | null;
+  const qtyTotal = Math.max(1, Number(assetInfo?.qty_total ?? 1));
+  const { count: remainingActive } = await supabase
+    .from("tool_rentals")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", orgId)
+    .eq("asset_id", row.asset_id)
+    .in("status", ["checked_out", "overdue", "reserved"]);
+  const nextAvailable = Math.max(0, Math.min(qtyTotal, qtyTotal - (remainingActive ?? 0)));
+  await supabase
+    .from("assets")
+    .update({
+      qty_available: nextAvailable,
+      status: nextAvailable === 0 ? "allocated" : "available",
+    })
+    .eq("id", row.asset_id);
   await supabase.from("tool_condition_records").insert({
     organization_id: orgId,
     tool_rental_id: row.id,
@@ -743,6 +1112,41 @@ export async function returnToolRecord(input: ReturnToolInput): Promise<Ok> {
     condition_notes: input.notes || input.conditionGrade,
     damage_deduction_inr: deduction,
   });
+  const startMs = row.checked_out_at ? new Date(row.checked_out_at).getTime() : Date.now();
+  const endMs = new Date(returnedAtIso).getTime();
+  const rentalDays = Math.max(1, Math.round(Math.max(0, endMs - startMs) / (24 * 60 * 60 * 1000)));
+  const dailyRate = Number(row.daily_rate_inr ?? 0);
+  if (dailyRate > 0) {
+    const rentalTotal = Math.round(rentalDays * dailyRate * 100) / 100;
+    const invoiceNo = `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+    const { data: createdInv } = await supabase
+      .from("invoices")
+      .insert({
+        organization_id: orgId,
+        invoice_no: invoiceNo,
+        customer_id: row.customer_id,
+        status: "draft",
+        subtotal_inr: rentalTotal,
+        tax_inr: 0,
+        total_inr: rentalTotal,
+        gst_zero_rated: true,
+      })
+      .select("id")
+      .single();
+    if (createdInv) {
+      await supabase.from("invoice_items").insert({
+        organization_id: orgId,
+        invoice_id: (createdInv as { id: string }).id,
+        asset_id: row.asset_id,
+        description: `${assetInfo?.name ?? "Tool"} rental (${rentalDays} day${rentalDays === 1 ? "" : "s"})`,
+        quantity: rentalDays,
+        unit: "day",
+        unit_price_inr: dailyRate,
+        line_total_inr: rentalTotal,
+        tax_rate_pct: 0,
+      });
+    }
+  }
   const refund = Math.max(0, Number(row.deposit_inr) - deduction);
   const { data: deposit } = await supabase.from("deposits").select("id").eq("tool_rental_id", row.id).maybeSingle();
   if (deposit) {
@@ -774,6 +1178,7 @@ export async function runOverdueCheckRecord(): Promise<ServiceResult<{ markedCou
   if (ids.length === 0) return { ok: true, data: { markedCount: 0 } };
   const { error } = await supabase.from("tool_rentals").update({ status: "overdue" }).in("id", ids);
   if (error) return { ok: false, error: { code: "DB_ERROR", message: error.message } };
+  revalidatePath("/", "layout");
   return { ok: true, data: { markedCount: ids.length } };
 }
 
@@ -833,9 +1238,24 @@ export async function completeMaintenanceRecord(input: CompleteMaintenanceInput)
       .eq("id", scheduleId)
       .eq("organization_id", orgId);
   }
+  if (input.costInr > 0) {
+    await supabase.from("operational_expenses").insert({
+      organization_id: orgId,
+      category: "repair",
+      asset_id: assetId,
+      amount_inr: input.costInr,
+      notes: input.notes || taskName,
+    });
+  }
+  const { data: openBreakdowns } = await supabase
+    .from("breakdown_incidents")
+    .select("id")
+    .eq("asset_id", assetId)
+    .is("resolved_at", null);
+  const nextStatus = openBreakdowns && openBreakdowns.length > 0 ? "breakdown" : "available";
   await supabase
     .from("assets")
-    .update({ status: "available", last_service_engine_hours: hours })
+    .update({ status: nextStatus, last_service_engine_hours: hours })
     .eq("id", assetId)
     .eq("organization_id", orgId);
   return saved();
@@ -895,6 +1315,82 @@ export async function adjustPartsRecord(input: AdjustPartsStockInput): Promise<O
   return saved();
 }
 
+export async function updateInvoiceLineRecord(input: {
+  invoiceId: string;
+  lineId: string;
+  quantity: number;
+  unitPriceInr: number;
+}): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  if (!(input.quantity > 0)) return fail("Quantity must be greater than 0.");
+  if (input.unitPriceInr < 0 || Number.isNaN(input.unitPriceInr)) {
+    return fail("Unit price cannot be negative.");
+  }
+  const { data: invoice, error: invErr } = await supabase
+    .from("invoices")
+    .select("id, status")
+    .eq("id", input.invoiceId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (invErr || !invoice) return fail(invErr?.message ?? "Invoice not found.");
+  if ((invoice as { status: string }).status !== "draft") {
+    return fail("Only draft invoices can be edited.");
+  }
+  const { data: line, error: lineErr } = await supabase
+    .from("invoice_items")
+    .select("id, tax_rate_pct, discount_inr")
+    .eq("id", input.lineId)
+    .eq("invoice_id", input.invoiceId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (lineErr || !line) return fail(lineErr?.message ?? "Invoice line not found.");
+
+  const taxRatePct = Number((line as { tax_rate_pct?: number }).tax_rate_pct ?? 0);
+  const discountInr = Number((line as { discount_inr?: number }).discount_inr ?? 0);
+  const lineSubtotal = Math.max(Math.round((input.quantity * input.unitPriceInr - discountInr) * 100) / 100, 0);
+  const taxAmount = Math.round(lineSubtotal * (taxRatePct / 100) * 100) / 100;
+  const lineTotal = Math.round((lineSubtotal + taxAmount) * 100) / 100;
+
+  const { error: updLineErr } = await supabase
+    .from("invoice_items")
+    .update({
+      quantity: input.quantity,
+      unit_price_inr: input.unitPriceInr,
+      tax_amount_inr: taxAmount,
+      line_total_inr: lineTotal,
+    })
+    .eq("id", input.lineId)
+    .eq("invoice_id", input.invoiceId)
+    .eq("organization_id", orgId);
+  if (updLineErr) return fail(updLineErr.message);
+
+  const { data: allLines } = await supabase
+    .from("invoice_items")
+    .select("quantity, unit_price_inr, discount_inr, tax_amount_inr, line_total_inr")
+    .eq("invoice_id", input.invoiceId)
+    .eq("organization_id", orgId);
+  const items = (allLines ?? []) as {
+    quantity: number;
+    unit_price_inr: number;
+    discount_inr: number;
+    tax_amount_inr: number;
+    line_total_inr: number;
+  }[];
+  const subtotalInr = Math.round(
+    items.reduce((sum, item) => sum + Math.max(Number(item.quantity) * Number(item.unit_price_inr) - Number(item.discount_inr ?? 0), 0), 0) * 100,
+  ) / 100;
+  const taxInr = Math.round(items.reduce((sum, item) => sum + Number(item.tax_amount_inr ?? 0), 0) * 100) / 100;
+  const totalInr = Math.round((subtotalInr + taxInr) * 100) / 100;
+
+  const { error: updInvErr } = await supabase
+    .from("invoices")
+    .update({ subtotal_inr: subtotalInr, tax_inr: taxInr, total_inr: totalInr })
+    .eq("id", input.invoiceId)
+    .eq("organization_id", orgId);
+  if (updInvErr) return fail(updInvErr.message);
+  return saved();
+}
+
 export async function issueInvoiceRecord(invoiceId: string, managerOverride = false): Promise<Ok> {
   const { supabase } = await db();
   const { data: invoice } = await supabase.from("invoices").select("status").eq("id", invoiceId).maybeSingle();
@@ -903,7 +1399,13 @@ export async function issueInvoiceRecord(invoiceId: string, managerOverride = fa
   const { data: items } = await supabase.from("invoice_items").select("work_order_id").eq("invoice_id", invoiceId);
   const workOrderId = ((items ?? []) as { work_order_id: string | null }[]).find((i) => i.work_order_id)?.work_order_id;
   if (workOrderId && !managerOverride) {
-    const { data: confirmation } = await supabase.from("farmer_confirmations").select("id").eq("work_order_id", workOrderId).maybeSingle();
+    const { data: confirmation } = await supabase
+      .from("farmer_confirmations")
+      .select("id")
+      .eq("work_order_id", workOrderId)
+      .order("confirmed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     if (!confirmation) return fail("Farmer confirmation is required before issuing the invoice.");
     const { data: measure } = await supabase
       .from("field_measurements")
@@ -1007,26 +1509,155 @@ export async function upsertRateCardRecord(input: UpsertRateCardInput): Promise<
 
 export async function addExpenseRecord(input: AddExpenseInput): Promise<Ok> {
   const { orgId, supabase } = await db();
+  const noteParts = [input.notes?.trim() ?? ""];
+  if (input.category === "fuel" && input.liters && input.liters > 0) {
+    noteParts.unshift(`${input.liters} L`);
+  }
+  if (!input.assetId && input.machineName?.trim()) {
+    noteParts.push(input.machineName.trim());
+  }
   const { error } = await supabase.from("operational_expenses").insert({
     organization_id: orgId,
     category: input.category,
+    asset_id: optionalUuid(input.assetId),
     amount_inr: input.amountInr,
-    notes: input.notes,
+    notes: noteParts.filter(Boolean).join(" · "),
   });
   if (error) return fail(error.message);
   return saved();
 }
 
+export async function createManualInvoiceRecord(input: CreateInvoiceInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const total = Math.round(input.quantity * input.unitPriceInr * 100) / 100;
+  const invoiceNo = `INV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+  const now = new Date().toISOString();
+  const { data: invoice, error } = await supabase
+    .from("invoices")
+    .insert({
+      organization_id: orgId,
+      invoice_no: invoiceNo,
+      customer_id: input.customerId,
+      status: input.issueImmediately ? "issued" : "draft",
+      issued_at: input.issueImmediately ? now : null,
+      season: input.season?.trim() || null,
+      subtotal_inr: total,
+      tax_inr: 0,
+      total_inr: total,
+      gst_zero_rated: true,
+    })
+    .select("id")
+    .single();
+  if (error || !invoice) return fail(error?.message ?? "Could not create invoice.");
+  const { error: lineErr } = await supabase.from("invoice_items").insert({
+    organization_id: orgId,
+    invoice_id: (invoice as { id: string }).id,
+    description: input.description,
+    quantity: input.quantity,
+    unit: input.unit,
+    unit_price_inr: input.unitPriceInr,
+    line_total_inr: total,
+    tax_rate_pct: 0,
+  });
+  if (lineErr) return fail(lineErr.message);
+  return saved();
+}
+
+export async function createEquipmentLoanRecord(input: CreateLoanInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { data: loan, error } = await supabase
+    .from("equipment_loans")
+    .insert({
+      organization_id: orgId,
+      asset_id: input.assetId,
+      lender: input.lender,
+      principal_inr: input.principalInr,
+      emi_inr: input.emiInr,
+    })
+    .select("id")
+    .single();
+  if (error || !loan) return fail(error?.message ?? "Could not create equipment loan.");
+  const loanId = (loan as { id: string }).id;
+  const start = new Date(`${input.firstDueDate}T00:00:00`);
+  const installments = Array.from({ length: input.installmentCount }, (_, i) => {
+    const due = new Date(start);
+    due.setMonth(due.getMonth() + i);
+    return {
+      organization_id: orgId,
+      equipment_loan_id: loanId,
+      installment_no: i + 1,
+      due_date: due.toISOString().slice(0, 10),
+      amount_inr: input.emiInr,
+      status: "due",
+    };
+  });
+  const { error: instErr } = await supabase.from("loan_installments").insert(installments);
+  if (instErr) return fail(instErr.message);
+  return saved();
+}
+
+export async function createSubsidyClaimRecord(input: CreateSubsidyInput): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  const { error } = await supabase.from("subsidy_claims").insert({
+    organization_id: orgId,
+    asset_id: input.assetId,
+    scheme_name: input.schemeName,
+    claim_percent: input.claimPercent,
+    amount_inr: input.amountInr,
+    status: "draft",
+  });
+  if (error) return fail(error.message);
+  return saved();
+}
+
+export async function updateTimeEntryHoursRecord(entryId: string, hours: number): Promise<Ok> {
+  const { orgId, supabase } = await db();
+  if (!Number.isFinite(hours) || hours < 0) {
+    return fail("Operator hours must be 0 or greater.");
+  }
+  const roundedHours = Math.round(hours * 100) / 100;
+  const { data: existing, error: fetchError } = await supabase
+    .from("operator_time_entries")
+    .select("id, rate_inr, status")
+    .eq("id", entryId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (fetchError) return fail(fetchError.message);
+  if (!existing) return fail("Time entry not found.");
+  const entry = existing as { id: string; rate_inr: number; status: string };
+  if (entry.status !== "pending") {
+    return fail("Only pending time entries can be adjusted.");
+  }
+  const totalInr = Math.round(roundedHours * Number(entry.rate_inr ?? 0) * 100) / 100;
+  const { error } = await supabase
+    .from("operator_time_entries")
+    .update({ hours: roundedHours, total_inr: totalInr })
+    .eq("id", entryId)
+    .eq("organization_id", orgId)
+    .eq("status", "pending");
+  if (error) return fail(error.message);
+  return saved();
+}
+
 export async function approveTimeEntryRecord(entryId: string): Promise<Ok> {
-  const { supabase } = await db();
-  const { error } = await supabase.from("operator_time_entries").update({ status: "approved" }).eq("id", entryId).eq("status", "pending");
+  const { orgId, supabase } = await db();
+  const { error } = await supabase
+    .from("operator_time_entries")
+    .update({ status: "approved" })
+    .eq("id", entryId)
+    .eq("organization_id", orgId)
+    .eq("status", "pending");
   if (error) return fail(error.message);
   return saved();
 }
 
 export async function markTimeEntriesPaidRecord(entryIds: string[]): Promise<Ok> {
-  const { supabase } = await db();
-  const { error } = await supabase.from("operator_time_entries").update({ status: "paid" }).in("id", entryIds);
+  const { orgId, supabase } = await db();
+  const { error } = await supabase
+    .from("operator_time_entries")
+    .update({ status: "paid" })
+    .eq("organization_id", orgId)
+    .in("id", entryIds);
   if (error) return fail(error.message);
   return saved();
 }
@@ -1044,6 +1675,7 @@ export async function createOperatorPayoutRecord(operatorName: string): Promise<
   const { data: entries } = await supabase
     .from("operator_time_entries")
     .select("id, total_inr")
+    .eq("organization_id", orgId)
     .eq("operator_id", operatorId)
     .eq("status", "approved");
   const list = (entries ?? []) as { id: string; total_inr: number }[];
@@ -1057,7 +1689,11 @@ export async function createOperatorPayoutRecord(operatorName: string): Promise<
     method: "upi",
   });
   if (error) return fail(error.message);
-  await supabase.from("operator_time_entries").update({ status: "paid" }).in("id", list.map((row) => row.id));
+  await supabase
+    .from("operator_time_entries")
+    .update({ status: "paid" })
+    .eq("organization_id", orgId)
+    .in("id", list.map((row) => row.id));
   return saved();
 }
 

@@ -44,6 +44,15 @@ type ResourcePickerProps = {
   onSubmit: (input: AllocateScheduleInput) => boolean | Promise<boolean>;
 };
 
+function defaultWindowForBooking(booking: BookingRecord | null): { start: string; end: string } {
+  const baseDate = booking?.preferredDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const w = booking?.preferredTimeWindow?.toLowerCase() ?? "";
+  if (w.includes("morning")) return { start: `${baseDate}T07:00`, end: `${baseDate}T10:00` };
+  if (w.includes("afternoon")) return { start: `${baseDate}T13:00`, end: `${baseDate}T16:00` };
+  if (w.includes("evening")) return { start: `${baseDate}T16:00`, end: `${baseDate}T19:00` };
+  return { start: `${baseDate}T09:00`, end: `${baseDate}T12:00` };
+}
+
 export function ResourcePicker({
   open,
   onOpenChange,
@@ -59,8 +68,8 @@ export function ResourcePicker({
   const [machineId, setMachineId] = React.useState(machines[0]?.id ?? "");
   const [implementId, setImplementId] = React.useState("none");
   const [operatorId, setOperatorId] = React.useState(operators[0]?.id ?? "none");
-  const [startsAt, setStartsAt] = React.useState("2026-12-20T09:00");
-  const [endsAt, setEndsAt] = React.useState("2026-12-20T12:00");
+  const [startsAt, setStartsAt] = React.useState(() => defaultWindowForBooking(null).start);
+  const [endsAt, setEndsAt] = React.useState(() => defaultWindowForBooking(null).end);
   const [travelBuffer, setTravelBuffer] = React.useState("35");
 
   React.useEffect(() => {
@@ -68,12 +77,19 @@ export function ResourcePicker({
       onClearConflict();
       const suggested = suggestTravelBuffer(booking.villageId, villages);
       setTravelBuffer(String(suggested.bufferMinutes));
+      const requestedMachine =
+        booking.assetId ? machines.find((m) => m.id === booking.assetId) : undefined;
+      const selectableMachines = machines.filter(
+        (m) => m.status !== "maintenance" && m.status !== "breakdown",
+      );
+      const pool = selectableMachines.length > 0 ? selectableMachines : machines;
       setMachineId(
-        booking.serviceCode === "COMBINE"
-          ? machines.find((m) => m.category === "combine")?.id ?? machines[0]?.id ?? ""
-          : machines.find((m) => m.category === "tractor" && m.status === "available")?.id ??
-              machines[0]?.id ??
-              "",
+        requestedMachine?.id ??
+          (booking.serviceCode === "COMBINE"
+            ? pool.find((m) => m.category === "combine")?.id ?? pool[0]?.id ?? ""
+            : pool.find((m) => m.category === "tractor" && m.status === "available")?.id ??
+              pool[0]?.id ??
+              ""),
       );
       setImplementId(
         booking.serviceCode === "SEED_DRILL" ? implementsList[0]?.id ?? "none" : "none",
@@ -81,6 +97,10 @@ export function ResourcePicker({
       if (booking.scheduledStart && booking.scheduledEnd) {
         setStartsAt(booking.scheduledStart.slice(0, 16));
         setEndsAt(booking.scheduledEnd.slice(0, 16));
+      } else {
+        const win = defaultWindowForBooking(booking);
+        setStartsAt(win.start);
+        setEndsAt(win.end);
       }
     }
   }, [open, booking, machines, implementsList, villages, onClearConflict]);
@@ -114,6 +134,7 @@ export function ResourcePicker({
           <DialogDescription>
             {booking.customerName} · {booking.serviceName} · {booking.villageName} (
             {booking.areaAcres} ac)
+            {booking.gateNote ? ` · Gate note: ${booking.gateNote}` : ""}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,15 +144,23 @@ export function ResourcePicker({
           <div className="grid gap-1.5">
             <Label htmlFor="rp-machine">Machine</Label>
             <Select value={machineId} onValueChange={(v) => v && setMachineId(v)}>
-              <SelectTrigger id="rp-machine">
-                <SelectValue placeholder="Choose machine" />
+              <SelectTrigger id="rp-machine" className="w-full min-w-0">
+                <SelectValue placeholder="Choose machine">
+                  {(() => {
+                    const m = machines.find((item) => item.id === machineId);
+                    return m ? `${m.name} (${m.category.replace("_", " ")}) — ${m.status}` : "Choose machine";
+                  })()}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {machines.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name} ({m.category.replace("_", " ")}) — {m.status}
-                  </SelectItem>
-                ))}
+                {machines.map((m) => {
+                  const unavailable = m.status === "maintenance" || m.status === "breakdown";
+                  return (
+                    <SelectItem key={m.id} value={m.id} disabled={unavailable}>
+                      {m.name} ({m.category.replace("_", " ")}) — {m.status}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -140,8 +169,12 @@ export function ResourcePicker({
             <div className="grid gap-1.5">
               <Label htmlFor="rp-implement">Implement (optional)</Label>
               <Select value={implementId} onValueChange={(v) => v && setImplementId(v)}>
-                <SelectTrigger id="rp-implement">
-                  <SelectValue />
+                <SelectTrigger id="rp-implement" className="w-full min-w-0">
+                  <SelectValue>
+                    {implementId === "none"
+                      ? "None"
+                      : (implementsList.find((item) => item.id === implementId)?.name ?? "None")}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">None</SelectItem>
@@ -156,8 +189,12 @@ export function ResourcePicker({
             <div className="grid gap-1.5">
               <Label htmlFor="rp-operator">Operator</Label>
               <Select value={operatorId} onValueChange={(v) => v && setOperatorId(v)}>
-                <SelectTrigger id="rp-operator">
-                  <SelectValue />
+                <SelectTrigger id="rp-operator" className="w-full min-w-0">
+                  <SelectValue>
+                    {operatorId === "none"
+                      ? "Unassigned"
+                      : (operators.find((item) => item.id === operatorId)?.displayName ?? "Unassigned")}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Unassigned</SelectItem>

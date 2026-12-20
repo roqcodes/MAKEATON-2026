@@ -1,4 +1,4 @@
-export type BookingStatus = "pending" | "confirmed" | "in_progress" | "completed";
+export type BookingStatus = "pending" | "confirmed" | "in_progress" | "completed" | "cancelled";
 
 export type TimelineStepKey =
   | "booking_confirmed"

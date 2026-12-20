@@ -27,6 +27,7 @@ const statusCopyKey: Record<FarmerBooking["status"], CopyKey> = {
   confirmed: "statusConfirmed",
   in_progress: "statusInProgress",
   completed: "statusCompleted",
+  cancelled: "statusCancelled",
 };
 
 const statusTone = {
@@ -34,6 +35,7 @@ const statusTone = {
   confirmed: "success",
   in_progress: "info",
   completed: "neutral",
+  cancelled: "danger",
 } as const;
 
 export default function BookingDetailScreen() {

@@ -41,6 +41,11 @@ export type BookingRecord = {
   weatherNote?: string;
   workOrderDraftNo?: string;
   notes?: string;
+  source?: string;
+  assetId?: string;
+  preferredDate?: string;
+  preferredTimeWindow?: string;
+  gateNote?: string;
   createdAt: string;
 };
 

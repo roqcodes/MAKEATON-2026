@@ -112,12 +112,19 @@ export async function listBookingFormOptions(): Promise<BookingFormOptions> {
 export async function createRecordedBooking(input: {
   customerId: string;
   fieldId: string;
-  serviceCatalogItemId: string;
+  serviceCatalogItemId?: string;
+  assetId?: string;
   estimatedQuantity: number;
   channel: "phone" | "whatsapp" | "walk_in" | "mobile";
+  preferredDate?: string;
+  preferredTimeWindow?: string;
+  notes?: string;
 }): Promise<ServiceResult<{ id: string; bookingNo: string }>> {
-  if (!input.customerId || !input.fieldId || !input.serviceCatalogItemId) {
-    return { ok: false, error: { code: "VALIDATION", message: "Choose a farmer, field, and service." } };
+  if (!input.customerId || !input.fieldId || (!input.serviceCatalogItemId && !input.assetId)) {
+    return {
+      ok: false,
+      error: { code: "VALIDATION", message: "Choose a farmer, field, and an available fleet machine." },
+    };
   }
   if (!Number.isFinite(input.estimatedQuantity) || input.estimatedQuantity <= 0) {
     return { ok: false, error: { code: "VALIDATION", message: "Enter a quantity greater than zero." } };
@@ -130,16 +137,51 @@ export async function createRecordedBooking(input: {
     return { ok: false, error: { code: "VALIDATION", message: "That field does not belong to the selected farmer." } };
   }
 
-  const rate = await getActiveGroupRate(input.customerId, input.serviceCatalogItemId);
-  const catalog = await listCatalogItems();
-  const item = catalog.find((c) => c.id === input.serviceCatalogItemId);
-  if (!item) {
-    return { ok: false, error: { code: "NOT_FOUND", message: "Service is not in the catalogue." } };
+  const supabase = await createClient();
+  let serviceCatalogItemId: string | null = null;
+  let assetId: string | null = null;
+  let pricingUnit: (typeof PRICING_UNITS)[number] = "acre";
+  let agreedRate = 0;
+
+  if (input.assetId) {
+    const { data: assetRow, error: assetErr } = await supabase
+      .from("assets")
+      .select("id, status, daily_rate_inr, mobile_list_rate_inr, mobile_pricing_unit")
+      .eq("id", input.assetId)
+      .eq("organization_id", org.organizationId)
+      .maybeSingle();
+    if (assetErr || !assetRow) {
+      return { ok: false, error: { code: "NOT_FOUND", message: "Selected fleet machine was not found." } };
+    }
+    const asset = assetRow as {
+      id: string;
+      status: string;
+      daily_rate_inr: number | null;
+      mobile_list_rate_inr: number | null;
+      mobile_pricing_unit: string | null;
+    };
+    if (asset.status !== "available") {
+      return {
+        ok: false,
+        error: { code: "VALIDATION", message: `Selected fleet machine is currently ${asset.status}.` },
+      };
+    }
+    assetId = asset.id;
+    agreedRate = Number(asset.mobile_list_rate_inr ?? asset.daily_rate_inr ?? 0);
+    pricingUnit = asPricingUnit(asset.mobile_pricing_unit ?? "acre");
+  } else if (input.serviceCatalogItemId) {
+    const rate = await getActiveGroupRate(input.customerId, input.serviceCatalogItemId);
+    const catalog = await listCatalogItems();
+    const item = catalog.find((c) => c.id === input.serviceCatalogItemId);
+    if (!item) {
+      return { ok: false, error: { code: "NOT_FOUND", message: "Service is not in the catalogue." } };
+    }
+    serviceCatalogItemId = item.id;
+    agreedRate = rate?.rateInr ?? item.defaultRateInr;
+    pricingUnit = asPricingUnit(item.defaultUnit);
   }
 
-  const agreedRate = rate?.rateInr ?? item.defaultRateInr;
   const bookingNo = `DH-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-  const supabase = await createClient();
   const { data, error } = await supabase
     .from("bookings")
     .insert({
@@ -148,12 +190,18 @@ export async function createRecordedBooking(input: {
       customer_id: input.customerId,
       field_id: field.id,
       village_id: field.villageId,
-      service_catalog_item_id: item.id,
+      service_catalog_item_id: serviceCatalogItemId,
+      asset_id: assetId,
       status: "quoted",
-      pricing_unit: asPricingUnit(item.defaultUnit),
+      pricing_unit: pricingUnit,
       agreed_rate_inr: agreedRate,
       estimated_quantity: input.estimatedQuantity,
-      notes: `Channel: ${input.channel}`,
+      preferred_date: input.preferredDate?.trim() || null,
+      preferred_time_window: input.preferredTimeWindow?.trim() || null,
+      source: input.channel === "mobile" ? "mobile" : "erp",
+      notes: input.notes?.trim()
+        ? `Channel: ${input.channel} · ${input.notes.trim()}`
+        : `Channel: ${input.channel}`,
     })
     .select("id, booking_no")
     .single();
