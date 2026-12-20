@@ -868,7 +868,7 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         severity: "high" as const,
         status: row.resolved_at ? ("resolved" as const) : ("open" as const),
         description: String(row.description),
-        reportedByRole: "dispatcher",
+        reportedByRole: "manager",
         reportedAt: String(row.reported_at),
         mechanicNotifiedAt: String(row.mechanic_notified_at ?? row.reported_at),
         resolvedAt: (row.resolved_at as string) ?? undefined,

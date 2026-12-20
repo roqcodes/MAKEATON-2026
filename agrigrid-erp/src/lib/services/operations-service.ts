@@ -19,7 +19,7 @@ function appendEvent(
   events: WorkOrderEvent[],
   eventType: WorkOrderEvent["eventType"],
   summary: string,
-  actor = "Dispatcher",
+  actor = "Manager",
 ): WorkOrderEvent[] {
   return [
     { id: makeId("evt"), eventType, summary, actor, recordedAt: new Date().toISOString() },

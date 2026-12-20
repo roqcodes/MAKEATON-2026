@@ -27,11 +27,6 @@ const roleDetailsSchema = z.discriminatedUnion("kind", [
     yearsExperience: z.number().min(0),
   }),
   z.object({
-    kind: z.literal("dispatcher"),
-    languages: z.array(z.string().min(1)).min(1),
-    shift: z.enum(["day", "night", "flex"]),
-  }),
-  z.object({
     kind: z.literal("office"),
     designation: z.string().min(1),
   }),

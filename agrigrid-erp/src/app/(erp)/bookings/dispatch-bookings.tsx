@@ -467,104 +467,104 @@ export function DispatchBookings({
                     </TableRow>
                   ) : (
                     bookingsTable.pageItems.map((b) => {
-                    const conf = getLatestConfirmation(b.id);
-                    return (
-                      <TableRow key={b.id}>
-                        <TableCell className="font-mono text-xs font-semibold">
-                          <div>{b.bookingNo}</div>
-                          {b.source === "mobile" ? (
-                            <Badge variant="outline" className="mt-0.5 text-[10px] border-primary/30 text-primary">
-                              Mobile
+                      const conf = getLatestConfirmation(b.id);
+                      return (
+                        <TableRow key={b.id}>
+                          <TableCell className="font-mono text-xs font-semibold">
+                            <div>{b.bookingNo}</div>
+                            {b.source === "mobile" ? (
+                              <Badge variant="outline" className="mt-0.5 text-[10px] border-primary/30 text-primary">
+                                Mobile
+                              </Badge>
+                            ) : null}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-medium">{b.customerName}</div>
+                            {b.farmerGroupLabel ? (
+                              <div className="text-[11px] text-success">{b.farmerGroupLabel}</div>
+                            ) : null}
+                            {b.preferredDate ? (
+                              <div className="text-[11px] text-muted-foreground">
+                                Pref: {b.preferredDate}
+                                {b.preferredTimeWindow ? ` · ${b.preferredTimeWindow}` : ""}
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-sm">{b.serviceName}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {b.villageName}
+                          </TableCell>
+                          <TableCell className="tabular-nums text-right">
+                            {formatInr(b.agreedRateInr)}/{b.pricingUnit}
+                          </TableCell>
+                          <TableCell>
+                            <QueuePositionBadge position={b.queuePosition} />
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={`capitalize ${bookingStatusStyles[b.status]}`}
+                            >
+                              {b.status.replace("_", " ")}
                             </Badge>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>
-                          <div className="font-medium">{b.customerName}</div>
-                          {b.farmerGroupLabel ? (
-                            <div className="text-[11px] text-success">{b.farmerGroupLabel}</div>
-                          ) : null}
-                          {b.preferredDate ? (
-                            <div className="text-[11px] text-muted-foreground">
-                              Pref: {b.preferredDate}
-                              {b.preferredTimeWindow ? ` · ${b.preferredTimeWindow}` : ""}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1.5">
+                              {b.status === "quoted" || b.status === "enquiry" ? (
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() => confirmBooking(b.id)}
+                                >
+                                  <CheckCircle2 className="mr-1 size-3.5" />
+                                  Confirm
+                                </Button>
+                              ) : null}
+                              {b.status === "confirmed" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => enqueueBooking(b.id)}
+                                >
+                                  <ListOrdered className="mr-1 size-3.5" />
+                                  Enqueue
+                                </Button>
+                              ) : null}
+                              {conf ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setPreviewConf(conf)}
+                                  title="Preview Hindi confirmation"
+                                >
+                                  <MessageSquareText className="size-4" />
+                                </Button>
+                              ) : null}
+                              {b.status === "scheduled" || b.status === "confirmed" ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => markNoShow(b.id)}
+                                  title="Mark no-show"
+                                >
+                                  <UserX className="size-4 text-muted-foreground" />
+                                </Button>
+                              ) : null}
+                              {b.status !== "completed" && b.status !== "cancelled" && b.status !== "no_show" ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => cancelBooking(b.id, "Cancelled from ERP bookings")}
+                                  title="Cancel booking"
+                                >
+                                  <XCircle className="size-4 text-destructive" />
+                                </Button>
+                              ) : null}
                             </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="text-sm">{b.serviceName}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {b.villageName}
-                        </TableCell>
-                        <TableCell className="tabular-nums text-right">
-                          {formatInr(b.agreedRateInr)}/{b.pricingUnit}
-                        </TableCell>
-                        <TableCell>
-                          <QueuePositionBadge position={b.queuePosition} />
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={`capitalize ${bookingStatusStyles[b.status]}`}
-                          >
-                            {b.status.replace("_", " ")}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1.5">
-                            {b.status === "quoted" || b.status === "enquiry" ? (
-                              <Button
-                                size="sm"
-                                variant="default"
-                                onClick={() => confirmBooking(b.id)}
-                              >
-                                <CheckCircle2 className="mr-1 size-3.5" />
-                                Confirm
-                              </Button>
-                            ) : null}
-                            {b.status === "confirmed" ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => enqueueBooking(b.id)}
-                              >
-                                <ListOrdered className="mr-1 size-3.5" />
-                                Enqueue
-                              </Button>
-                            ) : null}
-                            {conf ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setPreviewConf(conf)}
-                                title="Preview Hindi confirmation"
-                              >
-                                <MessageSquareText className="size-4" />
-                              </Button>
-                            ) : null}
-                            {b.status === "scheduled" || b.status === "confirmed" ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => markNoShow(b.id)}
-                                title="Mark no-show"
-                              >
-                                <UserX className="size-4 text-muted-foreground" />
-                              </Button>
-                            ) : null}
-                            {b.status !== "completed" && b.status !== "cancelled" && b.status !== "no_show" ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => cancelBooking(b.id, "Cancelled from ERP bookings")}
-                                title="Cancel booking"
-                              >
-                                <XCircle className="size-4 text-destructive" />
-                              </Button>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table></ErpTable>
@@ -674,20 +674,20 @@ export function DispatchBookings({
                     </TableRow>
                   ) : (
                     auditTable.pageItems.map((h) => (
-                    <TableRow key={h.id}>
-                      <TableCell className="font-mono text-xs font-semibold">
-                        {h.bookingNo}
-                      </TableCell>
-                      <TableCell className="text-xs capitalize">
-                        {h.fromStatus ?? "—"} → {h.toStatus}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{h.reason}</TableCell>
-                      <TableCell className="text-xs">{h.actor}</TableCell>
-                      <TableCell className="tabular-nums text-xs">
-                        {new Date(h.createdAt).toLocaleString("en-IN")}
-                      </TableCell>
-                    </TableRow>
-                  ))
+                      <TableRow key={h.id}>
+                        <TableCell className="font-mono text-xs font-semibold">
+                          {h.bookingNo}
+                        </TableCell>
+                        <TableCell className="text-xs capitalize">
+                          {h.fromStatus ?? "—"} → {h.toStatus}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{h.reason}</TableCell>
+                        <TableCell className="text-xs">{h.actor}</TableCell>
+                        <TableCell className="tabular-nums text-xs">
+                          {new Date(h.createdAt).toLocaleString("en-IN")}
+                        </TableCell>
+                      </TableRow>
+                    ))
                   )}
                 </TableBody>
               </Table></ErpTable>
@@ -709,11 +709,10 @@ export function DispatchBookings({
             <button
               type="button"
               onClick={() => setCreateKind("service")}
-              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
-                createKind === "service"
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:bg-muted/50"
-              }`}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${createKind === "service"
+                ? "border-primary bg-primary/5"
+                : "border-border hover:bg-muted/50"
+                }`}
             >
               <Tractor className="size-4 text-primary" />
               <span className="text-sm font-semibold">Field service</span>
@@ -722,11 +721,10 @@ export function DispatchBookings({
             <button
               type="button"
               onClick={() => setCreateKind("tool")}
-              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
-                createKind === "tool"
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:bg-muted/50"
-              }`}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${createKind === "tool"
+                ? "border-primary bg-primary/5"
+                : "border-border hover:bg-muted/50"
+                }`}
             >
               <Wrench className="size-4 text-warning-foreground" />
               <span className="text-sm font-semibold">Tool rental</span>
@@ -864,155 +862,155 @@ export function DispatchBookings({
               </DialogFooter>
             </form>
           ) : (
-          <form onSubmit={handleCreate} className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label>Farmer</Label>
-              <Select
-                value={customerId}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  setCustomerId(value);
-                  const next = formOptions.fields.find((field) => field.customerId === value);
-                  setFieldId(next?.id ?? "");
-                  if (next) setAreaAcres(String(next.areaAcres));
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select farmer">
-                    {formOptions.customers.find((c) => c.id === customerId)?.displayName ?? "Select farmer"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {formOptions.customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
-                      {customer.displayName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Field</Label>
-              <Select value={fieldId} onValueChange={(value) => value && setFieldId(value)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select field">
-                    {(() => {
-                      const f = formOptions.fields.find((item) => item.id === fieldId);
-                      return f ? `${f.label} · ${f.areaAcres} acres` : "Select field";
-                    })()}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {formOptions.fields
-                    .filter((field) => field.customerId === customerId)
-                    .map((field) => (
-                      <SelectItem key={field.id} value={field.id}>
-                        {field.label} · {field.areaAcres} acres
+            <form onSubmit={handleCreate} className="grid gap-4 py-2">
+              <div className="grid gap-1.5">
+                <Label>Farmer</Label>
+                <Select
+                  value={customerId}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    setCustomerId(value);
+                    const next = formOptions.fields.find((field) => field.customerId === value);
+                    setFieldId(next?.id ?? "");
+                    if (next) setAreaAcres(String(next.areaAcres));
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select farmer">
+                      {formOptions.customers.find((c) => c.id === customerId)?.displayName ?? "Select farmer"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {formOptions.customers.map((customer) => (
+                      <SelectItem key={customer.id} value={customer.id}>
+                        {customer.displayName}
                       </SelectItem>
                     ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid gap-1.5">
-                <Label>Fleet</Label>
-                <Select value={selectedAssetId} onValueChange={(value) => value && setSelectedAssetId(value)}>
+                <Label>Field</Label>
+                <Select value={fieldId} onValueChange={(value) => value && setFieldId(value)}>
                   <SelectTrigger>
-                    <SelectValue placeholder={availableMachines.length === 0 ? "No fleet available" : "Select fleet"}>
+                    <SelectValue placeholder="Select field">
                       {(() => {
-                        const m = availableMachines.find((item) => item.id === selectedAssetId);
-                        return m ? `${m.name} (${m.category.replace("_", " ")})` : availableMachines.length === 0 ? "No fleet available" : "Select fleet";
+                        const f = formOptions.fields.find((item) => item.id === fieldId);
+                        return f ? `${f.label} · ${f.areaAcres} acres` : "Select field";
                       })()}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {availableMachines.length === 0 ? (
-                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                        No machines currently available.
-                      </div>
-                    ) : (
-                      availableMachines.map((machine) => (
-                        <SelectItem key={machine.id} value={machine.id}>
-                          {machine.name} ·{" "}
-                          <span className="capitalize text-muted-foreground">
-                            {machine.category.replace("_", " ")}
-                          </span>
+                    {formOptions.fields
+                      .filter((field) => field.customerId === customerId)
+                      .map((field) => (
+                        <SelectItem key={field.id} value={field.id}>
+                          {field.label} · {field.areaAcres} acres
                         </SelectItem>
-                      ))
-                    )}
+                      ))}
                   </SelectContent>
                 </Select>
               </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label>Fleet</Label>
+                  <Select value={selectedAssetId} onValueChange={(value) => value && setSelectedAssetId(value)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={availableMachines.length === 0 ? "No fleet available" : "Select fleet"}>
+                        {(() => {
+                          const m = availableMachines.find((item) => item.id === selectedAssetId);
+                          return m ? `${m.name} (${m.category.replace("_", " ")})` : availableMachines.length === 0 ? "No fleet available" : "Select fleet";
+                        })()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableMachines.length === 0 ? (
+                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                          No machines currently available.
+                        </div>
+                      ) : (
+                        availableMachines.map((machine) => (
+                          <SelectItem key={machine.id} value={machine.id}>
+                            {machine.name} ·{" "}
+                            <span className="capitalize text-muted-foreground">
+                              {machine.category.replace("_", " ")}
+                            </span>
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="bk-area">Quantity</Label>
+                  <Input
+                    id="bk-area"
+                    type="number"
+                    min={0.1}
+                    step="0.1"
+                    value={areaAcres}
+                    onChange={(e) => setAreaAcres(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid gap-1.5">
+                  <Label>Channel</Label>
+                  <Select value={channel} onValueChange={(v) => v && setChannel(v as "phone" | "whatsapp" | "walk_in")}>
+                    <SelectTrigger>
+                      <SelectValue>
+                        {channel === "walk_in" ? "Walk-in" : channel === "whatsapp" ? "WhatsApp" : "Phone"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="phone">Phone</SelectItem>
+                      <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                      <SelectItem value="walk_in">Walk-in</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="bk-date">Preferred date</Label>
+                  <Input
+                    id="bk-date"
+                    type="date"
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label>Window</Label>
+                  <Select value={preferredTimeWindow} onValueChange={(v) => v && setPreferredTimeWindow(v)}>
+                    <SelectTrigger>
+                      <SelectValue>
+                        <span className="capitalize">{preferredTimeWindow}</span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="morning">Morning</SelectItem>
+                      <SelectItem value="afternoon">Afternoon</SelectItem>
+                      <SelectItem value="evening">Evening</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="bk-area">Quantity</Label>
-                <Input
-                  id="bk-area"
-                  type="number"
-                  min={0.1}
-                  step="0.1"
-                  value={areaAcres}
-                  onChange={(e) => setAreaAcres(e.target.value)}
+                <Label htmlFor="bk-notes">Notes (optional)</Label>
+                <Textarea
+                  id="bk-notes"
+                  rows={2}
+                  placeholder="Access instructions, gate notes, or special requests"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
                 />
               </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="grid gap-1.5">
-                <Label>Channel</Label>
-                <Select value={channel} onValueChange={(v) => v && setChannel(v as "phone" | "whatsapp" | "walk_in")}>
-                  <SelectTrigger>
-                    <SelectValue>
-                      {channel === "walk_in" ? "Walk-in" : channel === "whatsapp" ? "WhatsApp" : "Phone"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="phone">Phone</SelectItem>
-                    <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                    <SelectItem value="walk_in">Walk-in</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="bk-date">Preferred date</Label>
-                <Input
-                  id="bk-date"
-                  type="date"
-                  value={preferredDate}
-                  onChange={(e) => setPreferredDate(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>Window</Label>
-                <Select value={preferredTimeWindow} onValueChange={(v) => v && setPreferredTimeWindow(v)}>
-                  <SelectTrigger>
-                    <SelectValue>
-                      <span className="capitalize">{preferredTimeWindow}</span>
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="morning">Morning</SelectItem>
-                    <SelectItem value="afternoon">Afternoon</SelectItem>
-                    <SelectItem value="evening">Evening</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="bk-notes">Notes (optional)</Label>
-              <Textarea
-                id="bk-notes"
-                rows={2}
-                placeholder="Access instructions, gate notes, or special requests"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">Create quote</Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Create quote</Button>
+              </DialogFooter>
+            </form>
           )}
         </DialogContent>
       </Dialog>
@@ -1040,7 +1038,7 @@ export function DispatchBookings({
               <Textarea
                 id="rq-reason"
                 rows={2}
-                placeholder="e.g. Neighboring field batch consolidation approved by dispatcher"
+                placeholder="e.g. Neighboring field batch consolidation approved by manager"
                 value={auditReason}
                 onChange={(e) => setAuditReason(e.target.value)}
               />
