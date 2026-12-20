@@ -28,6 +28,8 @@ export const demoFarmerGroups: FarmerGroup[] = [
     organizationId: DHARTI_ORG_ID,
     name: "Bilawali Sarpanch Group",
     villageId: "v1",
+    villageIds: ["v1"],
+    leaderCustomerId: null,
     leaderName: "Suresh Patidar",
     agreedDiscountBps: 500,
   },

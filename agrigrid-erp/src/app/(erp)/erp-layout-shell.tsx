@@ -23,8 +23,8 @@ export function ErpLayoutShell({
   return (
     <SessionProvider session={session}>
       <PathGuard>
-        <ErpShell>
-          <WorkspaceProvider snapshot={snapshot}>
+        <WorkspaceProvider snapshot={snapshot}>
+          <ErpShell>
             <OrchestrationProvider>
               <OperationsProvider>
                 <FinanceProvider>
@@ -32,8 +32,8 @@ export function ErpLayoutShell({
                 </FinanceProvider>
               </OperationsProvider>
             </OrchestrationProvider>
-          </WorkspaceProvider>
-        </ErpShell>
+          </ErpShell>
+        </WorkspaceProvider>
       </PathGuard>
     </SessionProvider>
   );

@@ -550,7 +550,7 @@ export function createInitialFleetState(): FleetState {
       {
         id: "notif-2",
         channel: "in_app",
-        targetRole: "dispatcher",
+        targetRole: "manager",
         title: "Overdue Tool Rental: TR-101 (Vijay Kumar)",
         body: "Battery Sprayer 16L overdue since 14 Dec. Deposit ₹1,000 held.",
         createdAt: "2026-12-15T08:00:00Z",

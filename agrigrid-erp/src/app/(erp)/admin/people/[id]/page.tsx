@@ -197,14 +197,6 @@ function RoleDetailView({
       </dl>
     );
   }
-  if (details.kind === "dispatcher") {
-    return (
-      <dl className="grid gap-2 text-sm md:grid-cols-2">
-        <DetailRow label="Languages" value={details.languages.join(", ")} />
-        <DetailRow label="Shift" value={details.shift} />
-      </dl>
-    );
-  }
   return <p className="text-sm">{details.designation}</p>;
 }
 

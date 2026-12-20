@@ -41,9 +41,9 @@ describe("Phase 07 — Integration & QA", () => {
     expect(canAccessPath("accounts", "/ops")).toBe(false);
     expect(canAccessPath("accounts", "/finance/invoices")).toBe(true);
     expect(canAccessPath("mechanic", "/admin/people")).toBe(false);
-    expect(canAccessPath("dispatcher", "/schedule")).toBe(true);
-    expect(canAccessPath("dispatcher", "/admin/people")).toBe(true);
-    expect(canAccessPath("dispatcher", "/admin/people/new")).toBe(false);
+    expect(canAccessPath("manager", "/schedule")).toBe(true);
+    expect(canAccessPath("manager", "/admin/people")).toBe(true);
+    expect(canAccessPath("manager", "/admin/people/new")).toBe(true);
     expect(navigationForRole("operator")).toEqual([]);
     expect(navigationForRole("mechanic").some((g) => g.items.some((i) => i.href.startsWith("/fleet")))).toBe(true);
   });

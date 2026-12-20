@@ -32,7 +32,6 @@ import {
 const ROLES: OrgRole[] = [
   "owner",
   "manager",
-  "dispatcher",
   "mechanic",
   "operator",
   "accounts",
@@ -52,12 +51,12 @@ export default function OnboardEmployeePage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [phone, setPhone] = React.useState("");
-  const [role, setRole] = React.useState<OrgRole>("dispatcher");
+  const [role, setRole] = React.useState<OrgRole>("manager");
   const [joiningDate, setJoiningDate] = React.useState(
     () => new Date().toISOString().slice(0, 10),
   );
   const [avatarDataUrl, setAvatarDataUrl] = React.useState<string | undefined>();
-  const [roleDetails, setRoleDetails] = React.useState<RoleDetails>(() => defaultRoleDetails("dispatcher"));
+  const [roleDetails, setRoleDetails] = React.useState<RoleDetails>(() => defaultRoleDetails("manager"));
 
   const [baseSalaryInr, setBaseSalaryInr] = React.useState(25000);
   const [overtimeRateInr, setOvertimeRateInr] = React.useState(100);
@@ -68,7 +67,7 @@ export default function OnboardEmployeePage() {
   ]);
 
   const [checklist, setChecklist] = React.useState<OnboardingChecklist>(() =>
-    requiredChecklistForRole("dispatcher"),
+    requiredChecklistForRole("manager"),
   );
 
   const onRoleChange = (next: OrgRole) => {

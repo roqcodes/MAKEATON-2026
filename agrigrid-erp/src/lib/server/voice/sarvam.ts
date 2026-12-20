@@ -1,4 +1,4 @@
-import { SarvamAIClient } from "sarvamai";
+import { SarvamAI, SarvamAIClient } from "sarvamai";
 
 export function getSarvamClient(): SarvamAIClient {
   const key = process.env.SARVAM_API_KEY;
@@ -16,12 +16,12 @@ export function sarvamLanguageFromApp(lang: string): SarvamLanguageCode {
   return "en-IN";
 }
 
-const ttsSpeaker: Record<SarvamLanguageCode, string> = {
-  "hi-IN": "aparna_hi_customer",
-  "ml-IN": "simran_en_customer",
-  "en-IN": "simran_en_customer",
+const ttsSpeaker: Record<SarvamLanguageCode, SarvamAI.TextToSpeechSpeaker> = {
+  "hi-IN": SarvamAI.TextToSpeechSpeaker.AparnaHiCustomer,
+  "ml-IN": SarvamAI.TextToSpeechSpeaker.SimranEnCustomer,
+  "en-IN": SarvamAI.TextToSpeechSpeaker.SimranEnCustomer,
 };
 
-export function defaultTtsSpeaker(code: SarvamLanguageCode): string {
+export function defaultTtsSpeaker(code: SarvamLanguageCode): SarvamAI.TextToSpeechSpeaker {
   return ttsSpeaker[code];
 }

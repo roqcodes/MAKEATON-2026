@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { TextToSpeechSpeaker } from "sarvamai";
 
 import { jsonWithCors, optionsVoice } from "@/lib/server/voice/cors";
 import {
@@ -32,7 +31,7 @@ export async function POST(request: Request) {
       text: parsed.data.text,
       language_code: languageCode,
       model: "bulbul:v4-flash",
-      speaker: defaultTtsSpeaker(languageCode) as TextToSpeechSpeaker,
+      speaker: defaultTtsSpeaker(languageCode),
     });
 
     const audioBase64 = response.audios?.[0];

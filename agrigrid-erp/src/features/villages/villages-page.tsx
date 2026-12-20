@@ -197,7 +197,7 @@ export function VillagesPage({
   function openCreateVillage() {
     setEditingVillage(null);
     setVillageName("");
-    setVillageDistrict(org.bighaDistrictLabel);
+    setVillageDistrict(org.bighaDistrictLabel ?? "");
     setVillageTravel("");
     setVillageOpen(true);
   }
@@ -679,7 +679,7 @@ export function VillagesPage({
                   id="v-district"
                   value={villageDistrict}
                   onChange={(e) => setVillageDistrict(e.target.value)}
-                  placeholder={org.bighaDistrictLabel}
+                  placeholder={org.bighaDistrictLabel ?? undefined}
                 />
               </div>
               <div className="grid gap-1.5">

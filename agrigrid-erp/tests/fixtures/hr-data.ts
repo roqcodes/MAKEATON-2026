@@ -34,15 +34,14 @@ export function createInitialHrState(): HrState {
         fullName: "Neha Joshi",
         email: "dispatch@dharti.demo",
         phone: "9826100101",
-        role: "dispatcher",
+        role: "manager",
         employmentStatus: "active",
         joiningDate: "2022-06-15",
         baseSalaryPaise: inrToPaise(32000),
         overtimeRatePaise: inrToPaise(150),
         roleDetails: {
-          kind: "dispatcher",
-          languages: ["hi", "en"],
-          shift: "day",
+          kind: "office",
+          designation: "Operations manager",
         },
         onboardingChecklist: { photo: true, idProof: true, bankProof: true },
         payComponents: [
