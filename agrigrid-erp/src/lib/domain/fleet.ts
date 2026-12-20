@@ -24,6 +24,8 @@ export type Machine = {
   lastServiceEngineHours: number;
   serviceIntervalHours: number;
   lastMeterReadingAt: string;
+  listRateInr?: number;
+  pricingUnit?: "hour" | "acre" | "day" | "fixed";
   imageDataUrl?: string;
   imageUrl?: string;
 };

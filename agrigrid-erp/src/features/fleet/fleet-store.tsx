@@ -19,6 +19,7 @@ import {
   runOverdueCheckRecord,
   toggleCompatibilityRecord,
   updateHourMeterRecord,
+  updateMachineRecord,
 } from "@/lib/server/workspace-mutate";
 import type {
   AdjustPartsStockInput,
@@ -28,11 +29,13 @@ import type {
   RegisterToolInput,
   ReportBreakdownInput,
   ReturnToolInput,
+  UpdateMachineInput,
 } from "@/lib/validation/fleet";
 
 type FleetContextValue = {
   state: FleetState;
   registerMachine: (input: RegisterMachineInput) => Promise<boolean>;
+  updateMachine: (input: UpdateMachineInput) => Promise<boolean>;
   registerTool: (input: RegisterToolInput) => Promise<boolean>;
   updateHourMeterSnapshot: (machineId: string, newEngineHours: number) => Promise<boolean>;
   toggleCompatibility: (machineId: string, implementId: string) => Promise<boolean>;
@@ -72,6 +75,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       registerMachine: (input) => persist(registerMachineRecord(input), "Machine saved."),
+      updateMachine: (input) => persist(updateMachineRecord(input), "Machine updated."),
       registerTool: (input) => persist(registerToolRecord(input), "Tool added to catalogue."),
       updateHourMeterSnapshot: (id, hours) => persist(updateHourMeterRecord(id, hours), "Hour meter saved."),
       toggleCompatibility: (machineId, implementId) =>

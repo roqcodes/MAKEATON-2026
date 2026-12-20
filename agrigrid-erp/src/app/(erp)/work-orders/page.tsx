@@ -11,7 +11,9 @@ import {
   Gauge,
   Pause,
   Play,
+  Ruler,
   ShieldCheck,
+  Trash2,
   Wheat,
 } from "lucide-react";
 
@@ -51,6 +53,7 @@ import { useOperations } from "@/features/operations/operations-store";
 import { formatInr } from "@/lib/domain/fleet";
 import {
   isWorkOrderBillingReady,
+  type FuelEntry,
   type WorkOrder,
   type WorkOrderStatus,
 } from "@/lib/domain/operations";
@@ -71,7 +74,9 @@ export default function WorkOrdersPage() {
     startWorkOrder,
     pauseWorkOrder,
     recordMeterReading,
+    recordJobMeasurement,
     recordFuel,
+    deleteFuel,
     recordFarmerConfirmation,
     resolveDispute,
     completeWorkOrder,
@@ -79,15 +84,40 @@ export default function WorkOrdersPage() {
   } = useOperations();
 
   const [selected, setSelected] = React.useState<WorkOrder | null>(null);
-  const [meterVal, setMeterVal] = React.useState("4200");
-  const [meterType, setMeterType] = React.useState<"start" | "end">("end");
+  const [meterVal, setMeterVal] = React.useState("");
+  const [meterType, setMeterType] = React.useState<"start" | "end">("start");
+  const [acresVal, setAcresVal] = React.useState("");
   const [fuelLiters, setFuelLiters] = React.useState("20");
   const [confirmMethod, setConfirmMethod] = React.useState<"otp" | "signature" | "manual">("otp");
   const [resolvedAcres, setResolvedAcres] = React.useState("5.6");
+  const [fuelToDelete, setFuelToDelete] = React.useState<FuelEntry | null>(null);
+  const [deletingFuel, setDeletingFuel] = React.useState(false);
+  const [completeDialogOpen, setCompleteDialogOpen] = React.useState(false);
+  const [operatorHoursVal, setOperatorHoursVal] = React.useState("");
+  const [completingWo, setCompletingWo] = React.useState(false);
+
+  const openCompleteDialog = (wo: WorkOrder) => {
+    const suggested =
+      wo.meterStart != null && wo.meterEnd != null
+        ? Math.max(Math.round((wo.meterEnd - wo.meterStart) * 100) / 100, 0.5)
+        : 1;
+    setOperatorHoursVal(String(suggested));
+    setCompleteDialogOpen(true);
+  };
 
   const activeWo = selected
     ? state.workOrders.find((w) => w.id === selected.id) ?? selected
     : null;
+
+  const openManage = (wo: WorkOrder) => {
+    setSelected(wo);
+    const initialType: "start" | "end" =
+      wo.meterStart == null && (wo.status === "scheduled" || wo.status === "draft") ? "start" : "end";
+    setMeterType(initialType);
+    const initialMeter = initialType === "start" ? wo.meterStart : (wo.meterEnd ?? wo.meterStart);
+    setMeterVal(initialMeter != null ? String(initialMeter) : "");
+    setAcresVal(String(wo.measurement?.areaAcres ?? wo.bookedAcres ?? ""));
+  };
 
   const totalFuelLiters = state.fuelEntries.reduce((sum, f) => sum + f.liters, 0);
   const disputedCount = state.workOrders.filter((w) => w.measurement?.isDisputed).length;
@@ -191,7 +221,7 @@ export default function WorkOrdersPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button size="sm" variant="outline" onClick={() => setSelected(wo)}>
+                          <Button size="sm" variant="outline" onClick={() => openManage(wo)}>
                             Manage
                           </Button>
                         </TableCell>
@@ -212,6 +242,7 @@ export default function WorkOrdersPage() {
                     <TableHead className="text-right">Rate/L</TableHead>
                     <TableHead className="text-right">Cost</TableHead>
                     <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -228,8 +259,26 @@ export default function WorkOrdersPage() {
                       <TableCell className="tabular-nums text-xs text-muted-foreground">
                         {new Date(f.filledAt).toLocaleDateString("en-IN")}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label={`Delete diesel log for ${f.machineName}`}
+                          onClick={() => setFuelToDelete(f)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
+                  {state.fuelEntries.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
+                        No diesel log entries recorded.
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
                 </TableBody>
               </Table></ErpTable>
           </TabsContent>
@@ -318,13 +367,28 @@ export default function WorkOrdersPage() {
 
                 {/* Quick Lifecycle Controls */}
                 <div className="flex flex-wrap gap-2">
-                  {activeWo.status === "scheduled" ? (
+                  {activeWo.status === "scheduled" || activeWo.status === "draft" ? (
                     <Button
                       size="sm"
-                      onClick={() => startWorkOrder(activeWo.id, Number(meterVal) || 3980)}
+                      onClick={() => {
+                        const startHours =
+                          activeWo.meterStart == null && meterType === "start" && meterVal.trim() !== ""
+                            ? Number(meterVal)
+                            : undefined;
+                        void startWorkOrder(
+                          activeWo.id,
+                          startHours != null && !Number.isNaN(startHours) ? startHours : undefined,
+                        );
+                      }}
                     >
                       <Play className="mr-1.5 size-3.5" />
                       Start WO
+                    </Button>
+                  ) : null}
+                  {activeWo.status === "paused" ? (
+                    <Button size="sm" onClick={() => startWorkOrder(activeWo.id)}>
+                      <Play className="mr-1.5 size-3.5" />
+                      Resume WO
                     </Button>
                   ) : null}
                   {activeWo.status === "in_progress" ? (
@@ -345,7 +409,7 @@ export default function WorkOrdersPage() {
                         <Pause className="mr-1.5 size-3.5" />
                         Pause (breakdown)
                       </Button>
-                      <Button size="sm" onClick={() => completeWorkOrder(activeWo.id)}>
+                      <Button size="sm" onClick={() => openCompleteDialog(activeWo)}>
                         <CheckCircle2 className="mr-1.5 size-3.5" />
                         Complete WO
                       </Button>
@@ -363,33 +427,90 @@ export default function WorkOrdersPage() {
                   ) : null}
                 </div>
 
-                {/* Meter Reading + Fuel + Confirmation */}
-                <div className="grid gap-3 sm:grid-cols-3">
+                {/* Meter Reading + Acres Worked + Fuel + Confirmation */}
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2 rounded-md border p-3">
                     <Label className="flex items-center gap-1 text-xs">
                       <Gauge className="size-3.5" /> Meter reading
                     </Label>
-                    <Select value={meterType} onValueChange={(v) => v && setMeterType(v as "start" | "end")}>
+                    <Select
+                      value={meterType}
+                      onValueChange={(v) => {
+                        if (!v) return;
+                        const nextType = v as "start" | "end";
+                        setMeterType(nextType);
+                        const existing =
+                          nextType === "start" ? activeWo.meterStart : activeWo.meterEnd;
+                        if (existing != null) setMeterVal(String(existing));
+                      }}
+                    >
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="start">Start</SelectItem>
                         <SelectItem value="end">End</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Input className="h-8 text-xs" type="number" step="0.5" value={meterVal} onChange={(e) => setMeterVal(e.target.value)} />
+                    <Input
+                      className="h-8 text-xs"
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      placeholder="Engine hours"
+                      value={meterVal}
+                      onChange={(e) => setMeterVal(e.target.value)}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Start: {activeWo.meterStart ?? "—"} h · End: {activeWo.meterEnd ?? "—"} h
+                    </p>
                     <Button
                       size="sm"
                       variant="outline"
                       className="w-full"
+                      disabled={meterVal.trim() === "" || Number(meterVal) < 0 || Number.isNaN(Number(meterVal))}
                       onClick={() =>
                         recordMeterReading({
                           workOrderId: activeWo.id,
                           readingType: meterType,
-                          engineHours: Number(meterVal) || 0,
+                          engineHours: Number(meterVal),
                         })
                       }
                     >
                       Save reading
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2 rounded-md border p-3">
+                    <Label className="flex items-center gap-1 text-xs">
+                      <Ruler className="size-3.5" /> Acres worked
+                    </Label>
+                    <Input
+                      className="h-8 text-xs"
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      placeholder={String(activeWo.bookedAcres)}
+                      value={acresVal}
+                      onChange={(e) => setAcresVal(e.target.value)}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Booked: {activeWo.bookedAcres} ac
+                      {activeWo.measurement ? ` · Recorded: ${activeWo.measurement.areaAcres} ac` : ""}
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      disabled={!(Number(acresVal) > 0)}
+                      onClick={() =>
+                        recordJobMeasurement({
+                          workOrderId: activeWo.id,
+                          areaAcres: Number(acresVal),
+                          idleMinutes: 0,
+                          isDisputed: false,
+                        })
+                      }
+                    >
+                      Save acres
                     </Button>
                   </div>
 
@@ -426,6 +547,11 @@ export default function WorkOrdersPage() {
                         <SelectItem value="manual">Manual</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p className="text-[11px] text-muted-foreground">
+                      {activeWo.farmerConfirmation
+                        ? `Confirmed (${activeWo.farmerConfirmation.method})`
+                        : "Not confirmed yet"}
+                    </p>
                     <Button
                       size="sm"
                       variant="outline"
@@ -470,6 +596,108 @@ export default function WorkOrdersPage() {
               </DialogFooter>
             </>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={completeDialogOpen && !!activeWo}
+        onOpenChange={(open) => !open && !completingWo && setCompleteDialogOpen(false)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Complete {activeWo?.workOrderNo}</DialogTitle>
+            <DialogDescription>
+              Enter the operator&apos;s actual working hours for payroll. Engine meter readings stay separate for machine maintenance and hourly billing.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4 py-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!activeWo) return;
+              const hours = Number(operatorHoursVal);
+              if (!Number.isFinite(hours) || hours < 0) return;
+              setCompletingWo(true);
+              const ok = await completeWorkOrder(activeWo.id, hours);
+              setCompletingWo(false);
+              if (ok) setCompleteDialogOpen(false);
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="complete-operator-hours">Operator working hours</Label>
+              <Input
+                id="complete-operator-hours"
+                type="number"
+                min="0"
+                step="0.25"
+                value={operatorHoursVal}
+                onChange={(e) => setOperatorHoursVal(e.target.value)}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {activeWo?.meterStart != null && activeWo?.meterEnd != null
+                  ? `Engine meter delta: ${Math.max(Math.round((activeWo.meterEnd - activeWo.meterStart) * 100) / 100, 0.5)} h (${activeWo.meterStart} → ${activeWo.meterEnd} h)`
+                  : "No start/end meter pair recorded — defaults to 1 h if left unchanged."}
+              </p>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={completingWo}
+                onClick={() => setCompleteDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  completingWo ||
+                  operatorHoursVal.trim() === "" ||
+                  Number(operatorHoursVal) < 0 ||
+                  Number.isNaN(Number(operatorHoursVal))
+                }
+              >
+                {completingWo ? "Completing…" : "Complete WO"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!fuelToDelete} onOpenChange={(open) => !open && !deletingFuel && setFuelToDelete(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete diesel log?</DialogTitle>
+            <DialogDescription>
+              {fuelToDelete
+                ? `Remove ${fuelToDelete.liters} L (${formatInr(fuelToDelete.costInr)}) logged for ${fuelToDelete.machineName || "this machine"}?`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deletingFuel}
+              onClick={() => setFuelToDelete(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletingFuel || !fuelToDelete}
+              onClick={async () => {
+                if (!fuelToDelete) return;
+                setDeletingFuel(true);
+                const ok = await deleteFuel(fuelToDelete.id);
+                setDeletingFuel(false);
+                if (ok) setFuelToDelete(null);
+              }}
+            >
+              {deletingFuel ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

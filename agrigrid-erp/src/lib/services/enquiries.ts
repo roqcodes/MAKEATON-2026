@@ -136,12 +136,13 @@ export async function convertToServiceRequest(
   const bookingNo = `DH-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
   const { data: catalog } = await supabase
     .from("service_catalog_items")
-    .select("default_unit")
+    .select("default_unit, default_rate_inr")
     .eq("id", input.serviceCatalogItemId)
     .maybeSingle();
 
-  const agreedRate = rate?.rateInr ?? 0;
-  const unit = (catalog as { default_unit?: string } | null)?.default_unit ?? "acre";
+  const catalogRow = catalog as { default_unit?: string; default_rate_inr?: number | null } | null;
+  const agreedRate = rate?.rateInr ?? Number(catalogRow?.default_rate_inr ?? 0);
+  const unit = catalogRow?.default_unit ?? "acre";
 
   const { data: booking, error: bookingError } = await supabase
     .from("bookings")

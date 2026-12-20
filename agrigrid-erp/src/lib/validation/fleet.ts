@@ -28,11 +28,34 @@ export const registerMachineSchema = z.object({
   status: z.enum(assetStatuses).default("available"),
   engineHours: z.coerce.number().min(0).default(0),
   serviceIntervalHours: z.coerce.number().positive("Service interval must be > 0").default(250),
+  listRateInr: z.coerce.number().min(0, "Rental rate cannot be negative").default(0),
+  pricingUnit: z.enum(["hour", "acre", "day", "fixed"]).default("hour"),
   imageDataUrl: optionalImageDataUrl,
   imageUrl: optionalImageUrl,
 });
 
 export type RegisterMachineInput = z.infer<typeof registerMachineSchema>;
+
+export const updateMachineSchema = z.object({
+  machineId: z.string().min(1),
+  name: z.string().trim().min(2, "Machine name is required").max(80),
+  category: z.enum(machineCategories),
+  registrationNo: z.string().trim().min(3, "Registration number is required").max(40),
+  makeModel: z.string().trim().min(2, "Make / model is required").max(80),
+  yearOfPurchase: z.coerce.number().int().min(2005).max(2030),
+  status: z.enum(assetStatuses),
+  engineHours: z.coerce.number().min(0, "Hours cannot be negative"),
+  serviceIntervalHours: z.coerce.number().positive("Service interval must be > 0"),
+  listRateInr: z.coerce.number().min(0, "Rental rate cannot be negative").default(0),
+  pricingUnit: z.enum(["hour", "acre", "day", "fixed"]).default("hour"),
+  imageUrl: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || /^https?:\/\/.+/i.test(v), "Use a full http(s) image URL"),
+});
+
+export type UpdateMachineInput = z.infer<typeof updateMachineSchema>;
 
 const toolCategories = ["sprayer", "pump", "other"] as const;
 

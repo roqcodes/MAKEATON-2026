@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import * as React from "react";
-import { Gauge, Grid3X3, List, Plus } from "lucide-react";
+import { Gauge, Grid3X3, List, Pencil, Plus } from "lucide-react";
 
 import { AssetCard } from "@/components/erp/asset-card";
 import { ImageUrlField } from "@/components/erp/image-url-field";
@@ -47,7 +47,7 @@ import { useFleet } from "@/features/fleet/fleet-store";
 import { calculateMaintenanceDue, type Implement, type Machine } from "@/lib/domain/fleet";
 import { machineryImageUrlForId } from "@/lib/media/asset-imagery";
 import { machineCategories, type AssetStatus, type MachineCategory } from "@/lib/domain/status";
-import { registerMachineSchema } from "@/lib/validation/fleet";
+import { registerMachineSchema, updateMachineSchema } from "@/lib/validation/fleet";
 import { cn } from "@/lib/utils";
 
 const STATUS_OPTIONS: { value: AssetStatus; label: string }[] = [
@@ -56,11 +56,14 @@ const STATUS_OPTIONS: { value: AssetStatus; label: string }[] = [
   { value: "in_service", label: "In service" },
   { value: "maintenance", label: "Maintenance" },
   { value: "breakdown", label: "Down" },
+  { value: "retired", label: "Retired" },
 ];
 
 export default function MachineryPage() {
-  const { state, registerMachine, updateHourMeterSnapshot, toggleCompatibility } = useFleet();
-  const [registerOpen, setRegisterOpen] = React.useState(false);
+  const { state, registerMachine, updateMachine, updateHourMeterSnapshot, toggleCompatibility } =
+    useFleet();
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editingMachine, setEditingMachine] = React.useState<Machine | null>(null);
   const [meterTarget, setMeterTarget] = React.useState<Machine | null>(null);
   const [meterValue, setMeterValue] = React.useState("");
   const [view, setView] = React.useState<"grid" | "table">("grid");
@@ -77,6 +80,9 @@ export default function MachineryPage() {
   const [yearOfPurchase, setYearOfPurchase] = React.useState("2025");
   const [engineHours, setEngineHours] = React.useState("0");
   const [serviceIntervalHours, setServiceIntervalHours] = React.useState("250");
+  const [listRateInr, setListRateInr] = React.useState("0");
+  const [pricingUnit, setPricingUnit] = React.useState<"hour" | "acre" | "day" | "fixed">("hour");
+  const [status, setStatus] = React.useState<AssetStatus>("available");
   const [formError, setFormError] = React.useState<string | null>(null);
   const [imageUrl, setImageUrl] = React.useState("");
 
@@ -98,8 +104,71 @@ export default function MachineryPage() {
     ? state.machines.find((m) => m.id === selectedId) ?? null
     : null;
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const openRegister = () => {
+    setEditingMachine(null);
+    setName("");
+    setCategory("tractor");
+    setRegistrationNo("");
+    setMakeModel("");
+    setYearOfPurchase("2025");
+    setEngineHours("0");
+    setServiceIntervalHours("250");
+    setListRateInr("0");
+    setPricingUnit("hour");
+    setStatus("available");
+    setImageUrl("");
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (m: Machine) => {
+    setSelectedId(null);
+    setEditingMachine(m);
+    setName(m.name);
+    setCategory(m.category);
+    setRegistrationNo(m.registrationNo);
+    setMakeModel(m.makeModel);
+    setYearOfPurchase(String(m.yearOfPurchase));
+    setEngineHours(String(m.engineHours));
+    setServiceIntervalHours(String(m.serviceIntervalHours));
+    setListRateInr(String(m.listRateInr ?? 0));
+    setPricingUnit(m.pricingUnit ?? "hour");
+    setStatus(m.status);
+    setImageUrl(m.imageUrl ?? "");
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingMachine) {
+      const parsed = updateMachineSchema.safeParse({
+        machineId: editingMachine.id,
+        name,
+        category,
+        registrationNo,
+        makeModel,
+        yearOfPurchase: Number(yearOfPurchase),
+        status,
+        engineHours: Number(engineHours),
+        serviceIntervalHours: Number(serviceIntervalHours),
+        listRateInr: Number(listRateInr),
+        pricingUnit,
+        imageUrl,
+      });
+      if (!parsed.success) {
+        setFormError(parsed.error.issues[0]?.message ?? "Check machine details.");
+        return;
+      }
+      const ok = await updateMachine(parsed.data);
+      if (ok) {
+        setFormError(null);
+        setEditingMachine(null);
+        setFormOpen(false);
+      }
+      return;
+    }
+
     const parsed = registerMachineSchema.safeParse({
       name,
       category,
@@ -108,6 +177,8 @@ export default function MachineryPage() {
       yearOfPurchase: Number(yearOfPurchase),
       engineHours: Number(engineHours),
       serviceIntervalHours: Number(serviceIntervalHours),
+      listRateInr: Number(listRateInr),
+      pricingUnit,
       status: "available",
       imageUrl: imageUrl || undefined,
     });
@@ -123,7 +194,7 @@ export default function MachineryPage() {
       setEngineHours("0");
       setImageUrl("");
       setFormError(null);
-      setRegisterOpen(false);
+      setFormOpen(false);
     }
   };
 
@@ -140,7 +211,7 @@ export default function MachineryPage() {
     <FleetPageShell
       title="Machinery"
       actions={
-        <Button variant="harvest" onClick={() => setRegisterOpen(true)}>
+        <Button variant="harvest" onClick={openRegister}>
           <Plus className="size-4" />
           Register
         </Button>
@@ -265,6 +336,7 @@ export default function MachineryPage() {
                   machines={filteredMachines}
                   selectedId={detailMachine?.id}
                   onSelect={openDetail}
+                  onEdit={openEdit}
                   onMeter={(m) => {
                     setMeterTarget(m);
                     setMeterValue(String(m.engineHours));
@@ -288,9 +360,13 @@ export default function MachineryPage() {
         </TabsContent>
       </Tabs>
 
-      <RegisterDialog
-        open={registerOpen}
-        onOpenChange={setRegisterOpen}
+      <MachineFormDialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) setEditingMachine(null);
+        }}
+        mode={editingMachine ? "edit" : "register"}
         name={name}
         setName={setName}
         category={category}
@@ -305,10 +381,16 @@ export default function MachineryPage() {
         setEngineHours={setEngineHours}
         serviceIntervalHours={serviceIntervalHours}
         setServiceIntervalHours={setServiceIntervalHours}
+        listRateInr={listRateInr}
+        setListRateInr={setListRateInr}
+        pricingUnit={pricingUnit}
+        setPricingUnit={setPricingUnit}
+        status={status}
+        setStatus={setStatus}
         imageUrl={imageUrl}
         setImageUrl={setImageUrl}
         formError={formError}
-        onSubmit={handleRegister}
+        onSubmit={handleFormSubmit}
       />
 
       <Dialog open={!!detailMachine} onOpenChange={(open) => !open && setSelectedId(null)}>
@@ -319,6 +401,7 @@ export default function MachineryPage() {
           {detailMachine ? (
             <MachineDetail
               machine={detailMachine}
+              onEdit={() => openEdit(detailMachine)}
               onUpdateMeter={() => {
                 setMeterTarget(detailMachine);
                 setMeterValue(String(detailMachine.engineHours));
@@ -364,9 +447,11 @@ export default function MachineryPage() {
 
 function MachineDetail({
   machine,
+  onEdit,
   onUpdateMeter,
 }: {
   machine: Machine;
+  onEdit: () => void;
   onUpdateMeter: () => void;
 }) {
   const due = calculateMaintenanceDue(
@@ -421,20 +506,32 @@ function MachineDetail({
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="grid grid-cols-3 gap-2 text-sm">
           <div className="rounded-xl border border-border/60 bg-canvas px-3 py-2 shadow-soft">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Hours</p>
             <p className="tabular-nums text-lg font-semibold">{machine.engineHours}</p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-canvas px-3 py-2 shadow-soft">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Rate</p>
+            <p className="tabular-nums text-sm font-semibold">
+              ₹{machine.listRateInr ?? 0}/{machine.pricingUnit ?? "hour"}
+            </p>
           </div>
           <div className="rounded-xl border border-border/60 bg-canvas px-3 py-2 shadow-soft">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Category</p>
             <p className="capitalize font-medium">{machine.category.replace("_", " ")}</p>
           </div>
         </div>
-        <Button type="button" variant="outline" className="mt-auto w-full rounded-xl" onClick={onUpdateMeter}>
-          <Gauge className="size-4" />
-          Update meter
-        </Button>
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" className="w-full rounded-xl" onClick={onEdit}>
+            <Pencil className="size-4" />
+            Edit
+          </Button>
+          <Button type="button" variant="outline" className="w-full rounded-xl" onClick={onUpdateMeter}>
+            <Gauge className="size-4" />
+            Update meter
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -444,11 +541,13 @@ function MachinesTable({
   machines,
   selectedId,
   onSelect,
+  onEdit,
   onMeter,
 }: {
   machines: Machine[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  onEdit: (m: Machine) => void;
   onMeter: (m: Machine) => void;
 }) {
   return (
@@ -489,17 +588,30 @@ function MachinesTable({
                 ) : null}
               </TableCell>
               <TableCell className="text-right">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMeter(m);
-                  }}
-                >
-                  Meter
-                </Button>
+                <div className="inline-flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(m);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onMeter(m);
+                    }}
+                  >
+                    Meter
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           );
@@ -542,9 +654,10 @@ function ImplementsTable({
   );
 }
 
-function RegisterDialog({
+function MachineFormDialog({
   open,
   onOpenChange,
+  mode,
   onSubmit,
   formError,
   name,
@@ -561,11 +674,18 @@ function RegisterDialog({
   setEngineHours,
   serviceIntervalHours,
   setServiceIntervalHours,
+  listRateInr,
+  setListRateInr,
+  pricingUnit,
+  setPricingUnit,
+  status,
+  setStatus,
   imageUrl,
   setImageUrl,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  mode: "register" | "edit";
   onSubmit: (e: React.FormEvent) => void;
   formError: string | null;
   name: string;
@@ -582,6 +702,12 @@ function RegisterDialog({
   setEngineHours: (v: string) => void;
   serviceIntervalHours: string;
   setServiceIntervalHours: (v: string) => void;
+  listRateInr: string;
+  setListRateInr: (v: string) => void;
+  pricingUnit: "hour" | "acre" | "day" | "fixed";
+  setPricingUnit: (v: "hour" | "acre" | "day" | "fixed") => void;
+  status: AssetStatus;
+  setStatus: (v: AssetStatus) => void;
   imageUrl: string;
   setImageUrl: (v: string) => void;
 }) {
@@ -589,7 +715,7 @@ function RegisterDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Register machine</DialogTitle>
+          <DialogTitle>{mode === "edit" ? "Edit machine" : "Register machine"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4 py-2">
           {formError ? (
@@ -673,12 +799,60 @@ function RegisterDialog({
               />
             </div>
           </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-rate">Rental rate (₹)</Label>
+              <Input
+                id="m-rate"
+                type="number"
+                min={0}
+                step="1"
+                value={listRateInr}
+                onChange={(e) => setListRateInr(e.target.value)}
+                className="rounded-xl"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-unit">Pricing unit</Label>
+              <Select
+                value={pricingUnit}
+                onValueChange={(v) => v && setPricingUnit(v as "hour" | "acre" | "day" | "fixed")}
+              >
+                <SelectTrigger id="m-unit" className="rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hour">Per hour</SelectItem>
+                  <SelectItem value="acre">Per acre</SelectItem>
+                  <SelectItem value="day">Per day</SelectItem>
+                  <SelectItem value="fixed">Fixed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          {mode === "edit" ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="m-status">Status</Label>
+              <Select value={status} onValueChange={(v) => v && setStatus(v as AssetStatus)}>
+                <SelectTrigger id="m-status" className="rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="harvest">
-              Save
+              {mode === "edit" ? "Save changes" : "Save"}
             </Button>
           </DialogFooter>
         </form>

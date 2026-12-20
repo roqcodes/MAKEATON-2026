@@ -166,9 +166,9 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
         )
         .eq("organization_id", orgId)
         .order("created_at", { ascending: false }),
-      supabase.from("meter_readings").select("*").eq("organization_id", orgId),
-      supabase.from("field_measurements").select("*").eq("organization_id", orgId),
-      supabase.from("farmer_confirmations").select("*").eq("organization_id", orgId),
+      supabase.from("meter_readings").select("*").eq("organization_id", orgId).order("captured_at", { ascending: false }),
+      supabase.from("field_measurements").select("*").eq("organization_id", orgId).order("created_at", { ascending: false }),
+      supabase.from("farmer_confirmations").select("*").eq("organization_id", orgId).order("confirmed_at", { ascending: false }),
       supabase.from("fuel_transactions").select("*, assets(name)").eq("organization_id", orgId),
       supabase.from("work_order_events").select("*").eq("organization_id", orgId).order("recorded_at", { ascending: false }),
       supabase.from("straw_reaper_followups").select("*").eq("organization_id", orgId),
@@ -258,23 +258,33 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
 
     const machines: Machine[] = assets
       .filter((a) => a.kind === "tractor" || a.kind === "harvester" || a.kind === "other")
-      .map((a) => ({
-        id: String(a.id),
-        name: String(a.name),
-        category: machineCategory(String(a.kind), String(a.name)),
-        registrationNo: String(a.registration_no ?? ""),
-        makeModel: String(a.name),
-        yearOfPurchase: new Date(String(a.created_at)).getFullYear(),
-        status: (a.status as Machine["status"]) ?? "available",
-        engineHours: Number(a.engine_hours ?? 0),
-        lastServiceEngineHours: Number(a.last_service_engine_hours ?? 0),
-        serviceIntervalHours: Number(a.service_interval_hours ?? 250),
-        lastMeterReadingAt: String(a.updated_at ?? a.created_at),
-        ...resolveAssetImageFields({
-          image_url: a.image_url as string | null,
-          image_data_url: a.image_data_url as string | null,
-        }),
-      }));
+      .map((a) => {
+        const rawUnit = String(a.mobile_pricing_unit ?? "hour");
+        const pricingUnit: Machine["pricingUnit"] =
+          rawUnit === "acre" || rawUnit === "day" || rawUnit === "fixed" || rawUnit === "hour"
+            ? rawUnit
+            : "hour";
+        const rawRate = a.mobile_list_rate_inr ?? a.daily_rate_inr;
+        return {
+          id: String(a.id),
+          name: String(a.name),
+          category: machineCategory(String(a.kind), String(a.name)),
+          registrationNo: String(a.registration_no ?? ""),
+          makeModel: String(a.make_model || a.name),
+          yearOfPurchase: Number(a.year_of_purchase ?? new Date(String(a.created_at)).getFullYear()),
+          status: (a.status as Machine["status"]) ?? "available",
+          engineHours: Number(a.engine_hours ?? 0),
+          lastServiceEngineHours: Number(a.last_service_engine_hours ?? 0),
+          serviceIntervalHours: Number(a.service_interval_hours ?? 250),
+          lastMeterReadingAt: String(a.updated_at ?? a.created_at),
+          listRateInr: rawRate != null ? Number(rawRate) : 0,
+          pricingUnit,
+          ...resolveAssetImageFields({
+            image_url: a.image_url as string | null,
+            image_data_url: a.image_data_url as string | null,
+          }),
+        };
+      });
 
     const implementsList = assets
       .filter((a) => a.kind === "implement")
@@ -463,9 +473,14 @@ export async function loadWorkspace(): Promise<WorkspaceSnapshot> {
           : undefined,
         farmerConfirmation: confirmation
           ? {
-              farmerName: customer?.display_name ?? "Farmer",
-              method: "manual" as const,
-              otpVerified: true,
+              farmerName: String(confirmation.farmer_name ?? customer?.display_name ?? "Farmer"),
+              method:
+                confirmation.method === "otp" ||
+                confirmation.method === "signature" ||
+                confirmation.method === "manual"
+                  ? confirmation.method
+                  : "manual",
+              otpVerified: Boolean(confirmation.otp_verified ?? true),
               confirmedAt: String(confirmation.confirmed_at),
             }
           : undefined,
