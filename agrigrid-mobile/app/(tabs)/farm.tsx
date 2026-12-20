@@ -8,31 +8,27 @@ import { FieldFarmCard } from "@/components/farm/FieldFarmCard";
 import { useCopy } from "@/hooks/useCopy";
 import { useAppStore } from "@/stores/useAppStore";
 import { useFields } from "@/hooks/useFields";
-import { useSeasons } from "@/hooks/useSeasons";
 
 export default function FarmTabScreen() {
   const router = useRouter();
   const copy = useCopy();
   const lang = useAppStore((s) => s.language);
   const { fields, loading, reload: reloadFields } = useFields();
-  const { seasons, reload: reloadSeasons } = useSeasons();
   const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       void reloadFields();
-      void reloadSeasons();
-    }, [reloadFields, reloadSeasons]),
+    }, [reloadFields]),
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([reloadFields(), reloadSeasons()]);
+    await reloadFields();
     setRefreshing(false);
   };
 
   const totalAcres = Math.round(fields.reduce((sum, f) => sum + f.areaAcres, 0) * 10) / 10;
-  const activeSeasons = seasons.filter((s) => s.status === "active").length;
   const acreLabel = lang === "hi" ? "एकड़" : "Acres";
 
   return (
@@ -43,7 +39,6 @@ export default function FarmTabScreen() {
         kpis={[
           { label: copy("fieldsCount"), value: String(fields.length) },
           { label: acreLabel, value: String(totalAcres) },
-          { label: "Seasons", value: String(activeSeasons) },
         ]}
         trailing={
           <Button title={copy("addField")} size="sm" onPress={() => router.push("/fields/new")} />
@@ -64,7 +59,7 @@ export default function FarmTabScreen() {
           />
         ) : (
           fields.map((field) => (
-            <FieldFarmCard key={field.id} field={field} seasons={seasons} />
+            <FieldFarmCard key={field.id} field={field} />
           ))
         )}
       </View>
